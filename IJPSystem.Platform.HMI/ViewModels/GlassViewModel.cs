@@ -1,10 +1,8 @@
-using Dapper;
 using IJPSystem.Platform.Application.Sequences;   // PointNames — GLASS ALIGN 티칭 포인트 이름
 using IJPSystem.Platform.Common.Utilities;
 using IJPSystem.Platform.Domain.Common;
 using IJPSystem.Platform.Domain.Models.Motion;    // TeachLimitCheck — 티칭 화면과 같은 범위 검사
 using IJPSystem.Platform.HMI.Common;              // Dialogs
-using Microsoft.Data.Sqlite;
 using System.Collections.Generic;
 using System.Windows;
 using IJPSystem.Platform.Infrastructure.Config;
@@ -680,24 +678,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
         private static int WriteGlassAlignPoint(
             RecipeViewModel recipe, string recipeName, IReadOnlyDictionary<string, double> positions)
         {
-            using var db = new SqliteConnection(recipe.DbConnectionString);
-            db.Open();
-
-            int recipeId = db.QueryFirstOrDefault<int>(
-                "SELECT Id FROM Recipes WHERE Name = @name", new { name = recipeName });
-            if (recipeId == 0) throw new InvalidOperationException($"레시피를 찾을 수 없습니다: {recipeName}");
-
-            using var trans = db.BeginTransaction();
-            int changed = 0;
-            foreach (var p in positions)
-            {
-                changed += db.Execute(
-                    @"UPDATE RecipeDetails_Position SET PosValue = @val
-                       WHERE RecipeId = @recipeId AND PointName = @pName AND AxisName = @aName",
-                    new { val = p.Value, recipeId, pName = PointNames.GlassAlign, aName = p.Key }, trans);
-            }
-            trans.Commit();
-            return changed;
+            return recipe.Repository.UpdatePointAxes(recipeName, PointNames.GlassAlign, positions, insertMissing: false)
+                   ?? throw new InvalidOperationException($"레시피를 찾을 수 없습니다: {recipeName}");
         }
 
         /// <summary>글라스 정렬 — 패턴 등록·저장·찾기.</summary>

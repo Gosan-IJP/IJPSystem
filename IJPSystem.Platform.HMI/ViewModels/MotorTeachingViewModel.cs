@@ -1,7 +1,7 @@
-using Dapper;
 using IJPSystem.Platform.Application.Sequences;
 using IJPSystem.Platform.Domain.Common;
 using IJPSystem.Platform.HMI.Common;
+using IJPSystem.Platform.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
@@ -17,7 +17,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
     public class MotorTeachingViewModel : ViewModelBase
     {
         private readonly MainViewModel _mainVM;
-        private readonly string _connectionString;
 
         private ObservableCollection<TeachingPoint> _teachingPoints = new();
         private TeachingPoint? _selectedTeachingPoint;
@@ -92,9 +91,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             _mainVM = mainViewModel;
 
-            // RecipeViewModel과 동일한 DB를 참조 (경로 중복 계산 제거)
-            _connectionString = _mainVM.RecipeVM.DbConnectionString;
-
             // MoveToPointCommand: 티칭 행이 선택되면 활성화.
             // (예전엔 '선택 축'도 조건이었는데, OnMoveToPoint 는 AxisList 전체를 이동시키므로 무관했다)
             _moveToPointCommand = new RelayCommand(
@@ -138,23 +134,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             try
             {
-                using var db = new SqliteConnection(_connectionString);
-                db.Open();
-                var sql = @"SELECT p.* FROM RecipeDetails_Position p
-                    JOIN Recipes r ON p.RecipeId = r.Id
-                    WHERE r.Name = @recipeName";
-
-                var rawData = db.Query<dynamic>(sql, new { recipeName }).ToList();
+                var rawData = _mainVM.RecipeVM.Repository.GetPoints(recipeName);
 
                 if (rawData.Count > 0)
                 {
-                    var grouped = rawData.GroupBy(d => (string)d.PointName)
-                        .Select(g => new TeachingPoint
-                        {
-                            PointName = g.Key,
-                            Positions = g.ToDictionary(x => (string)x.AxisName, x => (double)x.PosValue),
-                            AxisUsed  = g.ToDictionary(x => (string)x.AxisName, x => (bool)(Convert.ToInt32(x.IsUsed) != 0))
-                        }).ToList();
+                    var grouped = TeachingPoint.FromRows(rawData);
 
                     // Pulse 제외 포인트(Blotting/NJI 등) — PointNames.All 에 없는 DB 잔존 행은 표시 제외
                     grouped = grouped.Where(g => PointNames.All.Any(
@@ -250,28 +234,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 return;
             try
             {
-                using var db = new SqliteConnection(_connectionString);
-                db.Open();
-                int recipeId = db.QueryFirstOrDefault<int>("SELECT Id FROM Recipes WHERE Name = @name", new { name });
-                if (recipeId == 0)
+                if (!_mainVM.RecipeVM.Repository.ReplacePoints(name, TeachingPoints.SelectMany(p => p.ToRows())))
                 {
                     Dialogs.Show("레시피를 찾을 수 없습니다.");
                     return;
                 }
-
-                using var trans = db.BeginTransaction();
-                db.Execute("DELETE FROM RecipeDetails_Position WHERE RecipeId = @recipeId", new { recipeId }, trans);
-                foreach (var pt in TeachingPoints)
-                {
-                    foreach (var pos in pt.Positions)
-                    {
-                        int isUsed = (pt.AxisUsed.TryGetValue(pos.Key, out var u) ? u : true) ? 1 : 0;
-                        db.Execute(
-                            "INSERT INTO RecipeDetails_Position (RecipeId, PointName, AxisName, PosValue, IsUsed) VALUES (@recipeId, @pName, @aName, @val, @used)",
-                            new { recipeId, pName = pt.PointName, aName = pos.Key, val = pos.Value, used = isUsed }, trans);
-                    }
-                }
-                trans.Commit();
 
                 // 레시피 화면도 같은 RecipeDetails_Position을 별도 메모리 컬렉션으로 들고 있으므로
                 // 저장 직후 DB 최신값으로 다시 로드해 두 화면의 티칭 값을 일치시킴
@@ -355,5 +322,20 @@ namespace IJPSystem.Platform.HMI.ViewModels
         // Dictionary 자체는 indexer 변경을 통지하지 않으므로,
         // CheckBox 클릭 후 외부에서 호출해 같은 행의 다른 바인딩(예: TextBox.IsEnabled)을 즉시 갱신
         public void RefreshAxisUsed() => OnPropertyChanged(nameof(AxisUsed));
+
+        /// <summary>DB 칸(포인트 × 축)을 포인트별로 묶는다. 순서는 DB 에서 처음 나온 순서.</summary>
+        public static List<TeachingPoint> FromRows(IEnumerable<RecipePoint> rows)
+            => rows.GroupBy(r => r.PointName)
+                   .Select(g => new TeachingPoint
+                   {
+                       PointName = g.Key,
+                       Positions = g.ToDictionary(x => x.AxisName, x => x.PosValue),
+                       AxisUsed  = g.ToDictionary(x => x.AxisName, x => x.IsUsed),
+                   }).ToList();
+
+        /// <summary>저장용 칸 목록. 사용 여부가 없는 축은 사용으로 본다.</summary>
+        public IEnumerable<RecipePoint> ToRows()
+            => Positions.Select(p => new RecipePoint(
+                   PointName, p.Key, p.Value, !AxisUsed.TryGetValue(p.Key, out var u) || u));
     }
 }

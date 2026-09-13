@@ -1,5 +1,4 @@
-﻿using Dapper;
-using IJPSystem.Platform.Application.Sequences;
+﻿using IJPSystem.Platform.Application.Sequences;
 using IJPSystem.Platform.Domain.Common;
 using IJPSystem.Platform.Domain.Models.Motion;
 using IJPSystem.Platform.Common.Utilities;
@@ -7,13 +6,12 @@ using IJPSystem.Platform.HMI;
 using IJPSystem.Platform.HMI.Common;
 using IJPSystem.Platform.HMI.Views;
 using IJPSystem.Platform.Infrastructure.Config;
+using IJPSystem.Platform.Infrastructure.Repositories;
 using static IJPSystem.Platform.HMI.Common.Loc;
 using MachineKeys = IJPSystem.Platform.Infrastructure.Config.MachineSettingsStore.Keys;
-using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Data;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -29,8 +27,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
     public class RecipeViewModel : ViewModelBase
     {
-        private readonly string _dbPath;
-        public string DbConnectionString => _dbPath;
+        /// <summary>레시피 DB 의 유일한 출입구 — 티칭·글라스·비교 화면도 이것을 같이 쓴다.</summary>
+        public RecipeRepository Repository { get; }
         private readonly Action<string, LogLevel> _addLogAction;
         private readonly Action<string>? _raiseAlarm;
         private bool _isLoading = false;
@@ -161,84 +159,39 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             try
             {
-                using var db = new SqliteConnection(_dbPath);
-                db.Open();
-
                 // 프린팅수(Swath) / 스와스 간격 — 활성 레시피 기준.
                 // 간격은 저장된 HeadLength 가 아니라 노즐 피치 × 총 노즐 수로 계산한다
                 // (SwathPitchMm 과 같은 식 — 화면과 시퀀스가 갈리면 안 된다).
-                ActiveSwath = db.QueryFirstOrDefault<int?>(
-                    "SELECT Swath FROM Recipes WHERE Name=@recipe", new { recipe = _activeRecipeName }) ?? 1;
+                var head = Repository.GetHeader(_activeRecipeName);
+                ActiveSwath = head?.Swath ?? 1;
 
-                var head = db.QueryFirstOrDefault(
-                    "SELECT NozzlePitchUm, HeadNozzlesPerRow, HeadChipCount FROM Recipes WHERE Name=@recipe",
-                    new { recipe = _activeRecipeName });
-                double pitchUm = head?.NozzlePitchUm      is null ? 0 : Convert.ToDouble(head.NozzlePitchUm);
-                int    perRow  = head?.HeadNozzlesPerRow  is null ? 0 : Convert.ToInt32(head.HeadNozzlesPerRow);
-                int    chips   = head?.HeadChipCount      is null ? 1 : Convert.ToInt32(head.HeadChipCount);
+                double pitchUm = head?.NozzlePitchUm     ?? 0;
+                int    perRow  = head?.HeadNozzlesPerRow ?? 0;
+                int    chips   = head?.HeadChipCount     ?? 1;
                 ActiveSwathPitchMm = pitchUm > 0 && perRow > 0
                     ? pitchUm * perRow * Math.Max(1, chips) / 1000.0
                     : 0;
-                ActivePrintDirection = db.QueryFirstOrDefault<int?>(
-                    "SELECT PrintDirection FROM Recipes WHERE Name=@recipe", new { recipe = _activeRecipeName }) ?? 1;
-                ActiveAutoAlign = db.QueryFirstOrDefault<int?>(
-                    "SELECT AutoAlign FROM Recipes WHERE Name=@recipe", new { recipe = _activeRecipeName }) ?? 0;
-                ActiveRunMode = db.QueryFirstOrDefault<int?>(
-                    "SELECT RunMode FROM Recipes WHERE Name=@recipe", new { recipe = _activeRecipeName }) ?? 0;
+                ActivePrintDirection = head?.PrintDirection ?? 1;
+                ActiveAutoAlign      = head?.AutoAlign ?? 0;
+                ActiveRunMode        = head?.RunMode ?? 0;
                 OnPropertyChanged(nameof(ActivePrintDirectionText));
                 OnPropertyChanged(nameof(ActiveAutoAlignText));
                 OnPropertyChanged(nameof(ActiveRunModeText));
 
-                // 1) 포인트
-                const string sqlPoints = @"
-                    SELECT p.PointName, p.AxisName, p.PosValue FROM RecipeDetails_Position p
-                    JOIN Recipes r ON p.RecipeId = r.Id
-                    WHERE r.Name = @recipe AND p.IsUsed = 1";
-                var pointRows = db.Query(sqlPoints, new { recipe = _activeRecipeName }).ToList();
-                foreach (var r in pointRows)
+                // 1) 포인트 (사용 축만)
+                foreach (var p in Repository.GetPoints(_activeRecipeName, usedOnly: true))
                 {
-                    string pn = (string)r.PointName;
-                    string an = (string)r.AxisName;
-                    double pv = (double)r.PosValue;
-                    if (!_activePointsSnapshot.TryGetValue(pn, out var dict))
+                    if (!_activePointsSnapshot.TryGetValue(p.PointName, out var dict))
                     {
                         dict = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                        _activePointsSnapshot[pn] = dict;
+                        _activePointsSnapshot[p.PointName] = dict;
                     }
-                    dict[an] = pv;
+                    dict[p.AxisName] = p.PosValue;
                 }
 
                 // 2) 모션 프로파일 (AxisNo 기준)
-                const string sqlMotor = @"
-                    SELECT d.* FROM RecipeDetails_Motor d
-                    JOIN Recipes r ON d.RecipeId = r.Id
-                    WHERE r.Name = @recipe";
-                var motorRows = db.Query<dynamic>(sqlMotor, new { recipe = _activeRecipeName }).ToList();
-                foreach (var d in motorRows)
-                {
-                    string axisNo = (string)d.AxisNo;
-                    _activeMotionConfigSnapshot[axisNo] = new MotionDetailConfig
-                    {
-                        Move = new Profile
-                        {
-                            Velocity     = Convert.ToDouble(d.MoveVel ?? 0),
-                            Acceleration = Convert.ToDouble(d.MoveAcc ?? 0),
-                            Deceleration = Convert.ToDouble(d.MoveDec ?? 0),
-                        },
-                        Jog = new Profile
-                        {
-                            Velocity     = Convert.ToDouble(d.JogVel ?? 0),
-                            Acceleration = Convert.ToDouble(d.JogAcc ?? 0),
-                            Deceleration = Convert.ToDouble(d.JogDec ?? 0),
-                        },
-                        Printing = new Profile
-                        {
-                            Velocity     = Convert.ToDouble(d.PrintVel ?? 0),
-                            Acceleration = Convert.ToDouble(d.PrintAcc ?? 0),
-                            Deceleration = Convert.ToDouble(d.PrintDec ?? 0),
-                        },
-                    };
-                }
+                foreach (var m in Repository.GetMotors(_activeRecipeName))
+                    _activeMotionConfigSnapshot[m.AxisNo] = m.Config;
 
                 _addLogAction?.Invoke(
                     $"[RECIPE] '{_activeRecipeName}' snapshot 갱신 — {_activePointsSnapshot.Count} points / {_activeMotionConfigSnapshot.Count} motors",
@@ -660,7 +613,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// <b>장비 설정에 남아 있던 값</b>으로 채운다 — 예전 방식으로 저장된 헤드가 그것이라,
         /// 빈 화면을 보여 주고 다시 입력하게 하는 것보다 낫다.
         /// </summary>
-        private void LoadNozzleSpec(dynamic? row)
+        private void LoadNozzleSpec(RecipeHeader? row)
         {
             bool prev = _isLoading;
             _isLoading = true;      // 읽기만으로 IsDirty 가 켜지면 안 된다
@@ -668,20 +621,20 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 bool machine = IJPSystem.Platform.Infrastructure.Config.MachineSettings.IsReady;
 
-                double D(object? v, string key) =>
-                    v != null && Convert.ToDouble(v) > 0 ? Convert.ToDouble(v)
+                double D(double? v, string key) =>
+                    v is > 0 ? v.Value
                     : machine ? Machine.GetDouble(key) : 0;
 
-                int I(object? v, string key, int fallback = 0) =>
-                    v != null && Convert.ToInt32(v) > 0 ? Convert.ToInt32(v)
+                int I(int? v, string key, int fallback = 0) =>
+                    v is > 0 ? v.Value
                     : machine ? Machine.GetInt(key, fallback) : fallback;
 
-                string S(object? v, string key, string fallback) =>
-                    v is string s && s.Length > 0 ? s
+                string S(string? v, string key, string fallback) =>
+                    !string.IsNullOrEmpty(v) ? v
                     : machine ? Machine.GetString(key, fallback) : fallback;
 
-                HeadName    = row?.HeadName as string ?? "";
-                HeadWidthMm = row?.HeadWidthMm != null ? Convert.ToDouble(row.HeadWidthMm) : 0;
+                HeadName    = row?.HeadName ?? "";
+                HeadWidthMm = row?.HeadWidthMm ?? 0;
 
                 NozzlePitchUm    = D(row?.NozzlePitchUm,     MachineKeys.NozzlePitchUm);
                 NozzleRows       = I(row?.NozzleRows,        MachineKeys.NozzleRows);
@@ -907,7 +860,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                                Action<string, LogLevel> addLogAction,
                                Action<string>? raiseAlarm = null)
         {
-            _dbPath = $"Data Source={GetDbPath("RecipeData.db")}";
+            Repository = RecipeRepository.CreateDefault();
             AxisList = sharedAxes;
             _addLogAction = addLogAction;
             _raiseAlarm = raiseAlarm;
@@ -936,175 +889,20 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 IsDirty = false;
         }
 
+        /// <summary>
+        /// 레시피 DB 표를 만들고 옛 DB 를 올린다(마이그레이션은 <see cref="RecipeRepository.EnsureSchema"/>).
+        ///
+        /// <para>※ 헤드 사양의 진실은 레시피다. 다만 레시피 DB 를 못 보는 쪽(SpitService 등)을 위해
+        /// 활성 레시피의 헤드를 MachineSettings 로 비춰 준다(<see cref="ApplyHeadSpecToMachine"/>).</para>
+        /// </summary>
         private void InitDatabase()
         {
-            using (var db = new SqliteConnection(_dbPath))
-            {
-                db.Open();
-                string sql = @"
-                CREATE TABLE IF NOT EXISTS Recipes (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Name TEXT UNIQUE NOT NULL
-                );
-
-                CREATE TABLE IF NOT EXISTS RecipeDetails_Motor (
-                    RecipeId INTEGER,
-                    AxisNo TEXT,
-                    MoveVel REAL, MoveAcc REAL, MoveDec REAL,
-                    JogVel REAL, JogAcc REAL, JogDec REAL,
-                    PrintVel REAL DEFAULT 0, PrintAcc REAL DEFAULT 0, PrintDec REAL DEFAULT 0,
-                    FOREIGN KEY(RecipeId) REFERENCES Recipes(Id) ON DELETE CASCADE
-                );
-
-                CREATE TABLE IF NOT EXISTS SystemSettings (
-                    Key TEXT PRIMARY KEY,
-                    Value TEXT
-                );
-
-                CREATE TABLE IF NOT EXISTS RecipeChangeLogs (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    LogTime TEXT NOT NULL,
-                    RecipeName TEXT NOT NULL,
-                    ActionType TEXT NOT NULL,  -- SAVE, CREATE, DELETE, RENAME 등
-                    Details TEXT,              -- 변경 상세 정보
-                    User TEXT                  -- 변경 수행자
-                );
-
-                CREATE TABLE IF NOT EXISTS RecipeDetails_Position (
-                    RecipeId INTEGER,
-                    PointName TEXT,
-                    AxisName TEXT,
-                    PosValue REAL,
-                    IsUsed INTEGER DEFAULT 1,
-                    FOREIGN KEY(RecipeId) REFERENCES Recipes(Id) ON DELETE CASCADE,
-
-                    UNIQUE(RecipeId, PointName, AxisName)
-                );
-                INSERT OR IGNORE INTO SystemSettings (Key, Value) VALUES ('ActiveRecipe', 'Default');";
-
-                db.Execute(sql);
-
-                // 기존 DB에 PRINT 컬럼이 없을 경우 추가 (마이그레이션)
-                foreach (var col in new[] { "PrintVel", "PrintAcc", "PrintDec" })
-                {
-                    try { db.Execute($"ALTER TABLE RecipeDetails_Motor ADD COLUMN {col} REAL DEFAULT 0"); }
-                    catch { /* 이미 존재하면 무시 */ }
-                }
-
-                // 기존 DB에 IsUsed 컬럼이 없을 경우 추가 (마이그레이션)
-                try { db.Execute("ALTER TABLE RecipeDetails_Position ADD COLUMN IsUsed INTEGER DEFAULT 1"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // AxisNo 이름 변경 마이그레이션 (JSON에서 AxisNo가 바뀐 경우 DB 동기화)
-                var axisRenames = new[] { ("GY1", "Y") };
-                foreach (var (oldNo, newNo) in axisRenames)
-                {
-                    try { db.Execute("UPDATE RecipeDetails_Motor SET AxisNo=@newNo WHERE AxisNo=@oldNo", new { newNo, oldNo }); }
-                    catch { /* 무시 */ }
-                }
-
-                // 웨이브폼 경로 컬럼 마이그레이션
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN WaveformBasePath TEXT"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // SortOrder 컬럼 마이그레이션
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN SortOrder INTEGER"); }
-                catch { /* 이미 존재하면 무시 */ }
-                db.Execute("UPDATE Recipes SET SortOrder = Id WHERE SortOrder IS NULL");
-
-                // PurgeTime 컬럼 마이그레이션
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN PurgeTime INTEGER DEFAULT 0"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // Swath(프린팅수) / HeadLength(head 길이 mm) 컬럼 마이그레이션
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN Swath INTEGER DEFAULT 1"); }
-                catch { /* 이미 존재하면 무시 */ }
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN HeadLength REAL DEFAULT 0"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // PrintDirection(프린팅 방향: 0=단방향, 1=양방향) 컬럼 마이그레이션.
-                // 기본 1(양방향) — 이 컬럼이 없던 기존 레시피의 현행 동작(양방향)을 그대로 유지.
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN PrintDirection INTEGER DEFAULT 1"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // AutoAlign(자동 정렬: 0=사용, 1=미사용) 컬럼 마이그레이션.
-                // 기본 0(사용) — 이 컬럼이 없던 기존 레시피의 현행 동작을 그대로 유지.
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN AutoAlign INTEGER DEFAULT 0"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // RunMode(운전 모드: 0=Dry Run, 1=Print Run) 컬럼 마이그레이션.
-                // ★기본 0(Dry Run) — 이 컬럼이 없던 기존 레시피의 현행 동작이 곧 드라이런이다
-                //   (지금까지 오토런에 인쇄 동작 자체가 없었다). 기본을 Print Run 으로 두면
-                //   업데이트만 했을 뿐인데 다음 운전에서 잉크가 나간다.
-                try { db.Execute("ALTER TABLE Recipes ADD COLUMN RunMode INTEGER DEFAULT 0"); }
-                catch { /* 이미 존재하면 무시 */ }
-
-                // 티칭 포인트 이름 변경: PRINT START → PRINT ORIGIN (2026-08-26).
-                //
-                // 인쇄 원점 창이 저장하는 자리가 바로 이 포인트라, 두 이름이 같은 것을
-                // 가리키는데 화면마다 다르게 불리고 있었다. 이름을 하나로 맞춘다.
-                // ★ 옮기지 않으면 티칭값을 잃는다 — 화면은 PointNames.All 에 없는 행을
-                //   걸러 내므로, 옛 PRINT START 행은 사라지고 0 짜리 PRINT ORIGIN 이
-                //   새로 생긴다. 그 상태로 인쇄하면 원점 0 에서 시작한다.
-                try { db.Execute("UPDATE RecipeDetails_Position SET PointName = @to WHERE PointName = @from",
-                                 new { to = PointNames.PrintOrigin, from = "PRINT START" }); }
-                catch { /* 테이블이 아직 없으면 무시 — 뒤에서 만들어진다 */ }
-
-                // 글라스 정보 컬럼 마이그레이션(2026-08-07). 기본 0 = 미입력.
-                //
-                // 노즐 헤드 사양도 여기 둔다(2026-08-13 변경). 예전에는 장비 설정(MachineSettings)에만
-                // 뒀는데, 장비 하나로 <b>여러 헤드를 갈아 쓰는</b> 운용이라 그 전제가 틀렸다 —
-                // 헤드를 바꿀 때마다 손으로 다섯 칸을 고쳐야 했고, 어느 레시피가 어떤 헤드로 찍은
-                // 것인지 기록이 남지 않았다.
-                //
-                // ※ 값의 진실은 레시피다. 다만 SpitService 는 Infrastructure 계층이라 레시피 DB 를
-                //   볼 수 없으므로, 활성 레시피의 헤드를 MachineSettings 로 비춰 준다
-                //   (<see cref="ApplyHeadSpecToMachine"/>). 그래서 읽는 쪽 코드는 그대로다.
-                foreach (string col in new[]
-                {
-                    "GlassWidthMm REAL DEFAULT 0",
-                    "GlassHeightMm REAL DEFAULT 0",
-                    "GlassThicknessMm REAL DEFAULT 0",
-                    "GlassOriginXMm REAL DEFAULT 0",     // 글라스 기준점 오프셋
-                    "GlassOriginYMm REAL DEFAULT 0",
-                    "FiducialPitchXMm REAL DEFAULT 0",  // 피듀셜 마크 간격 — 정렬 각도·거리 계산용
-                    "FiducialPitchYMm REAL DEFAULT 0",
-                    "PatternMinScore REAL DEFAULT 0.7",    // 정렬 패턴 합격 점수
-                    "AlignToleranceDeg REAL DEFAULT 0.01", // 정렬 허용 오차 — 이 안이면 보정하지 않는다
-                    "AlignToleranceXUm REAL DEFAULT 20",
-                    "AlignToleranceYUm REAL DEFAULT 20",
-
-                    "HeadName TEXT",                     // 헤드 이름 — 어느 헤드로 찍은 레시피인지
-                    "HeadWidthMm REAL DEFAULT 0",        // 헤드 폭(스캔 방향). 길이는 HeadLength
-                    "NozzlePitchUm REAL DEFAULT 0",
-                    "NozzleRows INTEGER DEFAULT 0",
-                    "NozzleRowPitchUm REAL DEFAULT 0",
-                    "HeadChipCount INTEGER DEFAULT 1",
-                    "HeadNozzlesPerRow INTEGER DEFAULT 0",
-                    "HeadWaveform TEXT",
-                    "NozzleCount INTEGER DEFAULT 0",
-                })
-                {
-                    try { db.Execute($"ALTER TABLE Recipes ADD COLUMN {col}"); }
-                    catch { /* 이미 존재하면 무시 */ }
-                }
-
-                // 복사 목록(RecipeColumns)에 있는 열이 실제 테이블에 다 있는지 확인한다.
-                // 없으면 복사 SQL 이 통째로 실패하므로, 조용히 지나가지 않고 로그로 알린다
-                // — 열을 만들고 위 목록에 넣는 것을 빠뜨렸다는 뜻이다.
-                try
-                {
-                    var actual = db.Query<string>("SELECT name FROM pragma_table_info('Recipes')")
-                                   .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    var missing = RecipeColumns.Copyable.Where(c => !actual.Contains(c)).ToList();
-                    if (missing.Count > 0)
-                        _addLogAction?.Invoke(
-                            $"[RECIPE] Recipes 테이블에 없는 복사 대상 열: {string.Join(", ", missing)} — " +
-                            "마이그레이션 목록에 빠졌습니다. 레시피 복사가 실패합니다.",
-                            LogLevel.Error);
-                }
-                catch { /* pragma 미지원 등 — 진단이라 실패해도 앱은 계속 돈다 */ }
-            }
+            var missing = Repository.EnsureSchema();
+            if (missing.Count > 0)
+                _addLogAction?.Invoke(
+                    $"[RECIPE] Recipes 테이블에 없는 복사 대상 열: {string.Join(", ", missing)} — " +
+                    "마이그레이션 목록에 빠졌습니다. 레시피 복사가 실패합니다.",
+                    LogLevel.Error);
         }
 
         // 레시피↔파형 링크(WaveformBasePath)는 걷어냈다(2026-09-04 사용자 결정).
@@ -1117,18 +915,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             try
             {
-                using (var db = new SqliteConnection(_dbPath))
-                {
-                    db.Open();
-                    var activeName = db.QueryFirstOrDefault<string>("SELECT Value FROM SystemSettings WHERE Key = 'ActiveRecipe'");
+                var activeName = Repository.GetActiveName();
 
-                    if (!string.IsNullOrEmpty(activeName))
-                    {
-                        ActiveRecipeName = activeName;
-                        SelectedRecipeName = activeName;
-                        // 시퀀스가 참조할 snapshot 즉시 캡처
-                        RefreshActivePointsSnapshot();
-                    }
+                if (!string.IsNullOrEmpty(activeName))
+                {
+                    ActiveRecipeName = activeName;
+                    SelectedRecipeName = activeName;
+                    // 시퀀스가 참조할 snapshot 즉시 캡처
+                    RefreshActivePointsSnapshot();
                 }
             }
             catch (Exception ex)
@@ -1145,53 +939,34 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 _isLoading = true; // 🌟 1. 로딩 시작 (이제부터 발생하는 모든 변경 이벤트는 무시됨)
 
-                using (var db = new SqliteConnection(_dbPath))
+                LoadMotorData(recipeName);
+
+                // 조건·글라스·노즐 정보 — 한 번의 조회로 가져온다.
+                var spec = Repository.GetHeader(recipeName);
+                PurgeTime           = spec?.PurgeTime ?? 0;
+                SwathCount          = spec?.Swath ?? 1;
+                HeadLength          = spec?.HeadLength ?? 0;
+                PrintDirectionIndex = spec?.PrintDirection ?? 1;
+                AutoAlignIndex      = spec?.AutoAlign ?? 0;
+                RunModeIndex        = spec?.RunMode ?? 0;
+
+                if (spec != null)
                 {
-                    db.Open();
-                    LoadMotorData(db, recipeName);
-                    PurgeTime = db.QueryFirstOrDefault<int?>(
-                        "SELECT PurgeTime FROM Recipes WHERE Name=@recipeName",
-                        new { recipeName }) ?? 0;
-                    SwathCount = db.QueryFirstOrDefault<int?>(
-                        "SELECT Swath FROM Recipes WHERE Name=@recipeName",
-                        new { recipeName }) ?? 1;
-                    HeadLength = db.QueryFirstOrDefault<double?>(
-                        "SELECT HeadLength FROM Recipes WHERE Name=@recipeName",
-                        new { recipeName }) ?? 0;
-                    PrintDirectionIndex = db.QueryFirstOrDefault<int?>(
-                        "SELECT PrintDirection FROM Recipes WHERE Name=@recipeName",
-                        new { recipeName }) ?? 1;
-                    AutoAlignIndex = db.QueryFirstOrDefault<int?>(
-                        "SELECT AutoAlign FROM Recipes WHERE Name=@recipeName",
-                        new { recipeName }) ?? 0;
-                    RunModeIndex = db.QueryFirstOrDefault<int?>(
-                        "SELECT RunMode FROM Recipes WHERE Name=@recipeName",
-                        new { recipeName }) ?? 0;
-
-                    // 글라스·노즐 정보 — 한 번의 조회로 가져온다(컬럼마다 왕복하면 열 번이 된다).
-                    var spec = db.QueryFirstOrDefault(
-                        @"SELECT GlassWidthMm, GlassHeightMm, GlassThicknessMm, GlassOriginXMm, GlassOriginYMm, FiducialPitchXMm, FiducialPitchYMm, PatternMinScore, AlignToleranceDeg, AlignToleranceXUm, AlignToleranceYUm,
-                                 HeadName, HeadWidthMm, NozzlePitchUm, NozzleRows, NozzleRowPitchUm,
-                                 HeadChipCount, HeadNozzlesPerRow, HeadWaveform, NozzleCount
-                          FROM Recipes WHERE Name=@recipeName", new { recipeName });
-                    if (spec != null)
-                    {
-                        GlassWidthMm      = Convert.ToDouble(spec.GlassWidthMm     ?? 0d);
-                        GlassHeightMm     = Convert.ToDouble(spec.GlassHeightMm    ?? 0d);
-                        GlassThicknessMm  = Convert.ToDouble(spec.GlassThicknessMm ?? 0d);
-                        GlassOriginXMm    = Convert.ToDouble(spec.GlassOriginXMm   ?? 0d);
-                        GlassOriginYMm    = Convert.ToDouble(spec.GlassOriginYMm   ?? 0d);
-                        FiducialPitchXMm  = Convert.ToDouble(spec.FiducialPitchXMm ?? 0d);
-                        FiducialPitchYMm  = Convert.ToDouble(spec.FiducialPitchYMm ?? 0d);
-                        PatternMinScore   = Convert.ToDouble(spec.PatternMinScore   ?? 0.7d);
-                        AlignToleranceDeg = Convert.ToDouble(spec.AlignToleranceDeg ?? 0.01d);
-                        AlignToleranceXUm = Convert.ToDouble(spec.AlignToleranceXUm ?? 20d);
-                        AlignToleranceYUm = Convert.ToDouble(spec.AlignToleranceYUm ?? 20d);
-                    }
-
-                    // 헤드 사양도 레시피에 딸린다 — 이 레시피가 어떤 헤드로 찍는지.
-                    LoadNozzleSpec(spec);
+                    GlassWidthMm      = spec.GlassWidthMm      ?? 0;
+                    GlassHeightMm     = spec.GlassHeightMm     ?? 0;
+                    GlassThicknessMm  = spec.GlassThicknessMm  ?? 0;
+                    GlassOriginXMm    = spec.GlassOriginXMm    ?? 0;
+                    GlassOriginYMm    = spec.GlassOriginYMm    ?? 0;
+                    FiducialPitchXMm  = spec.FiducialPitchXMm  ?? 0;
+                    FiducialPitchYMm  = spec.FiducialPitchYMm  ?? 0;
+                    PatternMinScore   = spec.PatternMinScore   ?? 0.7;
+                    AlignToleranceDeg = spec.AlignToleranceDeg ?? 0.01;
+                    AlignToleranceXUm = spec.AlignToleranceXUm ?? 20;
+                    AlignToleranceYUm = spec.AlignToleranceYUm ?? 20;
                 }
+
+                // 헤드 사양도 레시피에 딸린다 — 이 레시피가 어떤 헤드로 찍는지.
+                LoadNozzleSpec(spec);
 
                 // 활성 레시피를 불러왔을 때만 장비에 비춘다. 편집하려고 다른 레시피를 열어 본 것만으로
                 // 토출·노즐 선택이 그 헤드로 바뀌면, 보기만 했는데 장비가 따라 움직이는 셈이 된다.
@@ -1300,29 +1075,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             try
             {
-                using var db = new SqliteConnection(_dbPath);
-                db.Open();
-
-                int recipeId = db.QueryFirstOrDefault<int>(
-                    "SELECT Id FROM Recipes WHERE Name=@recipe", new { recipe });
-                if (recipeId == 0) { message = $"레시피 [{recipe}] 를 찾을 수 없습니다."; return false; }
-
-                using var trans = db.BeginTransaction();
-                foreach (var (axis, value) in axes)
+                // 행이 없을 수도 있다(축을 나중에 늘린 레시피) — 그러면 만들어 준다.
+                if (Repository.UpdatePointAxes(recipe, pointName, axes, insertMissing: true) == null)
                 {
-                    // 행이 없을 수도 있다(축을 나중에 늘린 레시피) — 그러면 만들어 준다.
-                    int changed = db.Execute(
-                        @"UPDATE RecipeDetails_Position SET PosValue=@value
-                          WHERE RecipeId=@recipeId AND PointName=@pointName AND AxisName=@axis",
-                        new { value, recipeId, pointName, axis }, trans);
-
-                    if (changed == 0)
-                        db.Execute(
-                            @"INSERT INTO RecipeDetails_Position (RecipeId, PointName, AxisName, PosValue, IsUsed)
-                              VALUES (@recipeId, @pointName, @axis, @value, 1)",
-                            new { recipeId, pointName, axis, value }, trans);
+                    message = $"레시피 [{recipe}] 를 찾을 수 없습니다.";
+                    return false;
                 }
-                trans.Commit();
 
                 ReloadTeachingPoints();
                 if (string.Equals(recipe, ActiveRecipeName, StringComparison.Ordinal))
@@ -1356,20 +1114,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
             try
             {
-                using var db = new SqliteConnection(_dbPath);
-                db.Open();
-                var rawData = db.Query<dynamic>(@"
-                    SELECT p.* FROM RecipeDetails_Position p
-                    JOIN Recipes r ON p.RecipeId = r.Id
-                    WHERE r.Name = @recipeName", new { recipeName }).ToList();
-
-                var grouped = rawData.GroupBy(d => (string)d.PointName)
-                    .Select(g => new TeachingPoint
-                    {
-                        PointName = g.Key,
-                        Positions = g.ToDictionary(x => (string)x.AxisName, x => (double)x.PosValue),
-                        AxisUsed  = g.ToDictionary(x => (string)x.AxisName, x => (bool)(Convert.ToInt32(x.IsUsed) != 0))
-                    }).ToList();
+                var grouped = TeachingPoint.FromRows(Repository.GetPoints(recipeName));
 
                 // Pulse 제외 포인트(Blotting/NJI 등) — PointNames.All 에 없는 DB 잔존 행은 표시 제외
                 grouped = grouped.Where(g => PointNames.All.Any(
@@ -1408,12 +1153,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
         }
 
-        private void LoadMotorData(SqliteConnection db, string recipeName)
+        private void LoadMotorData(string recipeName)
         {
-            var details = db.Query<dynamic>(@"
-                SELECT d.* FROM RecipeDetails_Motor d 
-                JOIN Recipes r ON d.RecipeId = r.Id 
-                WHERE r.Name = @recipeName", new { recipeName }).ToList();
+            var details = Repository.GetMotors(recipeName);
 
             if (details.Count == 0) return;
 
@@ -1422,16 +1164,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 var data = details.FirstOrDefault(d => d.AxisNo == axis.Info.AxisNo);
                 if (data != null)
                 {
-                    // null 체크 및 안전한 변환
-                    axis.Info.MotionConfig.Move.Velocity = Convert.ToDouble(data.MoveVel ?? 0);
-                    axis.Info.MotionConfig.Move.Acceleration = Convert.ToDouble(data.MoveAcc ?? 0);
-                    axis.Info.MotionConfig.Move.Deceleration = Convert.ToDouble(data.MoveDec ?? 0);
-                    axis.Info.MotionConfig.Jog.Velocity = Convert.ToDouble(data.JogVel ?? 0);
-                    axis.Info.MotionConfig.Jog.Acceleration = Convert.ToDouble(data.JogAcc ?? 0);
-                    axis.Info.MotionConfig.Jog.Deceleration = Convert.ToDouble(data.JogDec ?? 0);
-                    axis.Info.MotionConfig.Printing.Velocity = Convert.ToDouble(data.PrintVel ?? 0);
-                    axis.Info.MotionConfig.Printing.Acceleration = Convert.ToDouble(data.PrintAcc ?? 0);
-                    axis.Info.MotionConfig.Printing.Deceleration = Convert.ToDouble(data.PrintDec ?? 0);
+                    // 값만 옮긴다 — 축이 들고 있는 설정 객체는 화면 바인딩이 물고 있어 갈아 끼우면 안 된다.
+                    var cfg = axis.Info.MotionConfig;
+                    cfg.Move.Velocity         = data.Config.Move.Velocity;
+                    cfg.Move.Acceleration     = data.Config.Move.Acceleration;
+                    cfg.Move.Deceleration     = data.Config.Move.Deceleration;
+                    cfg.Jog.Velocity          = data.Config.Jog.Velocity;
+                    cfg.Jog.Acceleration      = data.Config.Jog.Acceleration;
+                    cfg.Jog.Deceleration      = data.Config.Jog.Deceleration;
+                    cfg.Printing.Velocity     = data.Config.Printing.Velocity;
+                    cfg.Printing.Acceleration = data.Config.Printing.Acceleration;
+                    cfg.Printing.Deceleration = data.Config.Printing.Deceleration;
                 }
             }
 
@@ -1447,45 +1190,15 @@ namespace IJPSystem.Platform.HMI.ViewModels
             string newName = Microsoft.VisualBasic.Interaction.InputBox("새 레시피 이름을 입력하세요", "레시피 생성", "NewModel");
             if (string.IsNullOrWhiteSpace(newName) || RecipeNames.Contains(newName)) return;
 
-            using (var db = new SqliteConnection(_dbPath))
+            try
             {
-                db.Open();
-                using (var trans = db.BeginTransaction())
-                {
-                    try
-                    {
-                        int nextOrder = db.QuerySingleOrDefault<int?>("SELECT MAX(SortOrder) FROM Recipes", transaction: trans) ?? 0;
-                        int id = db.QuerySingle<int>("INSERT INTO Recipes (Name, SortOrder) VALUES (@newName, @order); SELECT last_insert_rowid();", new { newName, order = nextOrder + 1 }, trans);
-
-                        foreach (var axis in AxisList)
-                        {
-                            db.Execute(@"INSERT INTO RecipeDetails_Motor
-                                             (RecipeId, AxisNo, MoveVel, MoveAcc, MoveDec, JogVel, JogAcc, JogDec, PrintVel, PrintAcc, PrintDec)
-                                         VALUES (@id, @AxisNo, @vel, @acc, @dec, @jvel, @jacc, @jdec, @pvel, @pacc, @pdec)",
-                                         new
-                                         {
-                                             id,
-                                             AxisNo = axis.Info.AxisNo,
-                                             vel  = axis.Info.MotionConfig.Move.Velocity,
-                                             acc  = axis.Info.MotionConfig.Move.Acceleration,
-                                             dec  = axis.Info.MotionConfig.Move.Deceleration,
-                                             jvel = axis.Info.MotionConfig.Jog.Velocity,
-                                             jacc = axis.Info.MotionConfig.Jog.Acceleration,
-                                             jdec = axis.Info.MotionConfig.Jog.Deceleration,
-                                             pvel = axis.Info.MotionConfig.Printing.Velocity,
-                                             pacc = axis.Info.MotionConfig.Printing.Acceleration,
-                                             pdec = axis.Info.MotionConfig.Printing.Deceleration
-                                         }, trans);
-                        }
-                        trans.Commit();
-                        _addLogAction?.Invoke($"[RECIPE] {newName} — 생성 완료{SessionUser.Tag}", LogLevel.Success);
-                    }
-                    catch (Exception)
-                    {
-                        trans.Rollback();
-                        _raiseAlarm?.Invoke("RCP-CREATE-FAIL");
-                    }
-                }
+                Repository.Create(newName, CurrentMotors());
+                _addLogAction?.Invoke($"[RECIPE] {newName} — 생성 완료{SessionUser.Tag}", LogLevel.Success);
+            }
+            catch (Exception ex)
+            {
+                _addLogAction?.Invoke($"[RECIPE] {newName} — 생성 실패: {ExceptionText.Summary(ex)}", LogLevel.Error);
+                _raiseAlarm?.Invoke("RCP-CREATE-FAIL");
             }
             RefreshRecipeList();
             SelectedRecipeName = newName;
@@ -1554,139 +1267,76 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 return;
             }
 
-            // 2. 데이터베이스 저장 로직
-            using (var db = new SqliteConnection(_dbPath))
+            // 2. 데이터베이스 저장 — 한 트랜잭션. 앞뒤를 견준 변경 목록이 이력(RecipeChangeLogs)에 남는다.
+            // (예전에는 사용자 "Engineer", 내용 "Parameters Updated by User" 가 고정으로 박혀
+            //  누가 무엇을 바꿨는지 알 수 없었다 — 실제 권한과 변경 목록 전체를 적는다)
+            List<string> changes;
+            try
             {
-                db.Open();
-                using (var trans = db.BeginTransaction())
-                {
-                    try
-                    {
-                        int recipeId = db.QuerySingle<int>("SELECT Id FROM Recipes WHERE Name = @SelectedRecipeName", new { SelectedRecipeName }, trans);
-
-                        // 쓰기 전 값 — 아래에서 쓴 뒤 다시 읽어 견준다(무엇이 바뀌었나를 로그·이력에 남기려고).
-                        var before = Services.RecipeChangeSet.Read(db, trans, recipeId);
-
-                        // DELETE + INSERT: AxisNo가 JSON 설정에서 변경되어도 항상 최신 상태로 저장
-                        db.Execute("DELETE FROM RecipeDetails_Motor WHERE RecipeId=@recipeId", new { recipeId }, trans);
-
-                        foreach (var axis in AxisList)
-                        {
-                            db.Execute(@"INSERT INTO RecipeDetails_Motor
-                                 (RecipeId, AxisNo, MoveVel, MoveAcc, MoveDec, JogVel, JogAcc, JogDec, PrintVel, PrintAcc, PrintDec)
-                                 VALUES (@recipeId, @AxisNo, @vel, @acc, @dec, @jvel, @jacc, @jdec, @pvel, @pacc, @pdec)",
-                                         new
-                                         {
-                                             recipeId,
-                                             AxisNo = axis.Info.AxisNo,
-                                             vel  = axis.Info.MotionConfig.Move.Velocity,
-                                             acc  = axis.Info.MotionConfig.Move.Acceleration,
-                                             dec  = axis.Info.MotionConfig.Move.Deceleration,
-                                             jvel = axis.Info.MotionConfig.Jog.Velocity,
-                                             jacc = axis.Info.MotionConfig.Jog.Acceleration,
-                                             jdec = axis.Info.MotionConfig.Jog.Deceleration,
-                                             pvel = axis.Info.MotionConfig.Printing.Velocity,
-                                             pacc = axis.Info.MotionConfig.Printing.Acceleration,
-                                             pdec = axis.Info.MotionConfig.Printing.Deceleration
-                                         }, trans);
-                        }
-
-                        // PurgeTime / Swath / HeadLength / PrintDirection / AutoAlign + 노즐·글라스 정보 저장
-                        db.Execute(@"UPDATE Recipes SET
-                                         PurgeTime=@purgeTime, Swath=@swath, HeadLength=@headLength, PrintDirection=@printDir, AutoAlign=@autoAlign, RunMode=@runMode,
-                                         GlassWidthMm=@gW, GlassHeightMm=@gH, GlassThicknessMm=@gT,
-                                         GlassOriginXMm=@gX, GlassOriginYMm=@gY, FiducialPitchXMm=@fidX, FiducialPitchYMm=@fidY, PatternMinScore=@minScore, AlignToleranceDeg=@tolDeg, AlignToleranceXUm=@tolX, AlignToleranceYUm=@tolY,
-                                         HeadName=@headName, HeadWidthMm=@headWidth, NozzlePitchUm=@nPitch, NozzleRows=@nRows,
-                                         NozzleRowPitchUm=@nRowPitch, HeadChipCount=@chips,
-                                         HeadNozzlesPerRow=@perRow, HeadWaveform=@wave, NozzleCount=@nCount
-                                     WHERE Name=@name",
-                            new
-                            {
-                                purgeTime = PurgeTime, swath = SwathCount, headLength = HeadLength,
-                                printDir = PrintDirectionIndex, autoAlign = AutoAlignIndex, runMode = RunModeIndex,
-                                gW = GlassWidthMm, gH = GlassHeightMm, gT = GlassThicknessMm,
-                                gX = GlassOriginXMm, gY = GlassOriginYMm, fidX = FiducialPitchXMm, fidY = FiducialPitchYMm, minScore = PatternMinScore, tolDeg = AlignToleranceDeg, tolX = AlignToleranceXUm, tolY = AlignToleranceYUm,
-                                headName = HeadName, headWidth = HeadWidthMm, nPitch = NozzlePitchUm, nRows = NozzleRows,
-                                nRowPitch = NozzleRowPitchUm, chips = ChipCount,
-                                perRow = NozzlesPerRow, wave = Waveform, nCount = NozzleCount,
-                                name = SelectedRecipeName
-                            }, trans);
-
-                        // 티칭 포인트 저장
-                        if (TeachingPoints.Count > 0)
-                        {
-                            db.Execute("DELETE FROM RecipeDetails_Position WHERE RecipeId=@recipeId", new { recipeId }, trans);
-                            foreach (var pt in TeachingPoints)
-                            {
-                                foreach (var pos in pt.Positions)
-                                {
-                                    int isUsed = (pt.AxisUsed.TryGetValue(pos.Key, out var u) ? u : true) ? 1 : 0;
-                                    db.Execute(
-                                        "INSERT INTO RecipeDetails_Position (RecipeId, PointName, AxisName, PosValue, IsUsed) VALUES (@recipeId, @pName, @aName, @val, @used)",
-                                        new { recipeId, pName = pt.PointName, aName = pos.Key, val = pos.Value, used = isUsed }, trans);
-                                }
-                            }
-                        }
-
-                        // 쓴 뒤 값과 견준다 — 같은 트랜잭션 안이라 아직 커밋 전 값이 읽힌다.
-                        var changes = Services.RecipeChangeSet.Diff(
-                            before, Services.RecipeChangeSet.Read(db, trans, recipeId));
-
-                        // ✅ 변경 이력(Audit Trail) DB 기록
-                        // 예전에는 사용자 "Engineer", 내용 "Parameters Updated by User" 가 고정으로 박혀
-                        // 누가 무엇을 바꿨는지 알 수 없었다 — 실제 권한과 변경 목록 전체를 적는다.
-                        db.Execute(@"INSERT INTO RecipeChangeLogs (LogTime, RecipeName, ActionType, Details, User)
-                             VALUES (@time, @name, 'SAVE', @details, @user)",
-                                     new
-                                     {
-                                         time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                                         name = SelectedRecipeName,
-                                         details = changes.Count == 0 ? "변경 없음" : string.Join(" · ", changes),
-                                         user = string.IsNullOrEmpty(SessionUser.Role) ? "Unknown" : SessionUser.Role
-                                     }, trans);
-
-                        trans.Commit();
-                        IsDirty = false;
-
-                       // RefreshChangeLogs(); // 변경 리스트 작성
-
-                        // 저장 대상이 현재 활성 레시피라면 스냅샷도 즉시 갱신.
-                        // (편집 중인 *다른* 레시피 저장은 그대로 격리 — 활성 시퀀스 영향 없음)
-                        if (SelectedRecipeName == ActiveRecipeName)
-                        {
-                            RefreshActivePointsSnapshot();
-
-                            // 활성 레시피의 헤드를 고쳤으면 장비에도 비춘다 — 안 하면 화면은 새 헤드,
-                            // 토출은 옛 헤드가 된다(HeadSpec·SpitService 가 값을 캐시한다).
-                            ApplyHeadSpecToMachine();
-
-                            _addLogAction?.Invoke(
-                                $"[RECIPE] {ActiveRecipeName} — 활성 레시피 저장, 스냅샷 갱신됨",
-                                LogLevel.Info);
-                        }
-
-                        // UI 알림 및 로그
-                        _addLogAction?.Invoke(
-                            $"[RECIPE] {SelectedRecipeName} — 파라미터 저장 완료{SessionUser.Tag} · " +
-                            Services.RecipeChangeSet.Summarize(changes),
-                            LogLevel.Success);
-
-                        string successMsg = CurrentLanguage == "KO" ? "저장되었습니다." : "Saved successfully.";
-                        Dialogs.Show(successMsg);
-                    }
-                    catch (Exception ex)
-                    {
-                        trans.Rollback();
-                        // 예전에는 예외를 그대로 삼키고 알람만 띄웠다 — 왜 저장이 안 됐는지 어디에도 남지 않았다.
-                        _addLogAction?.Invoke(
-                            $"[RECIPE] {SelectedRecipeName} — 저장 실패{SessionUser.Tag}: {ExceptionText.Summary(ex)}",
-                            LogLevel.Error);
-                        LoggerService.WriteException($"[RECIPE] {SelectedRecipeName} 저장 실패", ex);
-                        _raiseAlarm?.Invoke("RCP-SAVE-FAIL");
-                    }
-                }
+                changes = Repository.Save(
+                    SelectedRecipeName,
+                    CurrentHeader(),
+                    CurrentMotors(),
+                    TeachingPoints.Count > 0 ? TeachingPoints.SelectMany(p => p.ToRows()) : null,
+                    SessionUser.Role);
             }
+            catch (Exception ex)
+            {
+                // 예전에는 예외를 그대로 삼키고 알람만 띄웠다 — 왜 저장이 안 됐는지 어디에도 남지 않았다.
+                _addLogAction?.Invoke(
+                    $"[RECIPE] {SelectedRecipeName} — 저장 실패{SessionUser.Tag}: {ExceptionText.Summary(ex)}",
+                    LogLevel.Error);
+                LoggerService.WriteException($"[RECIPE] {SelectedRecipeName} 저장 실패", ex);
+                _raiseAlarm?.Invoke("RCP-SAVE-FAIL");
+                return;
+            }
+
+            IsDirty = false;
+
+            // 저장 대상이 현재 활성 레시피라면 스냅샷도 즉시 갱신.
+            // (편집 중인 *다른* 레시피 저장은 그대로 격리 — 활성 시퀀스 영향 없음)
+            if (SelectedRecipeName == ActiveRecipeName)
+            {
+                RefreshActivePointsSnapshot();
+
+                // 활성 레시피의 헤드를 고쳤으면 장비에도 비춘다 — 안 하면 화면은 새 헤드,
+                // 토출은 옛 헤드가 된다(HeadSpec·SpitService 가 값을 캐시한다).
+                ApplyHeadSpecToMachine();
+
+                _addLogAction?.Invoke(
+                    $"[RECIPE] {ActiveRecipeName} — 활성 레시피 저장, 스냅샷 갱신됨",
+                    LogLevel.Info);
+            }
+
+            _addLogAction?.Invoke(
+                $"[RECIPE] {SelectedRecipeName} — 파라미터 저장 완료{SessionUser.Tag} · " +
+                RecipeChangeSet.Summarize(changes),
+                LogLevel.Success);
+
+            string successMsg = CurrentLanguage == "KO" ? "저장되었습니다." : "Saved successfully.";
+            Dialogs.Show(successMsg);
         }
+
+        /// <summary>화면의 축별 모션 프로파일.</summary>
+        private List<RecipeMotor> CurrentMotors()
+            => AxisList.Select(a => new RecipeMotor(a.Info.AxisNo, a.Info.MotionConfig)).ToList();
+
+        /// <summary>화면의 인쇄 조건·글라스·헤드 사양 — 저장용.</summary>
+        private RecipeHeader CurrentHeader() => new()
+        {
+            PurgeTime = PurgeTime, Swath = SwathCount, HeadLength = HeadLength,
+            PrintDirection = PrintDirectionIndex, AutoAlign = AutoAlignIndex, RunMode = RunModeIndex,
+
+            GlassWidthMm = GlassWidthMm, GlassHeightMm = GlassHeightMm, GlassThicknessMm = GlassThicknessMm,
+            GlassOriginXMm = GlassOriginXMm, GlassOriginYMm = GlassOriginYMm,
+            FiducialPitchXMm = FiducialPitchXMm, FiducialPitchYMm = FiducialPitchYMm,
+            PatternMinScore = PatternMinScore, AlignToleranceDeg = AlignToleranceDeg,
+            AlignToleranceXUm = AlignToleranceXUm, AlignToleranceYUm = AlignToleranceYUm,
+
+            HeadName = HeadName, HeadWidthMm = HeadWidthMm, NozzlePitchUm = NozzlePitchUm, NozzleRows = NozzleRows,
+            NozzleRowPitchUm = NozzleRowPitchUm, HeadChipCount = ChipCount,
+            HeadNozzlesPerRow = NozzlesPerRow, HeadWaveform = Waveform, NozzleCount = NozzleCount,
+        };
 
         private void ExecuteApplyRecipe()
         {
@@ -1694,25 +1344,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             if (Dialogs.Show($"[{SelectedRecipeName}] 모델을 설비에 실제 적용하시겠습니까?\n(가동 중인 데이터가 변경됩니다)", "모델 적용", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
-                using (var db = new SqliteConnection(_dbPath))
-                {
-                    db.Open();
-                    // 현재 활성화 모델명 업데이트
-                    db.Execute("INSERT OR REPLACE INTO SystemSettings (Key, Value) VALUES ('ActiveRecipe', @name)", new { name = SelectedRecipeName });
+                // 현재 활성화 모델명 업데이트
+                Repository.SetActiveName(SelectedRecipeName);
 
-                    ActiveRecipeName = SelectedRecipeName;
+                ActiveRecipeName = SelectedRecipeName;
 
-                    // 적용 순간의 포인트 데이터를 snapshot으로 고정 — 이후 편집/저장은 영향 X
-                    RefreshActivePointsSnapshot();
+                // 적용 순간의 포인트 데이터를 snapshot으로 고정 — 이후 편집/저장은 영향 X
+                RefreshActivePointsSnapshot();
 
-                    // 이 레시피의 헤드를 장비에 물린다. 레시피마다 헤드가 다를 수 있으므로
-                    // 적용이 곧 헤드 교체다 — 노즐 선택·패턴 생성·토출이 모두 이 값을 따른다.
-                    ApplyHeadSpecToMachine();
+                // 이 레시피의 헤드를 장비에 물린다. 레시피마다 헤드가 다를 수 있으므로
+                // 적용이 곧 헤드 교체다 — 노즐 선택·패턴 생성·토출이 모두 이 값을 따른다.
+                ApplyHeadSpecToMachine();
 
-                    // 실제 모터 주입 로직은 여기서 호출 (이미 LoadAllRecipeData가 되어있으므로, 필요 시 PLC/Driver 전송 로직 추가)
-                    _addLogAction?.Invoke($"[RECIPE] {SelectedRecipeName} — 모델 적용 완료{SessionUser.Tag}", LogLevel.Success);
-                    Dialogs.Show("설비에 적용되었습니다.");
-                }
+                // 실제 모터 주입 로직은 여기서 호출 (이미 LoadAllRecipeData가 되어있으므로, 필요 시 PLC/Driver 전송 로직 추가)
+                _addLogAction?.Invoke($"[RECIPE] {SelectedRecipeName} — 모델 적용 완료{SessionUser.Tag}", LogLevel.Success);
+                Dialogs.Show("설비에 적용되었습니다.");
             }
         }
         private void ExecuteRenameRecipe()
@@ -1745,29 +1391,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             try
             {
-                using (var db = new SqliteConnection(_dbPath))
+                // 활성 레시피 이름이면 저장소가 활성 설정도 같이 바꾼다
+                Repository.Rename(SelectedRecipeName, newName);
+
+                if (ActiveRecipeName == SelectedRecipeName)
                 {
-                    db.Open();
-                    using (var trans = db.BeginTransaction())
-                    {
-                        // A. 레시피 테이블 이름 업데이트
-                        db.Execute("UPDATE Recipes SET Name = @newName WHERE Name = @oldName",
-                            new { newName, oldName = SelectedRecipeName }, trans);
-
-                        // B. 만약 현재 실행 중인(Active) 모델의 이름을 바꾼 것이라면 시스템 설정도 업데이트
-                        if (ActiveRecipeName == SelectedRecipeName)
-                        {
-                            db.Execute("UPDATE SystemSettings SET Value = @newName WHERE Key = 'ActiveRecipe'",
-                                new { newName }, trans);
-                            ActiveRecipeName = newName;
-                        }
-
-                        trans.Commit();
-
-                        // 활성 레시피 이름이 변경되었으면 snapshot 키도 다시 캡처
-                        if (ActiveRecipeName == newName)
-                            RefreshActivePointsSnapshot();
-                    }
+                    ActiveRecipeName = newName;
+                    // 활성 레시피 이름이 변경되었으면 snapshot 키도 다시 캡처
+                    RefreshActivePointsSnapshot();
                 }
 
                 _addLogAction?.Invoke($"[RECIPE] 이름 변경: {SelectedRecipeName} → {newName}{SessionUser.Tag}", LogLevel.Info);
@@ -1783,12 +1414,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         }
         private void RefreshRecipeList()
         {
-            using (var db = new SqliteConnection(_dbPath))
-            {
-                db.Open();
-                var list = db.Query<string>("SELECT Name FROM Recipes ORDER BY SortOrder, Id").ToList();
-                RecipeNames = new ObservableCollection<string>(list);
-            }
+            RecipeNames = new ObservableCollection<string>(Repository.ListNames());
             RaiseDeleteCanExecute();
         }
 
@@ -1810,27 +1436,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             string nameA = RecipeNames[idx];
             string nameB = RecipeNames[swapIdx];
 
-            using (var db = new SqliteConnection(_dbPath))
-            {
-                db.Open();
-
-                // 두 레시피의 현재 SortOrder를 가져옴
-                int orderA = db.QuerySingle<int>("SELECT SortOrder FROM Recipes WHERE Name=@name", new { name = nameA });
-                int orderB = db.QuerySingle<int>("SELECT SortOrder FROM Recipes WHERE Name=@name", new { name = nameB });
-
-                // SortOrder가 같으면 구분 가능하도록 재할당
-                if (orderA == orderB)
-                {
-                    var all = db.Query<(string Name, int SortOrder)>("SELECT Name, SortOrder FROM Recipes ORDER BY SortOrder, Id").ToList();
-                    for (int i = 0; i < all.Count; i++)
-                        db.Execute("UPDATE Recipes SET SortOrder=@order WHERE Name=@name", new { order = (i + 1) * 10, name = all[i].Name });
-                    orderA = db.QuerySingle<int>("SELECT SortOrder FROM Recipes WHERE Name=@name", new { name = nameA });
-                    orderB = db.QuerySingle<int>("SELECT SortOrder FROM Recipes WHERE Name=@name", new { name = nameB });
-                }
-
-                db.Execute("UPDATE Recipes SET SortOrder=@order WHERE Name=@name", new { order = orderB, name = nameA });
-                db.Execute("UPDATE Recipes SET SortOrder=@order WHERE Name=@name", new { order = orderA, name = nameB });
-            }
+            Repository.SwapOrder(nameA, nameB);
 
             RefreshRecipeList();
 
@@ -1853,11 +1459,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             if (Dialogs.Show($"[{SelectedRecipeName}] 레시피를 삭제하시겠습니까?", "삭제", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
-                using (var db = new SqliteConnection(_dbPath))
-                {
-                    db.Open();
-                    db.Execute("DELETE FROM Recipes WHERE Name = @SelectedRecipeName", new { SelectedRecipeName });
-                }
+                Repository.Delete(SelectedRecipeName);
                 // 삭제는 되돌릴 수 없는데 예전에는 아무 기록도 남지 않았다 — 레시피가 사라졌다는
                 // 신고가 오면 누가 언제 지웠는지부터 알아야 한다.
                 _addLogAction?.Invoke($"[RECIPE] {SelectedRecipeName} — 삭제{SessionUser.Tag}", LogLevel.Warning);
@@ -1886,7 +1488,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                             SelectedRecipeName == left
                             ? RecipeNames.FirstOrDefault(n => n != left) : SelectedRecipeName;
 
-            var vm  = new RecipeDiffViewModel(_dbPath, left, right);
+            var vm  = new RecipeDiffViewModel(Repository, left, right);
             var win = new RecipeDiffWindow { DataContext = vm };
 
             // Owner 안전 탐색 — Application.Current.MainWindow 가 LoginWindow 일 수 있음
@@ -1936,47 +1538,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             try
             {
-                using (var db = new SqliteConnection(_dbPath))
-                {
-                    db.Open();
-                    using (var trans = db.BeginTransaction())
-                    {
-                        // A. 새 레시피 기본 정보 추가 (SortOrder = MAX + 1)
-                        int nextOrder = db.QuerySingleOrDefault<int?>("SELECT MAX(SortOrder) FROM Recipes", transaction: trans) ?? 0;
-                        int newId = db.QuerySingle<int>(
-                            "INSERT INTO Recipes (Name, SortOrder) VALUES (@newName, @order); SELECT last_insert_rowid();",
-                            new { newName, order = nextOrder + 1 }, trans);
-
-                        // B. Motor 상세 데이터 복사
-                        db.Execute(@"
-                        INSERT INTO RecipeDetails_Motor (RecipeId, AxisNo, MoveVel, MoveAcc, MoveDec, JogVel, JogAcc, JogDec, PrintVel, PrintAcc, PrintDec)
-                        SELECT @newId, AxisNo, MoveVel, MoveAcc, MoveDec, JogVel, JogAcc, JogDec, PrintVel, PrintAcc, PrintDec
-                        FROM RecipeDetails_Motor
-                        WHERE RecipeId = (SELECT Id FROM Recipes WHERE Name = @oldName)",
-                            new { newId, oldName = SelectedRecipeName }, trans);
-
-                        // C. 인쇄 조건 + 헤드·글라스 사양 복사.
-                        //
-                        // ★ 컬럼을 새로 만들면 <b>여기에도 반드시 더할 것.</b> 빠뜨리면 복사본이
-                        //   그 항목만 비어 있는데, 화면은 멀쩡히 열리고 저장도 되기 때문에
-                        //   한참 뒤 "복사했더니 칩 수·헤드명이 안 따라왔다" 로 발견된다(2026-08-13).
-                        //   원본 한 줄을 통째로 읽어 넣는 편이 안전하지만, Id·Name·SortOrder 같은
-                        //   새 레시피 고유값을 덮어쓰면 안 되므로 열을 적어 준다.
-                        db.Execute(
-                            $"UPDATE Recipes SET\n{RecipeColumns.BuildCopySetClause()}\nWHERE Id=@newId",
-                            new { oldName = SelectedRecipeName, newId }, trans);
-
-                        // D. 티칭 포인트 복사
-                        db.Execute(@"
-                        INSERT INTO RecipeDetails_Position (RecipeId, PointName, AxisName, PosValue, IsUsed)
-                        SELECT @newId, PointName, AxisName, PosValue, IsUsed
-                        FROM RecipeDetails_Position
-                        WHERE RecipeId = (SELECT Id FROM Recipes WHERE Name = @oldName)",
-                            new { newId, oldName = SelectedRecipeName }, trans);
-
-                        trans.Commit();
-                    }
-                }
+                // 모션·조건·사양·티칭 전부. 새 열은 RecipeColumns 에 넣어야 따라온다.
+                Repository.Copy(SelectedRecipeName, newName);
 
                 _addLogAction?.Invoke($"[RECIPE] 복사: {SelectedRecipeName} → {newName}{SessionUser.Tag}", LogLevel.Success);
 
@@ -1988,7 +1551,5 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 Dialogs.Show(errorFail + ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-
-        private static string GetDbPath(string fileName) => PathUtils.GetConfigPath(fileName);
     }
 }

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
-namespace IJPSystem.Platform.HMI.Services
+namespace IJPSystem.Platform.Infrastructure.Repositories
 {
     /// <summary>
     /// 레시피를 저장할 때 <b>무엇이 무엇으로 바뀌었나</b>를 뽑는다.
@@ -19,7 +19,7 @@ namespace IJPSystem.Platform.HMI.Services
     /// 칸을 목록으로 들고 있으면 레시피에 칸이 늘어날 때마다 여기도 고쳐야 하고, 잊으면 그 칸의
     /// 변경만 조용히 빠진다.</para>
     /// </summary>
-    internal static class RecipeChangeSet
+    public static class RecipeChangeSet
     {
         /// <summary>로그 한 줄에 적을 변경 수의 상한. 전부는 변경 이력 DB 에 남는다.</summary>
         public const int MaxInLogLine = 30;

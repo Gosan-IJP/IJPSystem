@@ -1,7 +1,6 @@
-using Dapper;
 using IJPSystem.Platform.Common.Enums;
 using IJPSystem.Platform.Domain.Common;
-using Microsoft.Data.Sqlite;
+using IJPSystem.Platform.Infrastructure.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -29,7 +28,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             public bool    IsDifferent { get; init; }
         }
 
-        private readonly string _connStr;
+        private readonly RecipeRepository _repo;
 
         public ObservableCollection<string> RecipeNames { get; } = new();
         public ObservableCollection<DiffEntry> Entries { get; } = new();
@@ -74,9 +73,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public ICommand SwapCommand    { get; }
         public ICommand RefreshCommand { get; }
 
-        public RecipeDiffViewModel(string connectionString, string? defaultLeft = null, string? defaultRight = null)
+        public RecipeDiffViewModel(RecipeRepository repository, string? defaultLeft = null, string? defaultRight = null)
         {
-            _connStr = connectionString;
+            _repo = repository;
 
             FilteredEntries = CollectionViewSource.GetDefaultView(Entries);
             FilteredEntries.Filter = o => !ShowOnlyDifferences || (o is DiffEntry e && e.IsDifferent);
@@ -100,9 +99,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             RecipeNames.Clear();
             try
             {
-                using var conn = new SqliteConnection(_connStr);
-                var names = conn.Query<string>("SELECT Name FROM Recipes ORDER BY Name");
-                foreach (var n in names) RecipeNames.Add(n);
+                foreach (var n in _repo.ListNamesByName()) RecipeNames.Add(n);
             }
             catch { /* 무시 — 빈 목록 유지 */ }
         }
@@ -201,29 +198,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
             var data = new RecipeData();
             try
             {
-                using var conn = new SqliteConnection(_connStr);
-                conn.Open();
+                var header = _repo.GetHeader(name);
+                if (header == null) return data;
+                data.PurgeTime = header.PurgeTime;
 
-                var row = conn.QueryFirstOrDefault("SELECT Id, PurgeTime FROM Recipes WHERE Name = @name", new { name });
-                if (row == null) return data;
-                long id = (long)row.Id;
-                data.PurgeTime = row.PurgeTime is null ? null : (int)(long)row.PurgeTime;
-
-                foreach (var m in conn.Query("SELECT * FROM RecipeDetails_Motor WHERE RecipeId = @id", new { id }))
+                foreach (var m in _repo.GetMotors(name))
                 {
-                    string axisNo = (string)m.AxisNo;
-                    data.Motors[axisNo] = new MotorRow(
-                        (double)m.MoveVel, (double)m.MoveAcc, (double)m.MoveDec,
-                        (double)m.JogVel,  (double)m.JogAcc,  (double)m.JogDec,
-                        (double)m.PrintVel, (double)m.PrintAcc, (double)m.PrintDec);
+                    var c = m.Config;
+                    data.Motors[m.AxisNo] = new MotorRow(
+                        c.Move.Velocity,     c.Move.Acceleration,     c.Move.Deceleration,
+                        c.Jog.Velocity,      c.Jog.Acceleration,      c.Jog.Deceleration,
+                        c.Printing.Velocity, c.Printing.Acceleration, c.Printing.Deceleration);
                 }
 
-                foreach (var p in conn.Query("SELECT * FROM RecipeDetails_Position WHERE RecipeId = @id", new { id }))
-                {
-                    var key = new PointKey((string)p.PointName, (string)p.AxisName);
-                    bool used = p.IsUsed is null ? true : (long)p.IsUsed != 0;
-                    data.Points[key] = new PointRow((double)p.PosValue, used);
-                }
+                foreach (var p in _repo.GetPoints(name))
+                    data.Points[new PointKey(p.PointName, p.AxisName)] = new PointRow(p.PosValue, p.IsUsed);
             }
             catch { /* 무시 */ }
             return data;
