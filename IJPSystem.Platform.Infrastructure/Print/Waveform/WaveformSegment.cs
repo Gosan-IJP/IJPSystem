@@ -1,4 +1,4 @@
-namespace IJPSystem.Platform.HMI.Models
+namespace IJPSystem.Platform.Infrastructure.Print.Waveform
 {
     public class WaveformSegment
     {

@@ -45,7 +45,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
 
         /// <param name="configFile">PrintEngine 설정(.cfg) 경로.</param>
         /// <param name="nozzleCount">헤드 전체 노즐 수(예: S800). disabled 목록 계산에 사용.</param>
-        /// <param name="firstNozzle">노즐 번호 시작값. 화면/레시피가 1-based 면 1(<see cref="NozzleExpression"/> 와 동일 기준).</param>
+        /// <param name="firstNozzle">노즐 번호 시작값. 화면/레시피가 1-based 면 1(노즐 선택 화면의 번호와 동일 기준).</param>
         public MeteorSpit(string configFile, int nozzleCount,
                           Action<string>? log = null,
                           int pcc = 1, int hdc = 1, int colourPlane = 0, int firstNozzle = 1,

@@ -1,9 +1,7 @@
-using Dapper;
 using IJPSystem.Platform.Application.Sequences;   // PointNames — 포인트별 이동 규칙
 using IJPSystem.Platform.Domain.Interfaces;
 using IJPSystem.Platform.Domain.Models.Motion;
 using IJPSystem.Platform.HMI.ViewModels;
-using Microsoft.Data.Sqlite;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;

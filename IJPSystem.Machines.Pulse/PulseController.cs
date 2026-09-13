@@ -1,31 +1,20 @@
-using IJPSystem.Platform.Domain.Enums;
 using IJPSystem.Platform.Domain.Interfaces;
 
 namespace IJPSystem.Machines.Pulse
 {
+    // ※ 인터락(CanOperate/CanStartSequence)과 CurrentState 는 뺐다(2026-09-13).
+    //   부르는 곳이 없었고 CurrentState 는 한 번도 바뀌지 않아, 있는 것만 보고 "인터락이 걸려 있다" 로
+    //   오해하기 쉬웠다. 오토런 사전 체크는 사용자 요청(2026-07)대로 원점복귀 완료만 보며
+    //   MainDashboardViewModel.CheckPrerequisites 에 있다. 운전 중 EMO 는 같은 화면의 센서 폴링이 잡는다.
     public class PulseController
     {
         private readonly IMachine _machine;
-
-        public MachineState CurrentState { get; private set; } = MachineState.Idle;
 
         public PulseController(IMachine machine)
         {
             _machine = machine;
         }
 
-        public IMachine GetMachine() => _machine; 
-
-        // ── 인터락 (장비 수준 정책) ──
-
-        // 어떤 동작이든 시작하기 위한 최소 안전 조건:
-        // EMO가 눌려 있지 않고, 모든 도어가 잠겨 있어야 함
-        public bool CanOperate()
-            => !_machine.IsEmoActive() && _machine.IsDoorLocked();
-
-        // 자동 시퀀스 시작 가능 여부:
-        // 안전 조건 충족 + 현재 Idle 상태 (Running/Alarm 중 새 시퀀스 진입 차단)
-        public bool CanStartSequence()
-            => CanOperate() && CurrentState == MachineState.Idle;
+        public IMachine GetMachine() => _machine;
     }
 }

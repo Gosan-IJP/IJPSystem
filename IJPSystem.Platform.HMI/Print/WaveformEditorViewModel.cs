@@ -37,8 +37,8 @@ namespace IJPSystem.Platform.HMI.Print
             GreyLevelRows = Enumerable.Range(0, GreyLevelMatrix.Levels)
                                       .Select(g => new GreyLevelRowVm(this, g))
                                       .ToList();
-            ToggleGreyLevelCommand = new RelayCommand(p => ToggleGreyLevel(p as GreyLevelCellVm));
-            CopyPulseCommand       = new RelayCommand(p => CopyPulse(p as CopyTargetVm));
+            ToggleGreyLevelCommand = new RequeryCommand(p => ToggleGreyLevel(p as GreyLevelCellVm));
+            CopyPulseCommand       = new RequeryCommand(p => CopyPulse(p as CopyTargetVm));
             LoadEmpty();
         }
 

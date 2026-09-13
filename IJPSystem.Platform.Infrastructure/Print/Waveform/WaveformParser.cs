@@ -1,9 +1,8 @@
 using System;
 using System.Globalization;
 using System.IO;
-using IJPSystem.Platform.HMI.Models;
 
-namespace IJPSystem.Platform.HMI.Common
+namespace IJPSystem.Platform.Infrastructure.Print.Waveform
 {
     public static class WaveformParser
     {

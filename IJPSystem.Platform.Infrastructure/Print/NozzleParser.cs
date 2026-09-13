@@ -2,10 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace IJPSystem.Platform.HMI.Nozzle
+namespace IJPSystem.Platform.Infrastructure.Print
 {
     /// <summary>
     /// 노즐 선택 DSL 파서 (이미지 도움말 문법 구현).
+    ///
+    /// <para><b>이 문법의 해석기는 이것 하나다</b>(2026-09-13). 예전에는 HMI 에 이것이, 드랍와처 쪽에
+    /// 같은 문법의 NozzleExpression 이 따로 있었는데 그쪽은 아무도 부르지 않았고 동작도 달랐다
+    /// (줄바꿈·래퍼 없는 목록·a-b·ALL 을 오류로 봤다). 둘이 있으면 언젠가 다른 쪽을 집어 쓰게 되므로
+    /// 실제로 쓰이던 이것만 남기고, 시험을 붙일 수 있게 Infrastructure 로 옮겼다.</para>
+    ///
     ///   문법    : ADD(...), DEL(...)
     ///   지원함수: ODD, EVEN   (ODD:1~100 처럼 범위 한정 가능, 단독이면 전체 범위)
     ///   범위    : a~b  (a-b 도 허용)

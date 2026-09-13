@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using System.Windows.Media;
 
 namespace IJPSystem.Platform.Domain.Models.Vision
 {

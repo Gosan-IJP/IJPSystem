@@ -42,15 +42,15 @@ namespace IJPSystem.Platform.HMI.Print
         {
             _rip = rasterizer ?? throw new ArgumentNullException(nameof(rasterizer));
 
-            LoadDxfCommand          = new RelayCommand(_ => LoadDxf());
-            IntervalChangeCommand   = new RelayCommand(_ => IntervalChange());
-            NozzleSelectCommand     = new RelayCommand(_ => NozzleSelect());
-            ConvertCommand          = new RelayCommand(_ => Convert(), _ => CanConvert);
-            CreateEmptyLayerCommand = new RelayCommand(_ => CreateEmptyLayer());
-            OpenBmpCommand          = new RelayCommand(_ => OpenBmp());
-            SaveCommand             = new RelayCommand(_ => Save(), _ => _lastResult?.PatternPath != null);
-            ZoomToFitCommand        = new RelayCommand(_ => ZoomToFitRequested?.Invoke(this, EventArgs.Empty));
-            ToggleGridCommand       = new RelayCommand(_ => ShowGrid = !ShowGrid);
+            LoadDxfCommand          = new RequeryCommand(_ => LoadDxf());
+            IntervalChangeCommand   = new RequeryCommand(_ => IntervalChange());
+            NozzleSelectCommand     = new RequeryCommand(_ => NozzleSelect());
+            ConvertCommand          = new RequeryCommand(_ => Convert(), _ => CanConvert);
+            CreateEmptyLayerCommand = new RequeryCommand(_ => CreateEmptyLayer());
+            OpenBmpCommand          = new RequeryCommand(_ => OpenBmp());
+            SaveCommand             = new RequeryCommand(_ => Save(), _ => _lastResult?.PatternPath != null);
+            ZoomToFitCommand        = new RequeryCommand(_ => ZoomToFitRequested?.Invoke(this, EventArgs.Empty));
+            ToggleGridCommand       = new RequeryCommand(_ => ShowGrid = !ShowGrid);
         }
 
         // ---- Convert Parameters ----

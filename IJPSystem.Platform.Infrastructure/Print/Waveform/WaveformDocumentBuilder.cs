@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using IJPSystem.Platform.HMI.Models;
-using IJPSystem.Platform.Infrastructure.Print.Waveform;
 
-namespace IJPSystem.Platform.HMI.Print
+namespace IJPSystem.Platform.Infrastructure.Print.Waveform
 {
     /// <summary>
     /// 파싱된 <c>.ComA</c>/<c>.ComB</c> 파일을 편집 가능한 <see cref="EpsonWaveformDocument"/> 로 옮긴다.

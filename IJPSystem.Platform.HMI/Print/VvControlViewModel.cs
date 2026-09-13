@@ -39,9 +39,9 @@ namespace IJPSystem.Platform.HMI.Print
             foreach (VvIndicator ind in Enum.GetValues(typeof(VvIndicator)))
                 Indicators.Add(new IndicatorViewModel(ind));
 
-            FinalVvCommand           = new RelayCommand(_ => Toggle(VvControlOutput.FinalVv));
-            SwitchingPressureCommand = new RelayCommand(_ => Toggle(VvControlOutput.SwitchingPressure));
-            PumpControlCommand       = new RelayCommand(_ => Toggle(VvControlOutput.PumpControl), _ => PumpControlEnabled);
+            FinalVvCommand           = new RequeryCommand(_ => Toggle(VvControlOutput.FinalVv));
+            SwitchingPressureCommand = new RequeryCommand(_ => Toggle(VvControlOutput.SwitchingPressure));
+            PumpControlCommand       = new RequeryCommand(_ => Toggle(VvControlOutput.PumpControl), _ => PumpControlEnabled);
 
             _poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             _poll.Tick += (s, e) => Refresh();

@@ -3,7 +3,7 @@ using IJPSystem.Platform.Domain.Common;
 
 namespace IJPSystem.Platform.Domain.Models.Alarm
 {
-    public class AlarmModel : BindableBase
+    public class AlarmModel : ViewModelBase
     {
         public long DbId { get; set; }              // DB 레코드 ID (LogAlarmEnd 호출 시 사용)
         public DateTime OccurredTime { get; set; }  // 발생 시각 (재발 시 갱신)

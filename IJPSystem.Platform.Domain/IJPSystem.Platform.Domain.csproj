@@ -6,12 +6,9 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 
-		<UseWPF>true</UseWPF>
+		<!-- UseWPF 는 뺐다(2026-09-13). Domain 은 화면을 몰라야 하고, 실제로 쓰던 것은
+		     안 쓰이는 using 하나뿐이었다. ICommand 는 WPF 가 아니라 System.ObjectModel 에 있다. -->
 	</PropertyGroup>
-
-	<ItemGroup>
-	  <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\IJPSystem.Platform.Common\IJPSystem.Platform.Common.csproj" />

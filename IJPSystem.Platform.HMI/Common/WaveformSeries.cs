@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows.Media;
-using IJPSystem.Platform.HMI.Models;
+using IJPSystem.Platform.Infrastructure.Print.Waveform;
 
 namespace IJPSystem.Platform.HMI.Common
 {

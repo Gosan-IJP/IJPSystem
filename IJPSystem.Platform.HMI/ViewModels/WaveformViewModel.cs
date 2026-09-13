@@ -313,7 +313,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             // 편집기에 같은 내용을 올린다. 이후 그래프는 편집기 계산 결과가 그린다 —
             // 파일 파싱값과 편집 계산값이 갈라지면 화면과 실제 토출이 달라진다.
             if (fileA != null || fileB != null)
-                Editor.Load(Print.WaveformDocumentBuilder.Build(fileA, fileB, baseName));
+                Editor.Load(WaveformDocumentBuilder.Build(fileA, fileB, baseName));
 
             if (SeriesVst.Points.Count == 0 && SeriesComA.Points.Count > 0)
             {
@@ -337,7 +337,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         }
 
         /// <summary>파싱한 파일을 돌려준다(편집기 구성에 쓴다). 없거나 실패하면 null.</summary>
-        private Models.WaveformFile? TryLoad(string dir, string baseName, string type, WaveformSeries target)
+        private WaveformFile? TryLoad(string dir, string baseName, string type, WaveformSeries target)
         {
             string path = Path.Combine(dir, $"{baseName}.{type}");
             if (!File.Exists(path)) return null;

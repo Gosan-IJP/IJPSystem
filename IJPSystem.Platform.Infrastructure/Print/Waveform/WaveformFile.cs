@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace IJPSystem.Platform.HMI.Models
+namespace IJPSystem.Platform.Infrastructure.Print.Waveform
 {
     public class WaveformFile
     {
