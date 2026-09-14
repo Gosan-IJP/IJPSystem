@@ -34,8 +34,9 @@ $outDir  = Join-Path $repo '_hotfix'
 if (-not $SkipPublish) {
     Head "퍼블리시 (Release · win-x86 · self-contained)"
     if (Test-Path $pubDir) { Remove-Item $pubDir -Recurse -Force }
+    # RuntimeIdentifiers: SDK 10 의 WPF 임시 프로젝트가 RID 없이 복원해 NETSDK1047 로 멈추는 것을 막는다.
     dotnet publish $proj -c Release -r win-x86 --self-contained true `
-        -p:PublishSingleFile=false -o $pubDir --nologo -v q
+        -p:PublishSingleFile=false -p:RuntimeIdentifiers=win-x86 -o $pubDir --nologo -v q
     if ($LASTEXITCODE -ne 0) { Bad "퍼블리시 실패 (exit $LASTEXITCODE)"; return }
     Ok $pubDir
 }

@@ -22,9 +22,11 @@ $pubDir  = Join-Path $here 'publish'
 Write-Host '[1/2] dotnet publish (win-x86, self-contained)...' -ForegroundColor Cyan
 # ※ Comizoa ComiEcatSdk.dll 이 32비트(x86)이므로 앱도 반드시 x86 으로 빌드해야 로드된다.
 #    (64비트 프로세스는 32비트 네이티브 DLL 로드 불가 → BadImageFormatException)
+#    RuntimeIdentifiers 를 같이 넘기는 이유: SDK 10 에서 WPF 임시 프로젝트(*_wpftmp)가 RID 없이
+#    복원해 NETSDK1047("net8.0-windows/win-x86 대상 없음")로 멈췄다(2026-09-14). obj 를 지워도 같다.
 if (Test-Path $pubDir) { Remove-Item $pubDir -Recurse -Force }
 dotnet publish $proj -c Release -r win-x86 --self-contained true `
-    -p:PublishSingleFile=false -o $pubDir
+    -p:PublishSingleFile=false -p:RuntimeIdentifiers=win-x86 -o $pubDir
 if ($LASTEXITCODE -ne 0) { throw "publish 실패 (exit $LASTEXITCODE)" }
 
 # 2) Inno Setup 컴파일 -------------------------------------------------------

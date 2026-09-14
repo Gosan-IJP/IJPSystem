@@ -27,7 +27,10 @@
 ;         ★기존 설치본은 Config 를 보존하므로 AppConfig.json 의 MeteorConfigPath 가 <b>안 바뀐다</b> —
 ;          현장에서 Config\_reference\AppConfig.json 과 비교해 손으로 고칠 것.
 ;         ★호기마다 cfg 의 [Ethernet] Adapter1 과 [System] PccType 은 여전히 손봐야 한다.
-#define MyAppVersion   "1.0.34"
+; 1.0.35: 운전 모션(MotionService)·글라스 정렬·EMO 감시(백그라운드 에지 감지)를 화면 객체에서 분리,
+;         레시피 DB 출입 일원화(RecipeRepository), 안 쓰는 코드 정리. ★실장 검증 전 첫 배포.
+;         EMO 알람은 이제 에지 1회(예전엔 매 틱 반복) — 이상 시 이 변경부터 의심할 것.
+#define MyAppVersion   "1.0.35"
 #define MyAppPublisher "GosanTech"                      ; ← 회사명으로 수정
 #define MyAppExeName   "IJPSystem.Platform.HMI.exe"
 #define PublishDir     "publish"                        ; build-installer.ps1 의 publish 출력
