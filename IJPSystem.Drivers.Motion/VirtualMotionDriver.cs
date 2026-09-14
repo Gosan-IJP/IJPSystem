@@ -77,7 +77,7 @@ namespace IJPSystem.Drivers.Motion
                         state.CurrentPos  = state.TargetPos;
                         state.IsMoving    = false;
                         state.CurrentVel  = 0;
-                        state.IsInPosition = true;  // WaitHelper.ForMotionDone / MotionServiceAdapter 폴링용
+                        state.IsInPosition = true;  // WaitHelper.ForMotionDone / MotionService 폴링용
                     }
                     else
                     {

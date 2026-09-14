@@ -694,6 +694,52 @@ namespace IJPSystem.Platform.HMI.ViewModels
             _procTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _procTimer.Tick += (_, _) => UpdateSensorStatus();
             _procTimer.Start();
+
+            StartEmoWatch();
+        }
+
+        /// <summary>운전 중 EMO 감시 — 화면 타이머 밖(스레드 풀)에서 돈다. 앱이 떠 있는 동안 계속.</summary>
+        private Application.Safety.ConditionWatch? _emoWatch;
+
+        /// <summary>
+        /// 운전 중 EMO 가 들어오면 메인 CTS 를 <b>즉시</b> 취소해 step 을 깨운다.
+        ///
+        /// <para>예전에는 100ms 화면 타이머(UpdateSensorStatus) 안에서 했다. 화면 스레드가 막히면 취소도 같이
+        /// 밀린다. 그래서 가장 급한 <b>취소만 감시 스레드에서 바로</b> 하고, 진공 OFF·램프·알람·로그는 지금까지처럼
+        /// 화면 스레드에서 하되 최우선(Send)으로 넘긴다 — IO 드라이버를 부르는 스레드는 바꾸지 않는다.</para>
+        ///
+        /// <para>조건은 "EMO 눌림 그리고 운전 중" 이 참이 되는 순간이다. START 전에 눌려 있던 EMO 도 운전이
+        /// 시작되는 순간 잡힌다. 예전처럼 매 틱 반복해 알람을 다시 부르지는 않는다.</para>
+        /// </summary>
+        private void StartEmoWatch()
+        {
+            if (_machine == null) return;
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+
+            _emoWatch = new Application.Safety.ConditionWatch(
+                condition: () => _isRunning && _machine.IsEmoActive(),
+                onRaised: () =>
+                {
+                    var cts = _cts;
+                    try { cts?.Cancel(); } catch (ObjectDisposedException) { /* 막 끝난 운전 */ }
+
+                    void Rest()
+                    {
+                        _machine.VacuumOff();
+                        _machine.SetSystemStatus(MachineState.Emergency);
+                        _onAlarmChanged?.Invoke(true);
+                        _logAction?.Invoke(T("Log_EmoStopped"), LogLevel.Fatal);
+                        _raiseAlarm?.Invoke("SNS-EMO");
+                    }
+
+                    if (dispatcher != null) dispatcher.BeginInvoke(DispatcherPriority.Send, (Action)Rest);
+                    else Rest();
+                },
+                periodMs: 50,
+                onError: ex => LoggerService.WriteToFile("ERROR", $"[SAFETY] EMO 감시 오류 — {ExceptionText.Summary(ex)}"));
+
+            _emoWatch.Start();
         }
 
         // def.Name 은 번역 키 (Step_AutoPrint_*). NameKey 를 보존해 언어 변경 시
@@ -1114,16 +1160,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 UpdateMotorReadyState();
             }
 
-            // 시퀀스 도중 EMO 가 들어오면 메인 CTS 를 즉시 취소해 step 을 깨운다
-            if (IsEmoActive && IsRunning)
-            {
-                _cts?.Cancel();
-                _machine.VacuumOff();
-                _machine.SetSystemStatus(MachineState.Emergency);
-                _onAlarmChanged?.Invoke(true);
-                _logAction?.Invoke(T("Log_EmoStopped"), LogLevel.Fatal);
-                _raiseAlarm?.Invoke("SNS-EMO");
-            }
+            // (운전 중 EMO 처리는 이 타이머가 아니라 _emoWatch 가 한다 — 화면 스레드가 막혀도 취소가 늦지 않게)
 
             // ── 온도 알람 (2호기 X008/X009) — rising-edge 에서 1회만 발생 ──
             // 1호기는 미배선이라 항상 false → 아무 것도 하지 않음(동일 코드로 무해).

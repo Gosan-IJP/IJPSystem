@@ -128,7 +128,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             IsMoving = true;
             try
             {
-                var motion = new Services.MotionServiceAdapter(_mainVM);
+                var motion = _mainVM.Motion;
                 await motion.MoveToPointAsync(point, CancellationToken.None);
                 Log($"[JOG] {point} 이동 완료");
             }

@@ -1134,7 +1134,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// <summary>
         /// 활성 레시피에 티칭된 포인트(READY/PRINT ORIGIN/PRINT END/PURGE) 좌표로 이동한다.
         /// 좌표는 RecipeVM 의 활성 스냅샷에서 오므로, 레시피를 APPLY 하지 않았으면 이동할 축이 없다
-        /// (MotionServiceAdapter 가 그 상황을 경고 로그로 남긴다).
+        /// (MotionService 가 그 상황을 경고 로그로 남긴다).
         /// </summary>
         private async System.Threading.Tasks.Task MoveToPointAsync(string pointName)
         {
@@ -1168,7 +1168,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             IsPointMoving = true;
             try
             {
-                var motion = new MotionServiceAdapter(_mainVM);
+                var motion = _mainVM.Motion;
                 await motion.MoveToPointAsync(pointName, System.Threading.CancellationToken.None);
                 _mainVM.AddLog($"[PATTERN] {pointName} 이동 완료", LogLevel.Info);
             }
@@ -1277,7 +1277,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             IsPrinting = true;
             _mainVM.SetSequenceRunning(true);   // 실행 중 화면 전환 차단
 
-            var motion = new MotionServiceAdapter(_mainVM);
+            var motion = _mainVM.Motion;
             var steps  = PatternPrintSequence.Build(machine, motion, runOpts);
             _printCts  = new System.Threading.CancellationTokenSource();
             var token  = _printCts.Token;

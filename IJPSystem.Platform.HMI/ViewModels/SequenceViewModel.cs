@@ -81,7 +81,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
     public class SequenceViewModel : ViewModelBase
     {
         private readonly MainViewModel      _mainVM;
-        private readonly MotionServiceAdapter _motion;
+        private readonly Domain.Interfaces.IMotionService _motion;
         private CancellationTokenSource?    _cts;
         private readonly ManualResetEventSlim _pauseGate = new(true);
 
@@ -167,11 +167,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public SequenceViewModel(MainViewModel mainViewModel)
         {
             _mainVM = mainViewModel;
-            _motion = new MotionServiceAdapter(mainViewModel);
+            _motion = mainViewModel.Motion;
 
             // 정렬 시퀀스가 쓸 서비스를 꽂는다. ??= 인 이유: 글라스 화면이 이미 꽂아 두었다면
             // 그쪽이 낫다 — 거기서 고른 패턴을 알고 있어 패턴이 여러 개여도 헤매지 않는다.
-            GlassAlignServices.Current ??= new GlassAlignService(mainViewModel);
+            GlassAlignServices.Current ??= new Infrastructure.Vision.GlassAlignService(new GlassAlignContext(mainViewModel));
 
             _startCmd = new RelayCommand(
                 async _ => await RunSequenceAsync(),

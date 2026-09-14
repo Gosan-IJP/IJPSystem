@@ -119,7 +119,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             _mainVM  = mainVM;
             _machine = mainVM.GetController().GetMachine();
-            _motion  = new MotionServiceAdapter(mainVM);
+            _motion  = mainVM.Motion;
 
             _startCmd = new RelayCommand(async _ => await RunAsync(), _ => !IsRunning);
             _stopCmd  = new RelayCommand(_ => _cts?.Cancel(),         _ =>  IsRunning);
@@ -224,7 +224,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 AddExecLog("⏹ 중단됨");
                 _mainVM.AddLog("[SEQ] Initialize — 중단", LogLevel.Warning);
             }
-            catch (Services.ServoOnFailedException ex)
+            catch (Application.Motion.ServoOnFailedException ex)
             {
                 // 서보가 안 켜진 것은 프로그램이 아니라 드라이버 쪽 문제다 — 조치가 다르므로
                 // 일반 실패(SEQ-INIT-FAIL, "로그 확인 후 재시작")와 나눠서 알린다.

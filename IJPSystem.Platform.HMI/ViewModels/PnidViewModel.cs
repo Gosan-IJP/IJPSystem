@@ -172,7 +172,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             CommandManager.InvalidateRequerySuggested();
 
             var sw     = Stopwatch.StartNew();
-            var motion = new MotionServiceAdapter(_mainVM);
+            var motion = _mainVM.Motion;
             var steps  = buildSteps(_machine, motion);
             _autoCts = new CancellationTokenSource();
             var token = _autoCts.Token;

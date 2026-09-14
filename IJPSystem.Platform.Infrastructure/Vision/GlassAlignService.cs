@@ -1,9 +1,8 @@
 using IJPSystem.Platform.Application.Sequences;
 using IJPSystem.Platform.Domain.Enums;
 using IJPSystem.Platform.Domain.Interfaces;
-using IJPSystem.Platform.HMI.ViewModels;
-using IJPSystem.Platform.Infrastructure.Vision;
 using IJPSystem.Platform.Common.Constants;
+using IJPSystem.Platform.Common.Enums;
 using IJPSystem.Platform.Common.Utilities;
 using IJPSystem.Platform.Domain.Models.Vision;
 using IJPSystem.Platform.Infrastructure.Config;
@@ -12,8 +11,44 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace IJPSystem.Platform.HMI.Services
+namespace IJPSystem.Platform.Infrastructure.Vision
 {
+    /// <summary>
+    /// 정렬 서비스가 바깥에서 받는 것 — <b>이것만</b> 본다.
+    ///
+    /// <para>예전에는 MainViewModel 을 통째로 받아 레시피·장비·알람·로그를 거기서 꺼냈다(2026-09-14 까지 HMI 에 있었다).
+    /// 실제로 쓰던 것을 추려 보니 아래가 전부라, 화면 없이도 정렬을 돌리고 시험할 수 있게 끊었다.</para>
+    ///
+    /// <para>레시피 값(마크 간격·허용 오차·합격 점수)은 예전과 같이 <b>레시피 화면이 들고 있는 값</b>을 준다.
+    /// 자동 정렬 사용 여부만 <b>적용된</b> 레시피의 값이다.</para>
+    /// </summary>
+    public interface IGlassAlignContext
+    {
+        /// <summary>미해제 알람이 있는가.</summary>
+        bool HasActiveAlarm { get; }
+
+        /// <summary>장비(모션·비전 드라이버). 아직 없으면 null.</summary>
+        IMachine? Machine { get; }
+
+        /// <summary>시퀀스와 같은 모션 — 적용된 레시피의 좌표·속도로 움직인다.</summary>
+        IMotionService Motion { get; }
+
+        string? ActiveRecipeName { get; }
+        bool    ActiveAutoAlignEnabled { get; }
+
+        double FiducialPitchXMm  { get; }
+        double FiducialPitchYMm  { get; }
+        double PatternMinScore   { get; }
+        double AlignToleranceDeg { get; }
+        double AlignToleranceXUm { get; }
+        double AlignToleranceYUm { get; }
+
+        /// <summary>글라스뷰 카메라 ID(옛 ID 호환 포함) — 화면과 같은 규칙이어야 한다.</summary>
+        string ResolveGlassCameraId(IVisionDriver vision);
+
+        void Log(string message, LogLevel level);
+    }
+
     /// <summary>
     /// 글라스 자동 정렬 — 시퀀스가 시키는 일을 실제 카메라·모터로 옮긴다.
     ///
@@ -26,7 +61,7 @@ namespace IJPSystem.Platform.HMI.Services
     /// </summary>
     public sealed class GlassAlignService : IGlassAlignService
     {
-        private readonly MainViewModel _mainVM;
+        private readonly IGlassAlignContext _ctx;
         private readonly IMotionService _motion;
         private readonly PatternRepository _repo = new();
 
@@ -39,12 +74,12 @@ namespace IJPSystem.Platform.HMI.Services
         /// </summary>
         private readonly Func<IDisposable>? _holdLive;
 
-        public GlassAlignService(MainViewModel mainVM,
+        public GlassAlignService(IGlassAlignContext context,
                                  Func<string?>? selectedPattern = null,
                                  Func<IDisposable>? holdLive = null)
         {
-            _mainVM = mainVM ?? throw new ArgumentNullException(nameof(mainVM));
-            _motion = new MotionServiceAdapter(mainVM);
+            _ctx    = context ?? throw new ArgumentNullException(nameof(context));
+            _motion = context.Motion;
             _selectedPattern = selectedPattern;
             _holdLive = holdLive;
         }
@@ -59,8 +94,8 @@ namespace IJPSystem.Platform.HMI.Services
         {
             get
             {
-                if (_mainVM.HasActiveAlarm) return "미해제 알람이 있습니다.";
-                if (string.IsNullOrEmpty(_mainVM.RecipeVM?.ActiveRecipeName))
+                if (_ctx.HasActiveAlarm) return "미해제 알람이 있습니다.";
+                if (string.IsNullOrEmpty(_ctx.ActiveRecipeName))
                     return "적용된 레시피가 없습니다.";
 
                 // 레시피가 "미사용"이면 여기서 끝낸다 — 피듀셜 마크가 없는 품종이라
@@ -76,7 +111,7 @@ namespace IJPSystem.Platform.HMI.Services
                     return "T 축의 + 방향이 없습니다 — VisionConfig 의 TAxisPositiveDir 에 " +
                            "CW(시계) 또는 CCW(반시계)를 넣으세요.";
 
-                var r = _mainVM.RecipeVM!;
+                var r = _ctx;
                 // 마크2 로 가는 이동은 순수 -Y 이므로 Y 간격이 없으면 아예 못 움직인다.
                 // X 간격은 이동에도 각도 계산에도 쓰지 않는다(GlassAlign.StageMoveToMark2 참고).
                 if (r.FiducialPitchYMm <= 0)
@@ -89,7 +124,7 @@ namespace IJPSystem.Platform.HMI.Services
                         : "정렬 패턴이 여러 개입니다 — 글라스 화면에서 쓸 패턴을 고르세요.";
 
                 // 미원점 상태의 절대좌표 이동은 위험 — 인쇄 시작과 같은 기준으로 막는다.
-                var all = _mainVM.GetController()?.GetMachine()?.Motion?.GetAllStatus();
+                var all = _ctx.Machine?.Motion?.GetAllStatus();
                 if (all == null || all.Count == 0) return "축 정보가 없습니다 — 모션 드라이버를 확인하세요.";
 
                 var notHomed = all.Where(a => !a.IsHomeDone).Select(a => a.AxisNo).ToList();
@@ -108,7 +143,7 @@ namespace IJPSystem.Platform.HMI.Services
         /// <para>편집 중인 값이 아니라 <b>적용된</b> 값을 본다. 인쇄가 도는 기준은 화면에서
         /// 만지고 있는 레시피가 아니라 장비에 적용된 레시피다.</para>
         /// </summary>
-        public bool IsEnabled => _mainVM.RecipeVM?.ActiveAutoAlignEnabled ?? false;
+        public bool IsEnabled => _ctx.ActiveAutoAlignEnabled;
 
         /// <summary>읽어 둔 교정. 실측 교정을 저장하면 <see cref="ReloadCalibration"/> 로 비운다.</summary>
         private PixelToStage? _cal;
@@ -201,9 +236,9 @@ namespace IJPSystem.Platform.HMI.Services
                     .LoadVisionConfig(PathUtils.GetConfigPath(AppConstants.VisionConfigFile))
                     .VisionCameraList;
 
-                var machine = _mainVM.GetController()?.GetMachine();
+                var machine = _ctx.Machine;
                 string id = machine != null
-                    ? GlassViewModel.ResolveCamId(machine.Vision, _mainVM)
+                    ? _ctx.ResolveGlassCameraId(machine.Vision)
                     : "CAM_GV";
 
                 return list.FirstOrDefault(c => c.CameraId == id)
@@ -224,7 +259,7 @@ namespace IJPSystem.Platform.HMI.Services
         {
             get
             {
-                var r   = _mainVM.RecipeVM;
+                var r   = _ctx;
                 var cam = GlassCamera();
                 // 기선은 두 마크 사이 거리다. 마크는 Y 로만 떨어져 있으므로 Y 간격이 곧 기선이다.
                 double baseline = r?.FiducialPitchYMm ?? 0;
@@ -277,7 +312,7 @@ namespace IJPSystem.Platform.HMI.Services
         /// </summary>
         public async Task<string> ReturnToMark1Async(CancellationToken ct)
         {
-            var motion = _mainVM.GetController()?.GetMachine()?.Motion;
+            var motion = _ctx.Machine?.Motion;
 
             // 읽은 자리를 모르면 티칭 값으로 — 예전 동작 그대로.
             if (motion == null || double.IsNaN(_mark1StageX) || double.IsNaN(_mark1StageY))
@@ -307,7 +342,7 @@ namespace IJPSystem.Platform.HMI.Services
         /// </summary>
         public async Task<string> MoveToMark2Async(CancellationToken ct)
         {
-            var r = _mainVM.RecipeVM!;
+            var r = _ctx;
             var move = GlassAlign.StageMoveToMark2(r.FiducialPitchXMm, r.FiducialPitchYMm);
 
             if (Math.Abs(move.Dy) > 1e-6) await _motion.MoveAxisRelativeAsync("Y", move.Dy, ct);
@@ -340,7 +375,7 @@ namespace IJPSystem.Platform.HMI.Services
                 _mark1 = reading;
 
                 // 읽은 그 자리를 기억한다 — 회전 보정 뒤 여기로 돌아온다.
-                var m = _mainVM.GetController()?.GetMachine()?.Motion;
+                var m = _ctx.Machine?.Motion;
                 if (m != null)
                 {
                     _mark1StageX = m.GetActualPosition("X");
@@ -406,7 +441,7 @@ namespace IJPSystem.Platform.HMI.Services
             get
             {
                 double umPerPx  = Calibration?.MicronPerPxX ?? NominalMicronPerPx;
-                double baseline = _mainVM.RecipeVM?.FiducialPitchYMm ?? 0;
+                double baseline = _ctx.FiducialPitchYMm;
                 if (umPerPx <= 0 || baseline <= 1.0) return 200;
 
                 double px = baseline * Math.Sin(Limits.MaxAngleDeg * Math.PI / 180.0) * 1000.0 / umPerPx;
@@ -573,7 +608,7 @@ namespace IJPSystem.Platform.HMI.Services
 
         public async Task<string> CorrectRotationAsync(CancellationToken ct)
         {
-            var r = _mainVM.RecipeVM!;
+            var r = _ctx;
 
             // 각도가 어디서 나왔는지 남긴다. 각은 <b>마크2 의 u 편차 하나</b>에서 나오는데
             // (X 는 안 움직이므로), 결과만 "-0.168°" 로 적혀 있으면 그 수가 큰 것인지
@@ -624,7 +659,7 @@ namespace IJPSystem.Platform.HMI.Services
         {
             await MeasureAsync(2, ct);
 
-            var r = _mainVM.RecipeVM!;
+            var r = _ctx;
             var res = GlassAlign.SolveAngleFromPitch(
                 _mark1, _mark2, r.FiducialPitchXMm, r.FiducialPitchYMm, Calibration, Limits);
 
@@ -805,7 +840,7 @@ namespace IJPSystem.Platform.HMI.Services
         /// </summary>
         public async Task<string> CalibrateScaleAsync(CancellationToken ct)
         {
-            var motion = _mainVM.GetController()?.GetMachine()?.Motion
+            var motion = _ctx.Machine?.Motion
                          ?? throw new InvalidOperationException("모션 드라이버가 없습니다.");
 
             string? why = NotReadyReason;
@@ -976,7 +1011,7 @@ namespace IJPSystem.Platform.HMI.Services
 
         public async Task<string> CalibrateTAsync(double probeDeg, CancellationToken ct)
         {
-            var motion = _mainVM.GetController()?.GetMachine()?.Motion
+            var motion = _ctx.Machine?.Motion
                          ?? throw new InvalidOperationException("모션 드라이버가 없습니다.");
 
             string? why = NotReadyReason;
@@ -1071,7 +1106,7 @@ namespace IJPSystem.Platform.HMI.Services
             await SettleAsync(motion, ct, "X", "Y", "T");
             await MeasureAsync(2, ct);
 
-            var r = _mainVM.RecipeVM!;
+            var r = _ctx;
             var res = GlassAlign.SolveAngleFromPitch(
                 _mark1, _mark2, r.FiducialPitchXMm, r.FiducialPitchYMm, Calibration, Limits);
 
@@ -1142,7 +1177,7 @@ namespace IJPSystem.Platform.HMI.Services
 
         private async Task<GrayImage> CaptureGrayAsync(CancellationToken ct)
         {
-            var machine = _mainVM.GetController()?.GetMachine()
+            var machine = _ctx.Machine
                           ?? throw new InvalidOperationException("장비가 초기화되지 않았습니다.");
 
             // ── 정착 대기는 잠금 <b>밖</b>에 둔다 ──────────────────────────────
@@ -1160,11 +1195,11 @@ namespace IJPSystem.Platform.HMI.Services
 
             // 잠금이 둘인 이유: _holdLive 는 글라스 화면의 라이브(이 서비스를 만든 쪽이 꽂아 준다),
             // BeginCapture 는 <b>화면 밖에서</b> 같은 카메라를 보는 창들(대시보드 GVC 팝업)이다.
-            // 뒤쪽은 GlassViewModel 을 들고 있지 않아 이 사실을 다른 길로는 알 수 없다.
+            // 뒤쪽은 글라스 화면을 들고 있지 않아 이 사실을 다른 길로는 알 수 없다.
             using var hold = _holdLive?.Invoke();
             using var gate = GlassAlignServices.BeginCapture();
 
-            string camId = GlassViewModel.ResolveCamId(machine.Vision, _mainVM);
+            string camId = _ctx.ResolveGlassCameraId(machine.Vision);
 
             // 정착 뒤에도 <b>대기열에 이동 중 찍힌 프레임이 남아 있다</b>. 카메라는 자유 실행이라
             // 계속 찍어 쌓아 두는데, MVS 기본 전략(OneByOne)은 오래된 것부터 꺼내 준다.
@@ -1240,6 +1275,6 @@ namespace IJPSystem.Platform.HMI.Services
             return check;
         }
         private void Log(string message, LogLevel level = LogLevel.Info)
-            => _mainVM.AddLog("[ALIGN] " + message, level);
+            => _ctx.Log("[ALIGN] " + message, level);
     }
 }

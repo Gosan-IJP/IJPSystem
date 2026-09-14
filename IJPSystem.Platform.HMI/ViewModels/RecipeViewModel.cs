@@ -25,7 +25,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         Motor, Teach, Other
     }
 
-    public class RecipeViewModel : ViewModelBase
+    public class RecipeViewModel : ViewModelBase, Application.Motion.IActiveRecipeSource
     {
         /// <summary>레시피 DB 의 유일한 출입구 — 티칭·글라스·비교 화면도 이것을 같이 쓴다.</summary>
         public RecipeRepository Repository { get; }

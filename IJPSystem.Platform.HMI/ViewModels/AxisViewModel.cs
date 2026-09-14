@@ -301,21 +301,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 _                          => Info.MotionConfig.Move,
             });
 
-            // 안전장치: 속도/가감속이 0이면 드라이브가 모션을 시작하지 않는다. 그러면 명령은 나갔지만
-            // 실제로 안 움직이고 InPosition(=!IsMoving)이 즉시 통과해, 시퀀스가 '미이동 상태로 완료'된다
-            // (실장 재현: 레시피 모터 속도 미설정 → X 미이동·초기화 완료). MotorConfig.json 에도 Move 프로파일이
-            // 없어 fallback 이 0 이 되는 구조라, 여기서 안전 최소 프로파일로 보정하고 경고를 남긴다.
-            if (profile.Velocity <= 0 || profile.Acceleration <= 0 || profile.Deceleration <= 0)
-            {
-                double v = profile.Velocity > 0 ? profile.Velocity
-                         : (Info.MotionConfig.Move.Velocity > 0 ? Info.MotionConfig.Move.Velocity : 20.0);
-                double a = profile.Acceleration > 0 ? profile.Acceleration : 200.0;
-                double d = profile.Deceleration > 0 ? profile.Deceleration : 200.0;
+            // 안전장치: 속도/가감속이 0이면 드라이브가 모션을 시작하지 않는다 — MotionProfileGuard 참고.
+            // 자동 운전(MotionService)도 같은 규칙을 쓴다.
+            var usable = MotionProfileGuard.EnsureUsable(profile, Info.MotionConfig.Move.Velocity, out bool corrected);
+            if (corrected)
                 _mainViewModel.AddLog(
-                    $"[MOTION] {Info.Name} 이동 프로파일 미설정(vel={profile.Velocity}) — 안전 최소값(vel={v}, acc={a}, dec={d}) 적용. 레시피 모터 속도를 설정하세요.",
+                    $"[MOTION] {Info.Name} 이동 프로파일 미설정(vel={profile.Velocity}) — 안전 최소값(vel={usable.Velocity}, acc={usable.Acceleration}, dec={usable.Deceleration}) 적용. 레시피 모터 속도를 설정하세요.",
                     LogLevel.Warning);
-                profile = new Profile { Velocity = v, Acceleration = a, Deceleration = d };
-            }
+            profile = usable;
 
             try
             {
@@ -338,6 +331,23 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 _mainViewModel.AddLog($"[MOTION] Move Failed: {ex.Message}", LogLevel.Error);
             }
         }
+        /// <summary>
+        /// 화면 밖(자동 운전 — MotionService)에서 낸 이동의 진행률을 그린다. UI 스레드에서 부를 것.
+        ///
+        /// <para>예전에는 운전이 이 객체의 MoveAsync 를 직접 불러 진행률이 저절로 따라왔다. 이제 운전은
+        /// 드라이버를 직접 부르므로, 목표만 받아 같은 표시를 켠다. 입력칸(TargetPosition)과 ABS/INC 는
+        /// 건드리지 않는다 — 운전이 사람이 적어 둔 값을 덮어쓰지 않게.</para>
+        /// </summary>
+        public void TrackMove(double targetAbs)
+        {
+            _moveStartPos  = CurrentPos;
+            _moveTargetAbs = targetAbs;
+            _moveSawMotion = false;
+            IsMoveActive   = true;
+            OnPropertyChanged(nameof(DistanceToGo));
+            OnPropertyChanged(nameof(MoveProgress));
+        }
+
         private bool _isStepJogging = false;
 
         // 조그 프로파일 기본값 — 레시피에 해당 축의 조그 속도가 없을 때만 쓰인다.

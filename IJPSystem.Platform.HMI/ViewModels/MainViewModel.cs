@@ -1,5 +1,6 @@
 ﻿using IJPSystem.Drivers.Motion;
 using IJPSystem.Machines.Pulse;
+using IJPSystem.Platform.Application.Motion;
 using IJPSystem.Platform.Domain;
 using IJPSystem.Platform.Domain.Common;
 using IJPSystem.Platform.Domain.Enums;
@@ -42,6 +43,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
         private MotorControlViewModel? _motorControlVM;
         private NJIViewModel? _njiVM;
         public ObservableCollection<AxisViewModel> SharedAxisList { get; } = new();
+
+        /// <summary>자동 운전·시퀀스·포인트 이동 버튼이 같이 쓰는 모션(화면을 모른다).</summary>
+        public MotionService Motion { get; }
         private LogWindowView? _logWindowView;
 
         // Meteor 헤드(PCC) 연결 모니터 — 읽기 전용 attach. 네이티브 DLL 없으면 스스로 비활성(개발PC 안전).
@@ -728,23 +732,30 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             RecipeVM = new RecipeViewModel(SharedAxisList, this.AddLog, code => _alarmVM.RaiseAlarm(code));
 
+            // 자동 운전·시퀀스의 모션 — 화면 객체를 거치지 않는다. 상태가 없어 하나를 모두가 같이 쓴다.
+            // 축 화면의 진행률만 여기서 이어 준다(운전이 입력칸 값을 덮어쓰지 않게 목표만 넘긴다).
+            Motion = new MotionService(machine, RecipeVM, this.AddLog);
+            Motion.MoveCommanded += (axisNo, targetAbs) =>
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                    SharedAxisList.FirstOrDefault(a => a.Info.AxisNo == axisNo)?.TrackMove(targetAbs));
+
             SubscribeSpitLog();
 
             // 정렬 서비스를 여기서 먼저 꽂는다 — 인쇄 시퀀스가 단계를 만들 때 레시피의
             // [자동 정렬] 값을 물어보기 때문이다. 화면(글라스뷰)이 뜨면 그때 고른 패턴을
             // 아는 것으로 갈아 끼운다.
-            Application.Sequences.GlassAlignServices.Current ??= new Services.GlassAlignService(this);
+            Application.Sequences.GlassAlignServices.Current ??=
+                new Infrastructure.Vision.GlassAlignService(new Services.GlassAlignContext(this));
 
-            var motionAdapter = new Services.MotionServiceAdapter(this);
-            _pointAxisMm = motionAdapter.GetAxisPositionMm;
+            _pointAxisMm = Motion.GetAxisPositionMm;
             _mainDashboardVM = new MainDashboardViewModel(
                     this.AddLog,
                     this.UpdateSystemStatus,
                     machine,
                     RecipeVM.ActiveRecipeName,
-                    motionAdapter,
+                    Motion,
                     raiseAlarm: code => _alarmVM.RaiseAlarm(code),
-                    getPointAxisMm: motionAdapter.GetAxisPositionMm,
+                    getPointAxisMm: Motion.GetAxisPositionMm,
                     hasActiveAlarm: () => HasActiveAlarm,
                     getSwathCount: () => RecipeVM.ActiveSwath,
                     getSwathPitchMm: () => RecipeVM.ActiveSwathPitchMm,

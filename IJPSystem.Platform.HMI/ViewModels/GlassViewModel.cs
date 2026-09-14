@@ -383,7 +383,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public bool AutoAlignDisabled => !AutoAlignEnabled;
 
         // ── 교정 ──────────────────────────────────────────────────────────
-        private readonly Services.GlassAlignService _align;
+        private readonly Infrastructure.Vision.GlassAlignService _align;
 
         public ICommand CalibrateScaleCommand { get; }
         public ICommand CalibrateTCommand     { get; }
@@ -420,7 +420,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// <summary>배율 한 줄을 다시 만든다 — 화면에 들어올 때와 교정 직후에 부른다.</summary>
         private void RefreshCalibrationText()
         {
-            var measured = Services.GlassAlignService.MeasuredCalibration;
+            var measured = Infrastructure.Vision.GlassAlignService.MeasuredCalibration;
             if (measured != null)
             {
                 var k = measured.ToMatrix();
@@ -554,7 +554,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             // 화면 없이 도는 시퀀스에서는 이 서비스가 없거나 잠금이 걸려도 라이브 자체가 없다.
             // 교정은 시퀀스가 부르는 일이 아니라 이 화면에서 사람이 누르는 일이라, 인터페이스가
             // 아니라 구체 타입을 들고 있는다 — IGlassAlignService 는 단계가 부르는 것만 담는다.
-            _align = new Services.GlassAlignService(_mainVM, () => Align.SelectedPattern, HoldLiveForCapture);
+            _align = new Infrastructure.Vision.GlassAlignService(
+                new Services.GlassAlignContext(_mainVM), () => Align.SelectedPattern, HoldLiveForCapture);
             Application.Sequences.GlassAlignServices.Current = _align;
 
             // 정렬이 잰 사진을 화면에도 띄운다 — 라이브가 비켜 서 있는 동안 이동 중 얼룩이
@@ -849,7 +850,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         /// <summary>
         /// READY 로 돌아간다 — Z 를 먼저 보내 선 것을 확인한 뒤 나머지 축을 움직인다
-        /// (<see cref="Services.MotionServiceAdapter.MoveToPointZFirstAsync"/>).
+        /// (<see cref="Application.Motion.MotionService.MoveToPointZFirstAsync"/>).
         /// <para>마크 이동과 같은 <c>_alignCts</c> 를 쓴다 — [Stop] 으로 세울 수 있고, 도는 동안
         /// 다른 정렬 버튼이 잠긴다. Z 를 기다리는 중에 세우면 나머지 축은 출발하지 않는다.</para>
         /// </summary>
@@ -860,7 +861,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             try
             {
                 AutoAlignStatus = "READY 로 이동 — Z 먼저";
-                await new Services.MotionServiceAdapter(_mainVM)
+                await _mainVM.Motion
                     .MoveToPointZFirstAsync(Application.Sequences.PointNames.Ready, _alignCts.Token);
 
                 AutoAlignStatus = "READY 도착";
@@ -957,7 +958,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             NotifyAligningChanged();
 
             var steps = Application.Sequences.GlassAlignSequence.Build(
-                machine, new Services.MotionServiceAdapter(_mainVM));
+                machine, _mainVM.Motion);
             string where = "";
 
             // 대시보드 애니메이션이 이 판을 따라오게 한다 — 여기서 돌리는 정렬도 자동 인쇄와
