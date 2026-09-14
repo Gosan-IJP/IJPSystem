@@ -159,6 +159,39 @@ namespace IJPSystem.Tests
             Assert.Equal(-0.2, cfg.ToPressure(raw), 6);   // 왕복해도 부호가 살아 있어야 한다
         }
 
+        // ── RUN 이 안 먹을 때 원인 가르기 ─────────────────────────────────
+        // 원격으로 로그만 받아 판단해야 한다(2026-09-14 10호기). 문구가 갈래를 틀리게 짚으면
+        // 현장 사람이 엉뚱한 곳(주소·배선)을 다시 뒤진다.
+
+        [Fact]
+        public void 목표_0Pa_면_가를_수_없다고_말한다()
+        {
+            var cfg = new DmdConfig();
+            string msg = MeniscusStateMachine.DescribeStop(0, 0, 0, 0, 0, cfg);
+            Assert.Contains("0 이 아닌", msg);
+            Assert.Contains("50번=0", msg);
+        }
+
+        [Fact]
+        public void SV_가_되읽히면_장비_쪽이라고_짚는다()
+        {
+            var cfg = new DmdConfig();
+            ushort raw = cfg.ToRaw(-0.15);   // -150Pa
+            string msg = MeniscusStateMachine.DescribeStop(-0.15, cfg.ToPressure(raw), raw, 0, raw, cfg);
+            Assert.Contains("장비에 들어갔지만", msg);
+            Assert.Contains("장비 쪽", msg);
+        }
+
+        [Fact]
+        public void SV_가_안_되읽히면_원격_쓰기_거부로_짚는다()
+        {
+            var cfg = new DmdConfig();
+            ushort raw = cfg.ToRaw(-0.15);
+            string msg = MeniscusStateMachine.DescribeStop(-0.15, 0, raw, 0, 0, cfg);
+            Assert.Contains("LOCAL/REMOTE", msg);
+            Assert.Contains($"1번={raw}", msg);
+        }
+
         /// <summary>
         /// 기본 주소가 랩뷰 맵과 같아야 한다. 읽기와 쓰기가 <b>다른 주소</b>이고
         /// 쓰기 쪽(0·1)은 write-only 라, 이 값이 흐트러지면 읽기 스윕으로는 되찾을 수 없다.

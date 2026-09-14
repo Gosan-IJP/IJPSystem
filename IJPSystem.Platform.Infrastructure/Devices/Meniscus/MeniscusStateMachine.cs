@@ -114,20 +114,24 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// 상태(주소 50)와 SV 되읽기(주소 52)로 확인한다.
         ///
         /// <para>RUN 이 아니면 SV 를 보기 전에 그 이유부터 말한다 — STOP 인 장비는 SV 를 0 으로
-        /// 돌려주므로, 그때 "스케일 또는 주소를 확인하라" 고 하면 맞춰 놓은 주소를 다시 뒤지게 된다.</para>
+        /// 돌려줄 수 있어(실측 확인 안 됨), 그때 "스케일 또는 주소를 확인하라" 고 하면 맞춰 놓은 주소를
+        /// 다시 뒤지게 된다. STOP 의 원인 가르기는 <see cref="DescribeStop"/>.</para>
         /// </summary>
         private void ConfirmApplied(double pressure)
         {
             bool running = false, readOk = false;
             double echoed = double.NaN;
+            ushort rawRun = 0, rawSv = 0;
 
             for (int i = 0; i < Math.Max(1, ConfirmTries); i++)
             {
                 Thread.Sleep(ConfirmIntervalMs);
                 try
                 {
-                    running = _client.ReadRunning();
-                    echoed  = _client.ReadSetpoint();
+                    rawRun  = _client.ReadHolding(_cfg.RunStateAddress, 1)[0];
+                    rawSv   = _client.ReadHolding(_cfg.SetpointReadAddress, 1)[0];
+                    running = rawRun != 0;
+                    echoed  = _cfg.ToPressure(rawSv);
                     readOk  = true;
                 }
                 catch { continue; }   // 되읽기 실패는 쓰기 실패가 아니다 — 다시 본다
@@ -144,8 +148,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             string got   = $"{echoed * 1000:F0}Pa";
 
             if (!running)
-                Fault($"목표압력 {wrote} 과 RUN 을 보냈지만 장비는 STOP 입니다. 통신·주소는 정상입니다 — " +
-                      "장비 전면 조작부(LOCAL/REMOTE)·인터록·알람을 확인하세요.");
+                Fault(DescribeStop(pressure, echoed, _cfg.ToRaw(pressure), rawRun, rawSv, _cfg));
             else if (Math.Abs(echoed - pressure) > SetpointToleranceKpa)
                 Fault($"목표압력이 반영되지 않았습니다 — 쓴 값 {wrote}, 장비 값 {got}. " +
                       "장비는 RUN 상태입니다. 스케일 또는 주소를 확인하세요.");
@@ -154,6 +157,41 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                 State.HasError = false;
                 Notify();
             }
+        }
+
+        /// <summary>
+        /// RUN 을 보냈는데 STOP 으로 남았을 때 — <b>장비가 쓰기를 받았는지</b>로 원인을 가른다.
+        ///
+        /// <para>쓰기 방식은 랩뷰와 같다(Data Acquisition Server.vi 도 Write Single Holding Register = FC06,
+        /// 2026-09-14 확인). 그러니 남은 갈래는 둘이다.
+        /// SV 되읽기(52번)가 쓴 값과 같으면 장비는 원격 쓰기를 받았고 RUN 만 거부한 것 → 장비 쪽(알람·인터록·공급원).
+        /// 다르면 쓰기 자체가 반영되지 않은 것 → LOCAL 모드 등 원격 쓰기를 막는 설정.
+        /// 목표가 0Pa 이면 되읽기도 0 이라 두 갈래를 가를 수 없다(2026-09-14 10호기가 그랬다).</para>
+        ///
+        /// <para>원시값을 같이 남긴다 — 원격으로 로그만 받아 볼 때 판단 근거가 이것뿐이다.</para>
+        /// </summary>
+        public static string DescribeStop(double wroteKpa, double echoedKpa, ushort rawWrote, ushort rawRun,
+                                          ushort rawSv, DmdConfig cfg)
+        {
+            string wrote = $"{wroteKpa * 1000:F1}Pa";
+            string got   = $"{echoedKpa * 1000:F1}Pa";
+            string raw   = $"[쓰기 {cfg.PressureSetAddress}번={rawWrote}, {cfg.ControlAddress}번=1 · " +
+                           $"되읽기 {cfg.RunStateAddress}번={rawRun}, {cfg.SetpointReadAddress}번={rawSv}]";
+
+            if (Math.Abs(wroteKpa) <= SetpointToleranceKpa)
+                return $"목표압력 0Pa 과 RUN 을 보냈지만 장비는 STOP 입니다. {raw} " +
+                       "목표가 0 이면 되읽기도 0 이라 장비가 쓰기를 받았는지 가를 수 없습니다 — " +
+                       "0 이 아닌 평소 값으로 [Set Value] 를 한 번 더 눌러 주세요.";
+
+            if (Math.Abs(echoedKpa - wroteKpa) <= SetpointToleranceKpa)
+                return $"목표압력 {wrote} 은 장비에 들어갔지만(되읽기 {got}) RUN 은 거부됐습니다. {raw} " +
+                       "통신·주소·쓰기 방식은 정상이고 장비가 원격 쓰기도 받고 있습니다 — 원인은 장비 쪽입니다: " +
+                       "전면 알람·인터록·공급압(에어/진공원)·RUN 허가 조건을 확인하세요.";
+
+            return $"목표압력 {wrote} 과 RUN 을 보냈고 장비가 응답했지만 아무것도 반영되지 않았습니다(되읽기 {got}). {raw} " +
+                   "장비가 원격 쓰기를 무시하는 상태로 보입니다 — 전면 LOCAL/REMOTE 가 REMOTE 인지, " +
+                   "원격 제어 허가 설정을 확인하세요(쓰기 방식은 랩뷰와 같은 FC06 입니다). " +
+                   "단 STOP 일 때 SV 를 0 으로 돌려주는 장비라면 이 판정은 확정이 아닙니다.";
         }
 
         /// <summary>
