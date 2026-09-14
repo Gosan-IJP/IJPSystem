@@ -1116,7 +1116,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 var grouped = TeachingPoint.FromRows(Repository.GetPoints(recipeName));
 
-                // Pulse 제외 포인트(Blotting/NJI 등) — PointNames.All 에 없는 DB 잔존 행은 표시 제외
+                // Pulse 제외 포인트(BLOTTING/NJI 등) — PointNames.All 에 없는 DB 잔존 행은 표시 제외
                 grouped = grouped.Where(g => PointNames.All.Any(
                     n => string.Equals(n, g.PointName, StringComparison.OrdinalIgnoreCase))).ToList();
 
@@ -1131,7 +1131,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                     }
 
                 // PointNames.All 중 DB에 없는 포인트는 기본값 행으로 자동 추가
-                // → 신규 레시피 / 레거시 레시피(BLOTTING 등 누락) 가 화면에 빈칸 없이 표시됨
+                // → 신규 레시피 / 레거시 레시피(GLASS ALIGN 등 누락) 가 화면에 빈칸 없이 표시됨
                 foreach (var name in PointNames.All)
                 {
                     if (grouped.Any(g => string.Equals(g.PointName, name, StringComparison.OrdinalIgnoreCase)))

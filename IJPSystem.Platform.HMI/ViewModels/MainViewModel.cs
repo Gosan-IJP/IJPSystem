@@ -41,7 +41,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public MainDashboardViewModel DashboardVM => _mainDashboardVM;
         private PatternPrintViewModel? _patternPrintVM;
         private MotorControlViewModel? _motorControlVM;
-        private NJIViewModel? _njiVM;
         public ObservableCollection<AxisViewModel> SharedAxisList { get; } = new();
 
         /// <summary>자동 운전·시퀀스·포인트 이동 버튼이 같이 쓰는 모션(화면을 모른다).</summary>
@@ -1484,14 +1483,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
                     SelectedSubMenu = "POSITION_TEACH";
                     CurrentView = new MotorTeachingViewModel(this);
                     AddLog(TLog("Log_MovePositionTeach"), LogLevel.Info);
-                    break;
-
-                case "NJI":
-                    SelectedMenu    = "MAINTENANCE";
-                    SelectedSubMenu = "NJI";
-                    _njiVM ??= new NJIViewModel(this);
-                    CurrentView = _njiVM;
-                    AddLog(TLog("Log_MoveNJI"), LogLevel.Info);
                     break;
 
                 case "VISION":             // 예전 이름 — 비전 묶음의 첫 화면이었다

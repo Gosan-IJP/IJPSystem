@@ -191,11 +191,8 @@
                 <Button Content="{DynamicResource SubMenu_IO}"
                         Style="{StaticResource MaintenanceSubButtonStyle}"
                         Command="{Binding MoveWindowCommand}" CommandParameter="IO"/>
-                <!-- NJI·비주얼 모니터: 기능은 유지하되 화면에서 숨김 (삭제하지 않음 — 실장 요청 2026-07-23) -->
-                <Button Content="{DynamicResource SubMenu_NJI}"
-                        Style="{StaticResource MaintenanceSubButtonStyle}"
-                        Visibility="Collapsed"
-                        Command="{Binding MoveWindowCommand}" CommandParameter="NJI"/>
+                <!-- 비주얼 모니터: 기능은 유지하되 화면에서 숨김 (삭제하지 않음 — 실장 요청 2026-07-23).
+                     같이 숨겨 두었던 NJI 화면은 Pulse 에 NJI 카메라가 없어 2026-09-14 걷었다. -->
                 <Button Content="{DynamicResource SubMenu_VISUAL_MONITOR}"
                         Style="{StaticResource MaintenanceSubButtonStyle}"
                         Visibility="Collapsed"

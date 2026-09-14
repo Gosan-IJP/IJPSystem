@@ -12,16 +12,15 @@ namespace IJPSystem.Platform.Application.Sequences
         public const string Load           = "LOAD";
         public const string Unload         = "UNLOAD";
         public const string Purge          = "PURGE";
-        public const string Blotting       = "BLOTTING";
         public const string PrintOrigin    = "PRINT ORIGIN";
         public const string PrintEnd       = "PRINT END";
-        public const string Maintenance    = "MT";
-        public const string NJI            = "NJI";
         public const string DropWatcher    = "DROP WATCHER";
         public const string PrintHeadUp    = "PRINT HEAD UP";
         public const string PrintHeadDown  = "PRINT HEAD DOWN";
 
-        // Pulse 장비에서는 Load / Unload / Blotting / NJI / Maintenance(MT) 를 티칭 포인트에서 제외(상수는 시퀀스 호환을 위해 유지).
+        // Pulse 장비에서는 Load / Unload 를 티칭 포인트에서 제외.
+        // BLOTTING · NJI · MT(Maintenance) 는 Pulse 에 기능 자체가 없어 상수·시퀀스를 모두 걷었다(2026-09-14).
+        // 옛 레시피 DB 에 남은 그 행들은 All 에 없으므로 화면이 걸러 표시하지 않는다.
         // (글라스 로드/언로드는 수동이라 전용 티칭 위치가 필요 없음)
         public static IReadOnlyList<string> All { get; } = new[]
         {

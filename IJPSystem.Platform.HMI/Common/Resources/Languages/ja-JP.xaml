@@ -10,7 +10,6 @@
     <system:String x:Key="SubMenu_PositionTeach">└ 位置ティーチング</system:String>
     <system:String x:Key="SubMenu_PNID">P&amp;ID</system:String>
     <system:String x:Key="SubMenu_VISION">ビジョン</system:String>
-    <system:String x:Key="SubMenu_NJI">└ NJI</system:String>
     <system:String x:Key="SubMenu_GLASS_VIEW">└ グラスビュー</system:String>
     <system:String x:Key="SubMenu_DROP_WATCHER">└ ドロップウォッチャー</system:String>
     <system:String x:Key="SubMenu_VISUAL_MONITOR">└ ビジュアルモニター</system:String>
@@ -92,7 +91,6 @@
 
     <!-- ボタン — P&amp;ID 自動シーケンス -->
     <system:String x:Key="Btn_AutoPurge">自動パージ</system:String>
-    <system:String x:Key="Btn_AutoBlotting">自動ブロッティング</system:String>
     <system:String x:Key="Btn_PnidStop">停止</system:String>
 
     <!-- ボタン — P&amp;ID 手動操作 -->
@@ -202,7 +200,6 @@
     <system:String x:Key="Log_MoveMotor">[NAV] モーター制御画面へ移動します。</system:String>
     <system:String x:Key="Log_MoveAxisControl">[NAV] 軸制御画面へ移動します。</system:String>
     <system:String x:Key="Log_MovePositionTeach">[NAV] 位置ティーチング画面へ移動します。</system:String>
-    <system:String x:Key="Log_MoveNJI">[NAV] ビジョン &gt; NJI 画面へ移動します。</system:String>
     <system:String x:Key="Log_MoveGlassView">[NAV] ビジョン &gt; グラスビュー画面へ移動します。</system:String>
     <system:String x:Key="Log_MovePccE">[NAV] プリント &gt; PCC-E 画面へ移動します。</system:String>
     <system:String x:Key="Log_MoveDropWatcher">[NAV] ビジョン &gt; ドロップウォッチャー画面へ移動します。</system:String>
@@ -279,27 +276,6 @@
     <system:String x:Key="Step_Purge_MoveReady">待機位置(READY)へ移動</system:String>
     <system:String x:Key="Step_Purge_MoveReadyDone">READY 位置 InPosition 確認</system:String>
 
-    <system:String x:Key="Step_Blotting_VacuumOff">真空解除</system:String>
-    <system:String x:Key="Step_Blotting_MoveBlotting">ブロッティング位置(BLOTTING)へ移動</system:String>
-    <system:String x:Key="Step_Blotting_MoveBlottingDone">ブロッティング位置 InPosition 確認</system:String>
-    <system:String x:Key="Step_Blotting_Wait">ノズル表面吸収待ち (3秒)</system:String>
-    <system:String x:Key="Step_Blotting_MoveReady">待機位置(READY)へ移動</system:String>
-    <system:String x:Key="Step_Blotting_MoveReadyDone">READY 位置 InPosition 確認</system:String>
-
-    <system:String x:Key="Step_Maint_DoorUnlock">ドアロック解除確認</system:String>
-    <system:String x:Key="Step_Maint_MoveMt">メンテナンス位置(MT)へ移動</system:String>
-    <system:String x:Key="Step_Maint_MoveMtDone">メンテナンス位置 InPosition 確認</system:String>
-    <system:String x:Key="Step_Maint_WaitDoorClose">メンテナンス完了信号待ち (ドア閉)</system:String>
-    <system:String x:Key="Step_Maint_MoveReady">待機位置(READY)へ移動</system:String>
-    <system:String x:Key="Step_Maint_MoveReadyDone">READY 位置 InPosition 確認</system:String>
-
-    <system:String x:Key="Step_NJI_MoveNji">NJI 位置へ移動</system:String>
-    <system:String x:Key="Step_NJI_MoveNjiDone">NJI 位置 InPosition 確認</system:String>
-    <system:String x:Key="Step_NJI_LightOn">照明 ON</system:String>
-    <system:String x:Key="Step_NJI_Inspect">ノズルビジョン検査</system:String>
-    <system:String x:Key="Step_NJI_LightOff">照明 OFF</system:String>
-    <system:String x:Key="Step_NJI_MoveReady">待機位置(READY)へ移動</system:String>
-    <system:String x:Key="Step_NJI_MoveReadyDone">READY 位置 InPosition 確認</system:String>
     <system:String x:Key="Step_GlassAlign_Ready">整列準備確認（校正・マーク間隔・パターン）</system:String>
     <system:String x:Key="Step_GlassAlign_Mark1Move">マーク1位置（GLASS ALIGN）へ移動</system:String>
     <system:String x:Key="Step_GlassAlign_Mark1MoveDone">マーク1位置 InPosition 確認</system:String>
@@ -343,12 +319,6 @@
     <system:String x:Key="Seq_Init_Desc">全軸サーボON → 原点復帰 → 待機位置へ移動 → ガラス検知待ち</system:String>
     <system:String x:Key="Seq_Purge_Name">PURGE</system:String>
     <system:String x:Key="Seq_Purge_Desc">真空解除 → パージ位置 → ヘッド DOWN → バルブ OPEN → 正圧印加 → 吐出 → 正圧 OFF/負圧復元 → バルブ CLOSE → ヘッド UP → 復帰</system:String>
-    <system:String x:Key="Seq_Blotting_Name">BLOTTING</system:String>
-    <system:String x:Key="Seq_Blotting_Desc">真空解除 → ブロッティング位置へ移動 → ノズル表面吸収待ち → 復帰</system:String>
-    <system:String x:Key="Seq_Maintenance_Name">MAINTENANCE</system:String>
-    <system:String x:Key="Seq_Maintenance_Desc">メンテナンス位置へ移動 → ドア閉待ち → 復帰</system:String>
-    <system:String x:Key="Seq_NJI_Name">NJI</system:String>
-    <system:String x:Key="Seq_NJI_Desc">NJI 位置へ移動 → ビジョン検査 → NG時アラーム → 復帰</system:String>
     <system:String x:Key="Seq_GlassAlign_Name">GLASS ALIGN</system:String>
     <system:String x:Key="Seq_GlassAlign_Desc">2つのフィデューシャルマークで回転・位置を自動補正</system:String>
     <system:String x:Key="Seq_DropWatcher_Name">DROP WATCHER</system:String>

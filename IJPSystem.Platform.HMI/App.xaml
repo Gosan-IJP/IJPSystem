@@ -25,10 +25,6 @@
                 <views:MotorTeachingView />
             </DataTemplate>
 
-            <DataTemplate DataType="{x:Type vm:NJIViewModel}">
-                <views:NJIView />
-            </DataTemplate>
-
             <DataTemplate DataType="{x:Type vm:GlassViewModel}">
                 <views:GlassView />
             </DataTemplate>

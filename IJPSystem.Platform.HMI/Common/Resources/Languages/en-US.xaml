@@ -10,7 +10,6 @@
     <system:String x:Key="SubMenu_PositionTeach">POSITION TEACH</system:String>
     <system:String x:Key="SubMenu_PNID">P&amp;ID</system:String>
     <system:String x:Key="SubMenu_VISION">VISION</system:String>
-    <system:String x:Key="SubMenu_NJI">NJI</system:String>
     <system:String x:Key="SubMenu_GLASS_VIEW">GLASS VIEW</system:String>
     <system:String x:Key="SubMenu_DROP_WATCHER">DROP WATCHER</system:String>
     <system:String x:Key="SubMenu_VISUAL_MONITOR">VISUAL MONITOR</system:String>
@@ -93,7 +92,6 @@
 
     <!-- Buttons — P&amp;ID Auto Sequence -->
     <system:String x:Key="Btn_AutoPurge">AUTO PURGE</system:String>
-    <system:String x:Key="Btn_AutoBlotting">AUTO BLOTTING</system:String>
     <system:String x:Key="Btn_PnidStop">STOP</system:String>
 
     <!-- Buttons — P&amp;ID Manual Ops -->
@@ -207,7 +205,6 @@
     <system:String x:Key="Log_MoveMotor">[NAV] Navigating to Motor Control.</system:String>
     <system:String x:Key="Log_MoveAxisControl">[NAV] Navigating to Axis Control.</system:String>
     <system:String x:Key="Log_MovePositionTeach">[NAV] Navigating to Position Teach.</system:String>
-    <system:String x:Key="Log_MoveNJI">[NAV] Navigating to Vision &gt; NJI.</system:String>
     <system:String x:Key="Log_MoveGlassView">[NAV] Navigating to Vision &gt; Glass View.</system:String>
     <system:String x:Key="Log_MovePccE">[NAV] Navigating to Print &gt; PCC-E.</system:String>
     <system:String x:Key="Log_MoveDropWatcher">[NAV] Navigating to Vision &gt; Drop Watcher.</system:String>
@@ -296,27 +293,6 @@
     <system:String x:Key="Step_Purge_MoveReady">Move to READY position</system:String>
     <system:String x:Key="Step_Purge_MoveReadyDone">Confirm InPosition at READY</system:String>
 
-    <system:String x:Key="Step_Blotting_VacuumOff">Vacuum OFF</system:String>
-    <system:String x:Key="Step_Blotting_MoveBlotting">Move to BLOTTING position</system:String>
-    <system:String x:Key="Step_Blotting_MoveBlottingDone">Confirm InPosition at BLOTTING</system:String>
-    <system:String x:Key="Step_Blotting_Wait">Nozzle surface absorption wait (3s)</system:String>
-    <system:String x:Key="Step_Blotting_MoveReady">Move to READY position</system:String>
-    <system:String x:Key="Step_Blotting_MoveReadyDone">Confirm InPosition at READY</system:String>
-
-    <system:String x:Key="Step_Maint_DoorUnlock">Confirm door unlock</system:String>
-    <system:String x:Key="Step_Maint_MoveMt">Move to MAINTENANCE position</system:String>
-    <system:String x:Key="Step_Maint_MoveMtDone">Confirm InPosition at MAINTENANCE</system:String>
-    <system:String x:Key="Step_Maint_WaitDoorClose">Wait for maintenance complete (door close)</system:String>
-    <system:String x:Key="Step_Maint_MoveReady">Move to READY position</system:String>
-    <system:String x:Key="Step_Maint_MoveReadyDone">Confirm InPosition at READY</system:String>
-
-    <system:String x:Key="Step_NJI_MoveNji">Move to NJI position</system:String>
-    <system:String x:Key="Step_NJI_MoveNjiDone">Confirm InPosition at NJI</system:String>
-    <system:String x:Key="Step_NJI_LightOn">Light ON</system:String>
-    <system:String x:Key="Step_NJI_Inspect">Nozzle vision inspection</system:String>
-    <system:String x:Key="Step_NJI_LightOff">Light OFF</system:String>
-    <system:String x:Key="Step_NJI_MoveReady">Move to READY position</system:String>
-    <system:String x:Key="Step_NJI_MoveReadyDone">Confirm InPosition at READY</system:String>
     <system:String x:Key="Step_GlassAlign_Ready">Check readiness (calibration, pitch, pattern)</system:String>
     <system:String x:Key="Step_GlassAlign_Mark1Move">Move to mark 1 (GLASS ALIGN)</system:String>
     <system:String x:Key="Step_GlassAlign_Mark1MoveDone">Mark 1 in-position</system:String>
@@ -360,12 +336,6 @@
     <system:String x:Key="Seq_Init_Desc">Servo ON → Home → Move to READY → wait for glass detection</system:String>
     <system:String x:Key="Seq_Purge_Name">PURGE</system:String>
     <system:String x:Key="Seq_Purge_Desc">Vacuum OFF → PURGE pos → Head DOWN → valves OPEN → pressurize → discharge → release/meniscus → valves CLOSE → Head UP → return</system:String>
-    <system:String x:Key="Seq_Blotting_Name">BLOTTING</system:String>
-    <system:String x:Key="Seq_Blotting_Desc">Vacuum OFF → Move to BLOTTING → nozzle surface absorption → return</system:String>
-    <system:String x:Key="Seq_Maintenance_Name">MAINTENANCE</system:String>
-    <system:String x:Key="Seq_Maintenance_Desc">Move to maintenance → wait for door close → return</system:String>
-    <system:String x:Key="Seq_NJI_Name">NJI</system:String>
-    <system:String x:Key="Seq_NJI_Desc">Move to NJI → vision inspection → alarm on NG → return</system:String>
     <system:String x:Key="Seq_GlassAlign_Name">GLASS ALIGN</system:String>
     <system:String x:Key="Seq_GlassAlign_Desc">Auto-correct rotation and position from two fiducial marks</system:String>
     <system:String x:Key="Seq_DropWatcher_Name">DROP WATCHER</system:String>

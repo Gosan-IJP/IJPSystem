@@ -45,8 +45,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
             ToggleVacuumCommand           = new RelayCommand(_ => ToggleVacuum());
             AutoPurgeCommand              = new RelayCommand(async _ => await RunAutoPurgeAsync(),
                                                               _ => !_isAutoRunning);
-            AutoBlottingCommand           = new RelayCommand(async _ => await RunAutoBlottingAsync(),
-                                                              _ => !_isAutoRunning);
             StopAutoSequenceCommand       = new RelayCommand(_ => CancelAutoSequence(),
                                                               _ => _isAutoRunning);
 
@@ -74,10 +72,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public ICommand TogglePositivePressureCommand { get; }
         public ICommand ToggleVacuumCommand           { get; }
         public ICommand AutoPurgeCommand              { get; }
-        public ICommand AutoBlottingCommand           { get; }
         public ICommand StopAutoSequenceCommand       { get; }
 
-        // ── AUTO 시퀀스 실행 (Auto 퍼지 / Auto Blotting) ──
+        // ── AUTO 시퀀스 실행 (Auto 퍼지) ──
         private bool _isAutoRunning;
         // STOP 버튼이 외부에서 cancel 할 수 있도록 클래스 필드로 보유
         private CancellationTokenSource? _autoCts;
@@ -113,9 +110,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
             RunAutoSequenceAsync("AUTO PURGE",
                 (m, mo) => PurgeSequence.Build(m, mo, PressureSV, VacuumSV),
                 "SEQ-PURGE-FAIL");
-
-        private Task RunAutoBlottingAsync() =>
-            RunAutoSequenceAsync("AUTO BLOTTING", BlottingSequence.Build, "SEQ-STEP-FAIL");
 
         // 공통 런너 — 5단계 로그 패턴(시작/단계/완료 또는 취소/타임아웃/실패) + Stopwatch + 알람
         private async Task RunAutoSequenceAsync(
@@ -232,7 +226,6 @@ namespace IJPSystem.Platform.HMI.ViewModels
         // 시퀀스 step 진입 시 IsPurging(노즐 분사 애니메이션) 토글.
         // - Step_Purge_PressurizeOn 이후 (양압 인가) → 토출 시작
         // - Step_Purge_PressurizeOff 이후 (양압 해제) → 토출 종료
-        // BlottingSequence 등 다른 시퀀스에서는 ValveOpen/Close 또는 본 메서드의 다른 분기로 자연스럽게 확장 가능.
         private void UpdatePurgingAnimation(string stepKey)
         {
             switch (stepKey)

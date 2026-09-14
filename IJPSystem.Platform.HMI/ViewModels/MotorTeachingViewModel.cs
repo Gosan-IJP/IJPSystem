@@ -140,7 +140,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 {
                     var grouped = TeachingPoint.FromRows(rawData);
 
-                    // Pulse 제외 포인트(Blotting/NJI 등) — PointNames.All 에 없는 DB 잔존 행은 표시 제외
+                    // Pulse 제외 포인트(BLOTTING/NJI 등) — PointNames.All 에 없는 DB 잔존 행은 표시 제외
                     grouped = grouped.Where(g => PointNames.All.Any(
                         n => string.Equals(n, g.PointName, StringComparison.OrdinalIgnoreCase))).ToList();
 
@@ -155,7 +155,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                         }
                     }
 
-                    // PointNames에 신규 추가된 포인트(예: BLOTTING)가 DB에 없으면 기본값으로 자동 보강
+                    // PointNames에 신규 추가된 포인트(예: GLASS ALIGN)가 DB에 없으면 기본값으로 자동 보강
                     // 다음 저장 시 새 행으로 영구 기록됨
                     foreach (var name in PointNames.All)
                     {

@@ -743,7 +743,7 @@
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="14,12">
                         <StackPanel>
 
-                            <!-- 자동 시퀀스 (Auto 퍼지 / Auto Blotting) -->
+                            <!-- 자동 시퀀스 (Auto 퍼지) -->
                             <TextBlock Text="{DynamicResource Section_AutoSequence}" Foreground="#3B82F6"
                                        FontSize="10" FontWeight="Bold" Margin="0,0,0,8"/>
                             <Button Height="58" Margin="0,0,0,6"
@@ -753,17 +753,6 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="▶" FontSize="18" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{DynamicResource Btn_AutoPurge}" FontSize="14" FontWeight="Black" Foreground="White" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                            <!-- AUTO BLOTTING: Pulse 장비에서 제외 — 기능/커맨드는 유지하되 화면에서 숨김 -->
-                            <Button Height="58" Margin="0,0,0,6"
-                                    Visibility="Collapsed"
-                                    Style="{StaticResource MutedActionButtonStyle}" Background="#0E7490"
-                                    Command="{Binding AutoBlottingCommand}"
-                                    ToolTip="자동 블로팅 시퀀스 시작">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="☆" FontSize="18" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{DynamicResource Btn_AutoBlotting}" FontSize="14" FontWeight="Black" Foreground="White" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
