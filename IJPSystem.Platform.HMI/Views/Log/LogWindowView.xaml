@@ -380,6 +380,18 @@
                         Style="{StaticResource ModernActionButton}"
                         Background="#1E3A5F" BorderBrush="#3B82F6"
                         ToolTip="최근 30일 로그, 로그·레시피·알람 DB, 설정 파일, PCC cfg·엔진 로그, 장비 정보를 zip 하나로 저장합니다. 비전 이미지는 넣지 않습니다."/>
+                <!-- 로그 리포트 — 점검·추이 차트·운전별 단계 시간을 HTML 로 만들어 브라우저로 연다.
+                     차트를 HMI 가 그리지 않는다(제어 PC Skia 글꼴 손상 · x86 메모리). 운전 중에는 막힌다. -->
+                <Button Content="리포트 (오늘)" Command="{Binding ReportTodayCommand}"
+                        Width="130" Height="38" Margin="12,0,0,0"
+                        Style="{StaticResource ModernActionButton}"
+                        Background="#134E4A" BorderBrush="#14B8A6"
+                        ToolTip="오늘 로그로 점검 결과·메모리/메니스커스 추이·운전별 단계 시간 리포트를 만들어 브라우저로 엽니다. C:\Logs\Report 에 저장됩니다."/>
+                <Button Content="리포트 (7일)" Command="{Binding ReportWeekCommand}"
+                        Width="130" Height="38" Margin="8,0,0,0"
+                        Style="{StaticResource ModernActionButton}"
+                        Background="#134E4A" BorderBrush="#14B8A6"
+                        ToolTip="최근 7일 로그로 리포트를 만듭니다. 로그가 150MB 를 넘으면 오래된 날부터 뺍니다."/>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

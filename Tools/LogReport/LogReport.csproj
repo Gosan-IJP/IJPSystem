@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    로그 리포트 — C:\Logs 의 yyyy-MM-dd.txt 를 읽어 HTML 한 장으로 정리한다. 읽기 전용.
+
+    원격 대응이 "현장에서 로그를 받아 읽는 것" 이라, 기동 점검(빌드 섞임·cfg)·경고 묶음·
+    메모리/메니스커스 추이·운전별 단계 시간을 사람이 줄마다 찾지 않게 한다.
+    결과 HTML 은 외부 파일·CDN 없이 혼자 열린다(현장 PC 는 인터넷이 없을 수 있다).
+
+    ※ 솔루션(IJPSystem.slnx)에는 넣지 않는다 — 개발 PC 분석용이라 앱 빌드에 딸려갈 이유가 없다.
+    ※ 분석 코드는 HMI 의 [리포트] 버튼과 같은 소스를 링크한다(Infrastructure/Diagnostics/LogReport).
+      프로젝트 참조로 하면 Infrastructure 의 OpenCV·Meteor 의존까지 끌려와 도구가 무거워진다.
+    ※ 로그 문구를 파싱한다. 앱의 로그 문구를 바꾸면 LogAnalysis.cs 의 정규식도 같이 볼 것.
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\IJPSystem.Platform.Infrastructure\Diagnostics\LogReport\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>IJPSystem.Tools.LogReport</RootNamespace>
+    <AssemblyName>LogReport</AssemblyName>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>

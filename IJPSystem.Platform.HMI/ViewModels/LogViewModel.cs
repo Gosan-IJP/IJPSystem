@@ -2,6 +2,7 @@ using IJPSystem.Platform.Common.Constants;
 using IJPSystem.Platform.Common.Utilities;
 using IJPSystem.Platform.Domain.Common;
 using IJPSystem.Platform.HMI.Common;
+using IJPSystem.Platform.Infrastructure.Diagnostics.LogReport;
 using IJPSystem.Platform.Infrastructure.Repositories;
 using System;
 using System.Collections.ObjectModel;
@@ -124,14 +125,53 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
         }
 
+        // ── 로그 리포트 ──────────────────────────────────────────────────────
+        public ICommand ReportTodayCommand { get; }
+        public ICommand ReportWeekCommand  { get; }
+
+        /// <summary>리포트가 읽을 로그 총량 상한. x86 이라 로그를 문자열로 올리면 크기의 두 배 넘게 먹는다.</summary>
+        private const long ReportMaxBytes = 150L * 1024 * 1024;
+        /// <summary>C:\Logs\Report 에 리포트를 며칠 남기나.</summary>
+        private const int ReportKeepDays = 30;
+
+        private bool _isReporting;
+        /// <summary>리포트 만드는 중 — 두 버튼을 같이 잠근다.</summary>
+        public bool IsReporting
+        {
+            get => _isReporting;
+            private set
+            {
+                if (!SetProperty(ref _isReporting, value)) return;
+                (ReportTodayCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                (ReportWeekCommand  as RelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
+
+        /// <summary>운전 중인가 — MainViewModel 이 넣어 준다. 운전 중에는 리포트를 막는다.</summary>
+        public Func<bool>? IsOperationRunning { get; set; }
+
+        private bool _canClearAll;
+        /// <summary>[CLEAR ALL] — 로그 DB 전체 삭제라 Admin 만. 로그 창 자체는 Engineer 도 연다.</summary>
+        public bool CanClearAll
+        {
+            get => _canClearAll;
+            set
+            {
+                if (SetProperty(ref _canClearAll, value))
+                    (ClearAllCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            }
+        }
+
         public LogViewModel()
         {
             RefreshCommand     = new RelayCommand(_ => Refresh());
             SearchCommand      = new RelayCommand(_ => Refresh());
             ResetFilterCommand = new RelayCommand(_ => ResetFilters());
             ExportCsvCommand   = new RelayCommand(_ => ExportCsv());
-            ClearAllCommand    = new RelayCommand(_ => ClearAll());
+            ClearAllCommand    = new RelayCommand(_ => ClearAll(), _ => CanClearAll);
             CompressLogsCommand = new RelayCommand(async _ => await CompressLogsAsync(), _ => !IsCompressing);
+            ReportTodayCommand = new RelayCommand(async _ => await MakeReportAsync(1), _ => !IsReporting);
+            ReportWeekCommand  = new RelayCommand(async _ => await MakeReportAsync(7), _ => !IsReporting);
             SetCategoryCommand = new RelayCommand(p =>
             {
                 ActiveCategory = (p as string) ?? "ALL";
@@ -267,6 +307,68 @@ namespace IJPSystem.Platform.HMI.ViewModels
             finally
             {
                 IsCompressing = false;
+            }
+        }
+
+        /// <summary>
+        /// C:\Logs 의 최근 <paramref name="days"/>일 로그로 HTML 리포트를 만들어 브라우저로 연다
+        /// (<see cref="LogReportBuilder"/> — 개발 PC 의 Tools/LogReport 와 같은 코드).
+        ///
+        /// <para>차트는 HMI 가 아니라 브라우저가 그린다. 제어 PC 는 Skia 글꼴 경로가 깨져 있고
+        /// x86 주소공간도 빠듯해서다. 읽기·분석은 백그라운드, 운전 중에는 막는다.</para>
+        /// </summary>
+        private async System.Threading.Tasks.Task MakeReportAsync(int days)
+        {
+            if (IsOperationRunning?.Invoke() == true)
+            {
+                Dialogs.Show("운전 중에는 리포트를 만들 수 없습니다.\n운전이 끝난 뒤 다시 눌러 주세요.",
+                             "로그 리포트", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            IsReporting = true;
+            try
+            {
+                var cfg = IJPSystem.Platform.Infrastructure.Config.AppSettingsService.Current;
+                string machineNo = cfg?.MachineNo?.Trim() ?? "";
+                var opt = new LogReportOptions
+                {
+                    Days         = days,
+                    MaxBytes     = ReportMaxBytes,
+                    MachineLabel = $"{cfg?.MachineType} {(machineNo.Length > 0 ? machineNo + "호기" : "")}".Trim(),
+                };
+                string dir = Path.Combine(AppConstants.LogFolder, "Report");
+
+                var result = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    var sources = LogReportBuilder.Collect(new[] { AppConstants.LogFolder }, opt);
+                    if (sources.Count == 0) return null;
+                    LogReportBuilder.PurgeOld(dir, ReportKeepDays);
+                    return LogReportBuilder.Generate(sources, Path.Combine(dir, LogReportBuilder.DefaultFileName(sources)), opt);
+                });
+
+                if (result == null)
+                {
+                    Dialogs.Show($"{AppConstants.LogFolder} 에 읽을 로그(yyyy-MM-dd.txt)가 없습니다.",
+                                 "로그 리포트", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                LoggerService.WriteToFile("INFO",
+                    $"[LOG] 로그 리포트{SessionUser.Tag} — {result.OutputPath} · 로그 {result.FileCount}개 · {result.LineCount:N0}줄");
+
+                // explorer 를 거쳐 연다 — 앱이 관리자 권한이라 브라우저를 직접 띄우면 관리자 브라우저가 된다.
+                System.Diagnostics.Process.Start("explorer.exe", $"\"{result.OutputPath}\"");
+            }
+            catch (Exception ex)
+            {
+                LoggerService.WriteException("[LOG] 로그 리포트 실패", ex);
+                Dialogs.Show($"로그 리포트를 만들지 못했습니다.\n\n{ExceptionText.Summary(ex)}", "로그 리포트",
+                             MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                IsReporting = false;
             }
         }
 

@@ -560,6 +560,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 OnPropertyChanged(nameof(IsEngineerMode)); // 누락 수정
                 OnPropertyChanged(nameof(LoginButtonText));
                 (ExitCommand as RelayCommand)?.RaiseCanExecuteChanged(); // 권한 게이트 재평가
+                LogVM.CanClearAll = value == UserRole.Admin;             // 로그 창이 떠 있는 채로 권한이 바뀌어도
             }
         }
 
@@ -805,6 +806,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             LogoutCommand = new RelayCommand(_ => OnLogOut());
             ToggleLanguageCommand = new RelayCommand(_ => ExecuteToggleLanguage());
             OpenLogWindowCommand = new RelayCommand(_ => ExecuteOpenLogWindow());
+            // 리포트는 수십 MB 를 읽는다 — 운전 중에는 막는다(x86 주소공간을 운전과 나눠 쓰지 않게).
+            LogVM.IsOperationRunning = () => IsOperationRunning;
 
             InitializeIOList();
             ExecuteMoveWindow("MAIN");
@@ -1774,15 +1777,18 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         private bool ExecuteOpenLogWindow()
         {
-            // Admin 권한 전용 — 모든 진입 경로(메뉴/버튼)에서 차단
-            if (CurrentUserRole != UserRole.Admin)
+            // Engineer 이상 — 모든 진입 경로(메뉴/버튼)에서 차단.
+            // 예전엔 Admin 전용이었으나 현장 엔지니어가 로그·리포트를 직접 봐야 해서 열었다(2026-09-14).
+            // 로그 DB 를 통째로 지우는 [CLEAR ALL] 만은 Admin 에게 남긴다(LogViewModel.CanClearAll).
+            if (!IsEngineerMode)
             {
                 Dialogs.Show(
-                    "로그 화면은 관리자(Admin) 권한으로만 접근할 수 있습니다.",
+                    "로그 화면은 엔지니어(Engineer) 이상 권한으로만 접근할 수 있습니다.",
                     "권한 부족",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
+            LogVM.CanClearAll = CurrentUserRole == UserRole.Admin;
 
             try
             {
