@@ -395,7 +395,9 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <!-- 로그 DB 전체 삭제 — Admin 에게만 보인다(비활성으로 두면 Engineer 가 눌러 보고 묻게 된다) -->
                 <Button Content="CLEAR ALL" Command="{Binding ClearAllCommand}"
+                        Visibility="{Binding CanClearAll, Converter={StaticResource BooleanToVisibilityConverter}}"
                         Width="120" Height="38"
                         Style="{StaticResource ModernActionButton}"
                         Background="#991B1B" BorderBrush="#EF4444"/>

@@ -336,6 +336,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                     Days         = days,
                     MaxBytes     = ReportMaxBytes,
                     MachineLabel = $"{cfg?.MachineType} {(machineNo.Length > 0 ? machineNo + "호기" : "")}".Trim(),
+                    AlarmHistoryDb = PathUtils.GetConfigPath(AppConstants.AlarmHistoryDb),   // 알람 통계는 최근 30일
                 };
                 string dir = Path.Combine(AppConstants.LogFolder, "Report");
 

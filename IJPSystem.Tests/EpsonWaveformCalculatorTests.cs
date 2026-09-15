@@ -35,16 +35,18 @@ namespace IJPSystem.Tests
         }
 
         // ── 격자 양자화 ───────────────────────────────────────────────────
+        // 시간은 0 05us 격자로 반올림한다
         [Theory]
         [InlineData(3.16666, 3.15)]   // 19/6 — 내림 쪽
         [InlineData(2.625,   2.65)]   // 21/8 — 정확히 격자 절반, 올려야 장비와 같다
         [InlineData(2.0,     2.00)]
         [InlineData(0.0,     0.00)]
-        public void 시간은_0_05us_격자로_반올림한다(double raw, double expected)
+        public void Time_RoundsToFiftyNsGrid(double raw, double expected)
             => Assert.Equal(expected, EpsonWaveformCalculator.QuantizeTime(raw), precision: 10);
 
+        // 절반은 올린다
         [Fact]
-        public void 절반은_올린다()
+        public void Half_RoundsUp()
         {
             // 은행가 반올림(ToEven)이면 2.625 → 2.60 이 되어 장비 표기와 어긋난다.
             Assert.Equal(2.65, EpsonWaveformCalculator.QuantizeTime(2.625), precision: 10);
@@ -52,8 +54,9 @@ namespace IJPSystem.Tests
         }
 
         // ── 규칙 2·3: 천이 시간 유도 ──────────────────────────────────────
+        // ConstantSlew 는 화면의 천이시간을 그대로 재현한다
         [Fact]
-        public void ConstantSlew_는_화면의_천이시간을_그대로_재현한다()
+        public void ConstantSlew_ReproducesScreenSlewTime()
         {
             var p = ComAPulse2();
             EpsonWaveformCalculator.ResolvePulse(p, Vst, VoltageAdjustMode.ConstantSlew);
@@ -64,8 +67,9 @@ namespace IJPSystem.Tests
             Assert.Equal(2.00, p.Segments[3].SlewTimeUs, precision: 10);  // 26→24, 2/1
         }
 
+        // 시작전압은 직전 세그먼트의 도달전압이다
         [Fact]
-        public void 시작전압은_직전_세그먼트의_도달전압이다()
+        public void StartVoltage_IsPreviousSegmentEndVoltage()
         {
             // 전부 Vst 기준으로 계산하면 Seg3 가 |26-24|/8 = 0.25 가 되어 화면(2.65)과 완전히 다르다.
             var p = ComAPulse2();
@@ -73,16 +77,18 @@ namespace IJPSystem.Tests
             Assert.Equal(2.65, p.Segments[2].SlewTimeUs, precision: 10);
         }
 
+        // 전압변화가 없으면 천이시간은 0
         [Fact]
-        public void 전압변화가_없으면_천이시간은_0()
+        public void NoVoltageChange_SlewTimeIsZero()
         {
             var p = ComAPulse2();
             EpsonWaveformCalculator.ResolvePulse(p, Vst, VoltageAdjustMode.ConstantSlew);
             Assert.Equal(0.0, p.Segments[0].SlewTimeUs, precision: 10);
         }
 
+        // ConstantDuration 은 기울기를 계산한다
         [Fact]
-        public void ConstantDuration_은_기울기를_계산한다()
+        public void ConstantDuration_ComputesSlope()
         {
             var p = ComAPulse2();
             p.Segments[1].SlewTimeUs = 3.15;
@@ -93,8 +99,9 @@ namespace IJPSystem.Tests
         }
 
         // ── 규칙 1: Vst 복귀 ──────────────────────────────────────────────
+        // 마지막 세그먼트는 Vst 로 강제된다
         [Fact]
-        public void 마지막_세그먼트는_Vst_로_강제된다()
+        public void LastSegment_ForcedToVst()
         {
             // 복귀를 강제하지 않으면 파형에 DC 성분이 남아 헤드에 전압이 계속 걸린다.
             var p = ComAPulse2();
@@ -105,8 +112,9 @@ namespace IJPSystem.Tests
         }
 
         // ── 규칙 5: 최대 주파수 ───────────────────────────────────────────
+        // 화면의 최대주파수 29 76kHz 를 재현한다
         [Fact]
-        public void 화면의_최대주파수_29_76kHz_를_재현한다()
+        public void ReproducesScreenMaxFrequency29_76kHz()
         {
             var doc = new EpsonWaveformDocument { Vst = Vst, ComAbMode = ComAbMode.Independent };
 
@@ -122,8 +130,9 @@ namespace IJPSystem.Tests
             Assert.Equal(29.76, EpsonWaveformCalculator.MaxFrequencyKHz(doc), precision: 2);
         }
 
+        // 최대주파수는 긴 채널이 정한다
         [Fact]
-        public void 최대주파수는_긴_채널이_정한다()
+        public void MaxFrequency_SetByLongerChannel()
         {
             // 짧은 쪽은 기다린다 — 짧은 채널로 계산하면 실제로 못 내는 주파수를 표시하게 된다.
             var doc = new EpsonWaveformDocument { Vst = Vst, ComAbMode = ComAbMode.Independent };
@@ -133,13 +142,15 @@ namespace IJPSystem.Tests
             Assert.Equal(20.0, EpsonWaveformCalculator.MaxFrequencyKHz(doc), precision: 6);   // 1000/50
         }
 
+        // 빈 파형은 주파수 0
         [Fact]
-        public void 빈_파형은_주파수_0()
+        public void EmptyWaveform_FrequencyZero()
             => Assert.Equal(0.0, EpsonWaveformCalculator.MaxFrequencyKHz(new EpsonWaveformDocument()));
 
         // ── Synchronous ───────────────────────────────────────────────────
+        // Synchronous 면 ComB 는 ComA 의 복제가 된다
         [Fact]
-        public void Synchronous_면_ComB_는_ComA_의_복제가_된다()
+        public void Synchronous_ComBMirrorsComA()
         {
             // 따로 편집한 ComB 를 남겨 두면 다시 로드할 때 조용히 사라져
             // "저장했는데 안 바뀐다" 로 보인다.
@@ -154,8 +165,9 @@ namespace IJPSystem.Tests
         }
 
         // ── 그래프 좌표 ───────────────────────────────────────────────────
+        // 그래프는 Vst 에서 시작해 Vst 로 끝난다
         [Fact]
-        public void 그래프는_Vst_에서_시작해_Vst_로_끝난다()
+        public void Graph_StartsAndEndsAtVst()
         {
             var doc = new EpsonWaveformDocument { Vst = Vst };
             doc.ComA.Pulses.Add(ComAPulse2());
@@ -169,8 +181,9 @@ namespace IJPSystem.Tests
             Assert.Equal(17.50, trace[trace.Count - 1].TimeUs, precision: 10);
         }
 
+        // 그래프 시간은 단조증가한다
         [Fact]
-        public void 그래프_시간은_단조증가한다()
+        public void GraphTime_IsMonotonic()
         {
             var doc = new EpsonWaveformDocument { Vst = Vst };
             doc.ComA.Pulses.Add(ComAPulse2());
@@ -182,8 +195,9 @@ namespace IJPSystem.Tests
                             $"시간이 뒤로 갔다: {trace[i - 1].TimeUs} → {trace[i].TimeUs}");
         }
 
+        // 시간0의 전압변화도 점으로 남긴다
         [Fact]
-        public void 시간0의_전압변화도_점으로_남긴다()
+        public void ZeroTimeVoltageStep_KeptAsPoint()
         {
             // 수직 계단은 잘못된 편집값이지만, 점을 안 찍으면 그래프가 이전 전압을 유지한 것처럼
             // 보여 사용자가 잘못을 못 알아챈다.
@@ -202,8 +216,9 @@ namespace IJPSystem.Tests
             Assert.Contains(trace, pt => Math.Abs(pt.TimeUs) < 1e-9 && Math.Abs(pt.Volts - 10) < 1e-9);
         }
 
+        // Y축은 최고전압을 5V 단위로 올려 담는다
         [Fact]
-        public void Y축은_최고전압을_5V_단위로_올려_담는다()
+        public void YAxis_RoundsMaxVoltageUpTo5V()
         {
             var doc = new EpsonWaveformDocument { Vst = Vst };
             doc.ComA.Pulses.Add(ComAPulse2());          // 최고 26V
@@ -214,8 +229,9 @@ namespace IJPSystem.Tests
         }
 
         // ── GL 배정표 ─────────────────────────────────────────────────────
+        // GL 배정은 세 상태 토글이다
         [Fact]
-        public void GL_배정은_세_상태_토글이다()
+        public void GlAssignment_IsThreeStateToggle()
         {
             var m = new GreyLevelMatrix();
             m.Toggle(0, 0, GreyLevelAssign.ComA);
@@ -225,8 +241,9 @@ namespace IJPSystem.Tests
             Assert.Equal(GreyLevelAssign.None, m[0, 0]);
         }
 
+        // 같은 칸에 ComA 와 ComB 는 공존하지 않는다
         [Fact]
-        public void 같은_칸에_ComA_와_ComB_는_공존하지_않는다()
+        public void ComAAndComB_NeverShareCell()
         {
             var m = new GreyLevelMatrix();
             m.Toggle(1, 2, GreyLevelAssign.ComA);
@@ -234,8 +251,9 @@ namespace IJPSystem.Tests
             Assert.Equal(GreyLevelAssign.ComB, m[1, 2]);
         }
 
+        // 배정이 없는 GL 은 토출이 안 된다
         [Fact]
-        public void 배정이_없는_GL_은_토출이_안_된다()
+        public void UnassignedGl_DoesNotFire()
         {
             // 저장 전에 경고해야 하는 상태다 — 그대로 내려보내면 그 레벨만 조용히 안 나간다.
             var m = new GreyLevelMatrix();

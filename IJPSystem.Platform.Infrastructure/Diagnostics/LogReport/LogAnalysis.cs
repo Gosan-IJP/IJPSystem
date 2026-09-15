@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace IJPSystem.Platform.Infrastructure.Diagnostics.LogReport;
 
-// ※ 이 폴더의 파일은 BCL 만 쓴다 — Tools/LogReport(개발 PC 도구)가 소스를 그대로 링크해 빌드한다.
-//   Infrastructure 의 다른 타입을 참조하면 도구 빌드가 깨진다.
+// ※ 이 폴더의 파일은 BCL + Microsoft.Data.Sqlite 만 쓴다 — Tools/LogReport(개발 PC 도구)가 소스를 그대로
+//   링크해 빌드한다. Infrastructure 의 다른 타입(Dapper·Repository 등)을 참조하면 도구 빌드가 깨진다.
 
 /// <summary>로그 한 줄. 여러 줄에 걸친 메시지(예외 스택, 줄바꿈 든 안내문)는 앞줄에 붙인다.</summary>
 public sealed record LogLine(DateTime Time, string Level, string Tag, string Msg, string? RunId, string File, int LineNo);
@@ -121,6 +121,8 @@ public sealed class LogReportData
     public List<ReportGroup>   Groups    { get; set; } = new();
     public List<ReportEvent>   Timeline  { get; set; } = new();
     public bool                TimelineTruncated { get; set; }
+    /// <summary>알람 이력 통계. 알람 DB 를 못 찾으면 null — 화면에 "DB 없음" 으로 보인다.</summary>
+    public ReportAlarms?       Alarms    { get; set; }
 }
 
 /// <summary>기동·설정 점검 결과 한 줄. Severity: bad / warn / info / ok.</summary>

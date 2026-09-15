@@ -89,8 +89,9 @@ namespace IJPSystem.Tests
             return (composite, fakes);
         }
 
+        // 카메라별 Driver 지정이 전역설정보다 우선한다
         [Fact]
-        public void 카메라별_Driver_지정이_전역설정보다_우선한다()
+        public void PerCameraDriver_OverridesGlobal()
         {
             var (drv, fakes) = Build("ebus", Cam("CAM_DW"), Cam("CAM_GV", "hikrobot"));
 
@@ -99,8 +100,9 @@ namespace IJPSystem.Tests
             _ = drv;
         }
 
+        // 촬영이 담당 드라이버로 라우팅된다
         [Fact]
-        public async Task 촬영이_담당_드라이버로_라우팅된다()
+        public async Task Grab_RoutedToOwningDriver()
         {
             var (drv, fakes) = Build("ebus", Cam("CAM_DW"), Cam("CAM_GV", "hikrobot"));
 
@@ -112,8 +114,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { "CAM_GV" }, fakes["hikrobot"].Captured);
         }
 
+        // 트리거 전환이 담당 드라이버로만 간다
         [Fact]
-        public void 트리거_전환이_담당_드라이버로만_간다()
+        public void TriggerSwitch_OnlyToOwningDriver()
         {
             // 드랍와처를 트리거 모드로 바꿀 때 글라스뷰까지 같이 바뀌면 글라스뷰 화면이 멎는다.
             var (drv, fakes) = Build("ebus", Cam("CAM_DW"), Cam("CAM_GV", "hikrobot"));
@@ -125,8 +128,9 @@ namespace IJPSystem.Tests
             Assert.Empty(fakes["hikrobot"].TriggerCalls);
         }
 
+        // 같은 드라이버를 쓰는 카메라는 인스턴스를 공유한다
         [Fact]
-        public void 같은_드라이버를_쓰는_카메라는_인스턴스를_공유한다()
+        public void CamerasWithSameDriver_ShareInstance()
         {
             // 카메라마다 인스턴스를 만들면 같은 네트워크를 중복 열거하고 장치 점유가 충돌한다.
             var (_, fakes) = Build("ebus", Cam("CAM_DW"), Cam("CAM_GV"), Cam("CAM_03", "hikrobot"));
@@ -135,8 +139,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { "CAM_DW", "CAM_GV" }, fakes["ebus"].Assigned);
         }
 
+        // 모르는 카메라는 예외없이 무효이미지를 돌려준다
         [Fact]
-        public async Task 모르는_카메라는_예외없이_무효이미지를_돌려준다()
+        public async Task UnknownCamera_ReturnsInvalidImageWithoutThrow()
         {
             var (drv, _) = Build("ebus", Cam("CAM_DW"));
 
@@ -145,8 +150,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0.0, drv.GetExposure("없는카메라"));
         }
 
+        // 상태목록은 설정 순서를 유지한다
         [Fact]
-        public void 상태목록은_설정_순서를_유지한다()
+        public void StatusList_KeepsConfigOrder()
         {
             // 하위 드라이버별로 모아 내면 화면 카메라 목록 순서가 뒤바뀐다.
             var (drv, _) = Build("ebus", Cam("CAM_GV", "hikrobot"), Cam("CAM_DW"), Cam("CAM_03", "hikrobot"));
@@ -155,8 +161,9 @@ namespace IJPSystem.Tests
                          drv.GetAllStatus().Select(s => s.CameraId));
         }
 
+        // 하나라도 연결되면 IsConnected 는 참이다
         [Fact]
-        public void 하나라도_연결되면_IsConnected_는_참이다()
+        public void AnyConnected_IsConnectedTrue()
         {
             var (drv, fakes) = Build("ebus", Cam("CAM_DW"), Cam("CAM_GV", "hikrobot"));
 
@@ -167,8 +174,9 @@ namespace IJPSystem.Tests
             Assert.False(drv.IsConnected);
         }
 
+        // 파라미터 설정이 해당 카메라의 드라이버에만 적용된다
         [Fact]
-        public void 파라미터_설정이_해당_카메라의_드라이버에만_적용된다()
+        public void SetParameter_AppliesOnlyToOwningDriver()
         {
             var (drv, fakes) = Build("ebus", Cam("CAM_DW"), Cam("CAM_GV", "hikrobot"));
 

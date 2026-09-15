@@ -57,20 +57,23 @@ namespace IJPSystem.Tests
             return db;
         }
 
+        // 스키마는 여러 번 올려도 안전하고 복사 대상 열이 모두 있다
         [Fact]
-        public void 스키마는_여러_번_올려도_안전하고_복사_대상_열이_모두_있다()
+        public void Schema_IdempotentAndHasAllCopyColumns()
         {
             Assert.Empty(_repo.EnsureSchema());
             Assert.Empty(_repo.EnsureSchema());
         }
 
         /// <summary>Infrastructure 는 Application 을 못 봐서 이름을 따로 적는다 — 둘이 갈라지면 원점 티칭값을 잃는다.</summary>
+        // 인쇄 원점 이름이 PointNames 와 같다
         [Fact]
-        public void 인쇄_원점_이름이_PointNames_와_같다()
+        public void PrintOriginName_MatchesPointNames()
             => Assert.Equal(PointNames.PrintOrigin, RecipeRepository.PrintOriginPointName);
 
+        // 옛 PRINT START 포인트는 PRINT ORIGIN 으로 옮긴다
         [Fact]
-        public void 옛_PRINT_START_포인트는_PRINT_ORIGIN_으로_옮긴다()
+        public void LegacyPrintStart_MigratedToPrintOrigin()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             using (var db = Db())
@@ -84,8 +87,9 @@ namespace IJPSystem.Tests
             Assert.Equal(12.5, p.PosValue);
         }
 
+        // 생성한 레시피는 맨 뒤에 붙고 모션값이 그대로 읽힌다
         [Fact]
-        public void 생성한_레시피는_맨_뒤에_붙고_모션값이_그대로_읽힌다()
+        public void Create_AppendsLast_MotionValuesReadBack()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.Create("B", new[] { Motor("X", 200, printVel: 50), Motor("Y", 150) });
@@ -99,8 +103,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>새로 만든 레시피는 헤드 사양이 비어 있다 — 화면이 장비 설정 값으로 채울 수 있게 null 로 넘겨야 한다.</summary>
+        // 값이 없는 칸은 null 로 읽는다
         [Fact]
-        public void 값이_없는_칸은_null_로_읽는다()
+        public void EmptyCells_ReadAsNull()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
 
@@ -112,8 +117,9 @@ namespace IJPSystem.Tests
             Assert.Null(_repo.GetHeader("없는레시피"));
         }
 
+        // 저장하면 모든 값이 남고 변경 이력에 수행자와 목록이 적힌다
         [Fact]
-        public void 저장하면_모든_값이_남고_변경_이력에_수행자와_목록이_적힌다()
+        public void Save_PersistsAll_HistoryHasUserAndChanges()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
 
@@ -140,8 +146,9 @@ namespace IJPSystem.Tests
             Assert.Contains("Swath 1→3", log.Details);
         }
 
+        // 같은 값으로 다시 저장하면 변경 없음이다
         [Fact]
-        public void 같은_값으로_다시_저장하면_변경_없음이다()
+        public void SaveSameValues_NoChange()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             var points = new[] { new RecipePoint("READY", "X", 10, true) };
@@ -157,8 +164,9 @@ namespace IJPSystem.Tests
             Assert.Equal("변경 없음", last.Details);
         }
 
+        // 포인트를 주지 않으면 티칭값은 그대로 둔다
         [Fact]
-        public void 포인트를_주지_않으면_티칭값은_그대로_둔다()
+        public void NoPoints_KeepsTeachingValues()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.ReplacePoints("A", new[] { new RecipePoint("READY", "X", 10, true) });
@@ -169,8 +177,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>한 트랜잭션이다 — 실패하면 반만 쓴 레시피가 남으면 안 된다.</summary>
+        // 없는 레시피 저장은 예외이고 아무것도 남기지 않는다
         [Fact]
-        public void 없는_레시피_저장은_예외이고_아무것도_남기지_않는다()
+        public void SaveMissingRecipe_ThrowsAndWritesNothing()
         {
             Assert.ThrowsAny<InvalidOperationException>(
                 () => _repo.Save("없음", Header(), new[] { Motor("X", 1) }, null, "Engineer"));
@@ -180,8 +189,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0, db.ExecuteScalar<int>("SELECT COUNT(*) FROM RecipeDetails_Motor"));
         }
 
+        // 복사본에는 모션 조건 사양 티칭이 모두 따라온다
         [Fact]
-        public void 복사본에는_모션_조건_사양_티칭이_모두_따라온다()
+        public void Copy_IncludesMotionConditionsSpecsTeaching()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.Save("A", Header(swath: 7, head: "S3200"), new[] { Motor("X", 130) },
@@ -198,8 +208,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new RecipePoint("READY", "X", 10, false), Assert.Single(_repo.GetPoints("A_복사")));
         }
 
+        // 부분 수정은 준 축만 고치고 나머지와 사용 여부는 둔다
         [Fact]
-        public void 부분_수정은_준_축만_고치고_나머지와_사용_여부는_둔다()
+        public void PartialUpdate_ChangesOnlyGivenAxes()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.ReplacePoints("A", new[]
@@ -218,8 +229,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new RecipePoint("GLASS ALIGN", "Z", 3, false), pts["Z"]);
         }
 
+        // 부분 수정에서 없는 축을 만들 수 있고 없는 레시피는 null 이다
         [Fact]
-        public void 부분_수정에서_없는_축을_만들_수_있고_없는_레시피는_null_이다()
+        public void PartialUpdate_CreatesMissingAxis_MissingRecipeReturnsNull()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
 
@@ -232,12 +244,14 @@ namespace IJPSystem.Tests
                 new Dictionary<string, double> { ["X"] = 1 }, insertMissing: true));
         }
 
+        // 티칭 통째 저장은 없는 레시피면 false 다
         [Fact]
-        public void 티칭_통째_저장은_없는_레시피면_false_다()
+        public void SaveAllTeaching_MissingRecipe_ReturnsFalse()
             => Assert.False(_repo.ReplacePoints("없음", new[] { new RecipePoint("READY", "X", 1, true) }));
 
+        // 활성 레시피 이름을 바꾸면 활성 설정도 따라간다
         [Fact]
-        public void 활성_레시피_이름을_바꾸면_활성_설정도_따라간다()
+        public void RenameActiveRecipe_ActiveSettingFollows()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.Create("B", new[] { Motor("X", 100) });
@@ -252,8 +266,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>순서값이 겹친 옛 DB 에서도 자리 바꾸기가 먹어야 한다.</summary>
+        // 순서값이 같아도 자리를 맞바꾼다
         [Fact]
-        public void 순서값이_같아도_자리를_맞바꾼다()
+        public void Swap_WorksWithEqualOrderValues()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.Create("B", new[] { Motor("X", 100) });
@@ -266,8 +281,9 @@ namespace IJPSystem.Tests
             Assert.True(names.IndexOf("C") < names.IndexOf("B"));
         }
 
+        // 삭제하면 목록에서 사라진다
         [Fact]
-        public void 삭제하면_목록에서_사라진다()
+        public void Delete_RemovesFromList()
         {
             _repo.Create("A", new[] { Motor("X", 100) });
             _repo.Create("B", new[] { Motor("X", 100) });

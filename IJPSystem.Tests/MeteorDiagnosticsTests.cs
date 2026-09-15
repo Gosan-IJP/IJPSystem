@@ -9,12 +9,14 @@ namespace IJPSystem.Tests
     /// <summary>PCC Fault Register 해석. 화면에 숫자만 띄우면 아무도 못 읽는다.</summary>
     public class PccFaultDecoderTests
     {
+        // 정상이면 비어 있다
         [Fact]
-        public void 정상이면_비어_있다()
+        public void Healthy_IsEmpty()
             => Assert.Empty(PccFaultDecoder.Decode(0));
 
+        // 헤드1 언더런은 bit3
         [Fact]
-        public void 헤드1_언더런은_bit3()
+        public void Head1Underrun_IsBit3()
         {
             // 헤드 n 은 4비트씩 쓴다: +0 preload, +1 command, +2 integrity, +3 under-run
             var f = Assert.Single(PccFaultDecoder.Decode(1u << 3));
@@ -24,8 +26,9 @@ namespace IJPSystem.Tests
             Assert.Equal(PccFaultType.FifoDataUnderrun, f.Type);
         }
 
+        // 헤드번호는 1부터다
         [Fact]
-        public void 헤드번호는_1부터다()
+        public void HeadNumbers_StartAtOne()
         {
             // 0부터 매기면 로그·매뉴얼의 Head1 과 한 칸씩 어긋난다.
             var f = Assert.Single(PccFaultDecoder.Decode(1u << 20));   // 헤드 6, +0
@@ -34,8 +37,9 @@ namespace IJPSystem.Tests
             Assert.Equal(PccFaultType.PreloadIntegrityTest, f.Type);
         }
 
+        // 헤드는 여섯까지만 본다
         [Fact]
-        public void 헤드는_여섯까지만_본다()
+        public void OnlyFirstSixHeadsDecoded()
         {
             // bit 24 이상은 헤드가 아니라 PLL 계통이다.
             var f = Assert.Single(PccFaultDecoder.Decode(1u << 24));
@@ -44,8 +48,9 @@ namespace IJPSystem.Tests
             Assert.Equal(PccFaultType.PllSystemClock, f.Type);
         }
 
+        // 여러 비트를 모두 푼다
         [Fact]
-        public void 여러_비트를_모두_푼다()
+        public void DecodesAllSetBits()
         {
             var list = PccFaultDecoder.Decode((1u << 1) | (1u << 27));
 
@@ -54,33 +59,38 @@ namespace IJPSystem.Tests
             Assert.Contains(list, f => f.Type == PccFaultType.PllDdramClock);
         }
 
+        // 상태비트는 Monitor 와 같은 형식으로 적는다
         [Fact]
-        public void 상태비트는_Monitor_와_같은_형식으로_적는다()
+        public void StatusBits_FormattedLikeMonitor()
             => Assert.Equal("0x22F0 0A00", PccFaultDecoder.FormatStatusBits(0x22F00A00));
     }
 
     /// <summary>엔진 로그 버퍼. 오류 표시는 줄 앞의 ***.</summary>
     public class EngineLogViewTests
     {
+        // 별표 세개는 오류다
         [Fact]
-        public void 별표_세개는_오류다()
+        public void TripleAsterisk_IsError()
             => Assert.Equal(EngineLogSeverity.Error,
                             EngineLogView.Classify("*** KUSB write failed"));
 
+        // 평범한 줄은 정보다
         [Fact]
-        public void 평범한_줄은_정보다()
+        public void PlainLine_IsInfo()
             => Assert.Equal(EngineLogSeverity.Info,
                             EngineLogView.Classify("14:09:39,238 Wrote PCC:1, Hdc:5 Fwd X-offset = 600"));
 
+        // 경고와 오류를 구분한다
         [Fact]
-        public void 경고와_오류를_구분한다()
+        public void DistinguishesWarningFromError()
         {
             Assert.Equal(EngineLogSeverity.Warning, EngineLogView.Classify("PCC1 warning: retry"));
             Assert.Equal(EngineLogSeverity.Error,   EngineLogView.Classify("PCC1 fault register 0x8"));
         }
 
+        // 시각을 읽는다
         [Fact]
-        public void 시각을_읽는다()
+        public void ParsesTimestamp()
         {
             var t = EngineLogView.ParseTimestamp("14:09:39,238 PCC1 Firmware version: 0xed5acbdc");
 
@@ -89,12 +99,14 @@ namespace IJPSystem.Tests
             Assert.Equal(238, t.Value.Millisecond);
         }
 
+        // 시각이 없으면 null
         [Fact]
-        public void 시각이_없으면_null()
+        public void NoTimestamp_IsNull()
             => Assert.Null(EngineLogView.ParseTimestamp("PrintEngine started"));
 
+        // 오류목록은 전체목록의 필터다
         [Fact]
-        public void 오류목록은_전체목록의_필터다()
+        public void ErrorList_IsFilterOfAll()
         {
             // 따로 모으면 한쪽에만 있는 줄이 생긴다.
             var v = new EngineLogView();
@@ -107,8 +119,9 @@ namespace IJPSystem.Tests
             Assert.True(v.HasErrors);
         }
 
+        // 용량을 넘으면 오래된 것부터 버린다
         [Fact]
-        public void 용량을_넘으면_오래된_것부터_버린다()
+        public void OverCapacity_DropsOldestFirst()
         {
             var v = new EngineLogView { Capacity = 3 };
             for (int i = 0; i < 10; i++) v.Append("line " + i);
@@ -117,8 +130,9 @@ namespace IJPSystem.Tests
             Assert.Equal("line 7", v.All()[0].Text);
         }
 
+        // 버린 줄의 오류는 카운트에서도 빠진다
         [Fact]
-        public void 버린_줄의_오류는_카운트에서도_빠진다()
+        public void DroppedErrors_RemovedFromCount()
         {
             // 안 빼면 오류를 다 흘려보낸 뒤에도 오류 표시등이 켜져 있다.
             var v = new EngineLogView { Capacity = 2 };
@@ -129,8 +143,9 @@ namespace IJPSystem.Tests
             Assert.False(v.HasErrors);
         }
 
+        // 화면만 지운다
         [Fact]
-        public void 화면만_지운다()
+        public void Clear_OnlyClearsView()
         {
             var v = new EngineLogView();
             v.Append("*** bad");
@@ -140,12 +155,14 @@ namespace IJPSystem.Tests
             Assert.False(v.HasErrors);
         }
 
+        // 없는 파일은 0줄
         [Fact]
-        public void 없는_파일은_0줄()
+        public void MissingFile_ReturnsNoLines()
             => Assert.Equal(0, new EngineLogView().LoadTail(@"C:\없는폴더\none.log"));
 
+        // 파일 끝을 읽는다
         [Fact]
-        public void 파일_끝을_읽는다()
+        public void ReadsFileTail()
         {
             string p = Path.Combine(Path.GetTempPath(), "ijp_log_" + Guid.NewGuid().ToString("N") + ".log");
             File.WriteAllLines(p, new[] { "a", "b", "*** c" });
@@ -173,12 +190,14 @@ namespace IJPSystem.Tests
 
         public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
+        // 항목이 열넷이다
         [Fact]
-        public void 항목이_열넷이다()
+        public void HasFourteenEntries()
             => Assert.Equal(14, PrintEngineLogModuleSettings.All.Count);
 
+        // 십육진수와 십진수를 모두 받는다
         [Fact]
-        public void 십육진수와_십진수를_모두_받는다()
+        public void AcceptsHexAndDecimal()
         {
             Assert.Equal(PrintEngineLogModules.Setup | PrintEngineLogModules.Commands,
                          PrintEngineLogModuleSettings.Parse("0x5"));
@@ -186,24 +205,28 @@ namespace IJPSystem.Tests
                          PrintEngineLogModuleSettings.Parse("5"));
         }
 
+        // 값이 없으면 null
         [Fact]
-        public void 값이_없으면_null()
+        public void MissingValue_IsNull()
             => Assert.Null(PrintEngineLogModuleSettings.Parse("   "));
 
+        // 무거운 항목을 가려낸다
         [Fact]
-        public void 무거운_항목을_가려낸다()
+        public void FlagsHeavyEntries()
         {
             Assert.True(PrintEngineLogModuleSettings.IsHeavy(PrintEngineLogModules.WaveformData));
             Assert.False(PrintEngineLogModuleSettings.IsHeavy(PrintEngineLogModules.Setup));
         }
 
+        // 값을 적는 형식은 0x 다
         [Fact]
-        public void 값을_적는_형식은_0x_다()
+        public void ValueFormat_IsHex()
             => Assert.Equal("0x5", PrintEngineLogModuleSettings.Format(
                    PrintEngineLogModules.Setup | PrintEngineLogModules.Commands));
 
+        // 없으면 기본값을 쓴다
         [Fact]
-        public void 없으면_기본값을_쓴다()
+        public void Missing_UsesDefault()
         {
             string p = Path.Combine(_dir, "a.cfg");
             File.WriteAllText(p, "[Test]\nLogToDisk = 1\n");
@@ -212,8 +235,9 @@ namespace IJPSystem.Tests
                          PrintEngineLogModuleSettings.Read(MeteorConfigFile.Load(p)));
         }
 
+        // 저장하면 그 키만 바뀐다
         [Fact]
-        public void 저장하면_그_키만_바뀐다()
+        public void Save_ChangesOnlyThatKey()
         {
             // 이 파일은 현장에서 손으로 편집한다 — 통째로 다시 쓰면 주석과 순서가 날아간다.
             string p = Path.Combine(_dir, "b.cfg");
@@ -230,8 +254,9 @@ namespace IJPSystem.Tests
             Assert.Contains(lines, l => l.Contains("EPSON_S3200"));
         }
 
+        // 줄 끝 주석을 살린다
         [Fact]
-        public void 줄_끝_주석을_살린다()
+        public void Save_KeepsTrailingComment()
         {
             string p = Path.Combine(_dir, "c.cfg");
             File.WriteAllText(p, "[Test]\nLogCtrlBits = 0x1 ; 왜 이 값인지 적어 둔 것\n");
@@ -241,8 +266,9 @@ namespace IJPSystem.Tests
             Assert.Contains("왜 이 값인지 적어 둔 것", File.ReadAllText(p));
         }
 
+        // 키가 없으면 그 섹션 안에 넣는다
         [Fact]
-        public void 키가_없으면_그_섹션_안에_넣는다()
+        public void MissingKey_InsertedInSection()
         {
             string p = Path.Combine(_dir, "d.cfg");
             File.WriteAllText(p, "[Test]\nLogToDisk = 1\n\n[System]\nHeadType = \"X\"\n");
@@ -257,8 +283,9 @@ namespace IJPSystem.Tests
             Assert.True(keyLine < sysLine, "다른 섹션으로 넘어가 버렸다");
         }
 
+        // 섹션이 없으면 만든다
         [Fact]
-        public void 섹션이_없으면_만든다()
+        public void MissingSection_IsCreated()
         {
             string p = Path.Combine(_dir, "e.cfg");
             File.WriteAllText(p, "[System]\nHeadType = \"X\"\n");
@@ -270,8 +297,9 @@ namespace IJPSystem.Tests
             Assert.Equal("X", cfg.HeadType);
         }
 
+        // 저장한 값을 다시 읽는다
         [Fact]
-        public void 저장한_값을_다시_읽는다()
+        public void SavedValue_ReadsBack()
         {
             string p = Path.Combine(_dir, "f.cfg");
             File.WriteAllText(p, "[Test]\nLogCtrlBits = 0x0\n");
@@ -283,8 +311,9 @@ namespace IJPSystem.Tests
             Assert.Equal(picked, PrintEngineLogModuleSettings.Read(MeteorConfigFile.Load(p)));
         }
 
+        // 임시파일을 남기지 않는다
         [Fact]
-        public void 임시파일을_남기지_않는다()
+        public void Save_LeavesNoTempFile()
         {
             string p = Path.Combine(_dir, "g.cfg");
             File.WriteAllText(p, "[Test]\n");
@@ -294,8 +323,9 @@ namespace IJPSystem.Tests
             Assert.False(File.Exists(p + ".tmp"));
         }
 
+        // 로그 파일 경로는 cfg 폴더 기준이다
         [Fact]
-        public void 로그_파일_경로는_cfg_폴더_기준이다()
+        public void LogFilePath_RelativeToCfgFolder()
         {
             string p = Path.Combine(_dir, "h.cfg");
             File.WriteAllText(p, "[Test]\nLogToDisk = 1\nLogFile = \"PrintEngine.Log\"\n");
@@ -306,8 +336,9 @@ namespace IJPSystem.Tests
             Assert.Equal(Path.Combine(_dir, "PrintEngine.Log"), cfg.LogFilePath);
         }
 
+        // 로그를 안 쓰는 설정도 읽는다
         [Fact]
-        public void 로그를_안_쓰는_설정도_읽는다()
+        public void ReadsConfigWithLoggingDisabled()
         {
             // LogToDisk = 0 이면 파일이 아예 안 생긴다 — 화면이 "파일 없음"과 구분해야 한다.
             string p = Path.Combine(_dir, "i.cfg");

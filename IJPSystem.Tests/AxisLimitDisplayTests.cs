@@ -21,28 +21,32 @@ namespace IJPSystem.Tests
             SwapLimitSensors = swapWiring,
         };
 
+        // 보통 축은 하드웨어 그대로다
         [Fact]
-        public void 보통_축은_하드웨어_그대로다()
+        public void NormalAxis_MatchesHardware()
         {
             Assert.False(Axis(invert: false, swapWiring: false).SwapLimitDisplay);
         }
 
+        // 방향을 뒤집으면 리밋도 따라 뒤집힌다
         [Fact]
-        public void 방향을_뒤집으면_리밋도_따라_뒤집힌다()
+        public void ReversedDirection_SwapsLimits()
         {
             // 좌표를 미러링하면 하드웨어 −EL 이 붙은 기구 끝이 화면에서는 (+) 끝이 된다.
             // 이걸 안 뒤집으면 화면의 "(−)리밋"에서 (+)조그가 막힌다 — 탈출 방향이 반대로 보인다.
             Assert.True(Axis(invert: true, swapWiring: false).SwapLimitDisplay);
         }
 
+        // 배선이 반대인 축도 뒤집는다
         [Fact]
-        public void 배선이_반대인_축도_뒤집는다()
+        public void ReversedWiring_SwapsLimits()
         {
             Assert.True(Axis(invert: false, swapWiring: true).SwapLimitDisplay);
         }
 
+        // 방향반전과 배선반전이 겹치면 상쇄된다
         [Fact]
-        public void 방향반전과_배선반전이_겹치면_상쇄된다()
+        public void ReversedDirectionAndWiring_CancelOut()
         {
             // 두 번 뒤집으면 제자리다. 예전에는 이 조합을 손으로 맞추게 해 뒀는데,
             // 사람이 "방향 뒤집었으니 리밋도 켜자"고 넣으면 오히려 틀리는 구조였다.

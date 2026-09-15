@@ -67,8 +67,9 @@ namespace IJPSystem.Tests
             return d.CaptureAsync("CAM_DW", saveToDisk: false).GetAwaiter().GetResult();
         }
 
+        // 액적이 배경억제 커널보다 작다
         [Fact]
-        public void 액적이_배경억제_커널보다_작다()
+        public void Drop_SmallerThanBackgroundKernel()
         {
             var d = Driver();
 
@@ -78,8 +79,9 @@ namespace IJPSystem.Tests
                         $"액적 지름 {diameterPx:F0}px 이 배경커널 {ProcConfig().BackgroundKernel}px 이상입니다.");
         }
 
+        // 프레임 품질이 경고 없이 통과한다
         [Fact]
-        public void 프레임_품질이_경고_없이_통과한다()
+        public void FrameQuality_PassesWithoutWarning()
         {
             var q = new DropWatcherProcessor(ProcConfig()).AnalyzeQuality(Grab(Driver(), Delay1Us));
 
@@ -88,8 +90,9 @@ namespace IJPSystem.Tests
             Assert.True(string.IsNullOrEmpty(q.Summary), $"품질 경고: {q.Summary}");
         }
 
+        // 액적이 측정창 안에 들어온다
         [Fact]
-        public void 액적이_측정창_안에_들어온다()
+        public void Drop_InsideMeasurementWindow()
         {
             var drops = new DropWatcherProcessor(ProcConfig()).DetectDroplets(Grab(Driver(), Delay2Us));
 
@@ -102,8 +105,9 @@ namespace IJPSystem.Tests
                                                   cfg.MeasureStartUm, cfg.MeasureEndUm));
         }
 
+        // 검출 직경이 설정한 액적 크기와 맞는다
         [Fact]
-        public void 검출_직경이_설정한_액적_크기와_맞는다()
+        public void DetectedDiameter_MatchesConfiguredDropSize()
         {
             var d = Driver();
             var drops = new DropWatcherProcessor(ProcConfig()).DetectDroplets(Grab(d, Delay1Us));
@@ -117,8 +121,9 @@ namespace IJPSystem.Tests
         /// 2점 측정의 핵심 — 두 지연의 ΔY 로 낸 속도가 설정한 속도와 같아야 한다.
         /// 이게 맞으면 실장 없이 Time Interval Measure 를 끝까지 검증할 수 있다.
         /// </summary>
+        // 두 지연의 낙하거리차로 설정한 속도가 나온다
         [Fact]
-        public void 두_지연의_낙하거리차로_설정한_속도가_나온다()
+        public void TwoDelays_DistanceDelta_GivesConfiguredVelocity()
         {
             var d = Driver();
             var proc = new DropWatcherProcessor(ProcConfig());
@@ -145,8 +150,9 @@ namespace IJPSystem.Tests
         /// 걸러내는 것은 검출기가 아니라 <b>품질 게이트</b>라, 그쪽이 실제로 막는지를 본다.
         /// </para>
         /// </summary>
+        // 토출 전 지연은 품질 게이트가 막는다
         [Fact]
-        public void 토출_전_지연은_품질_게이트가_막는다()
+        public void DelayBeforeEjection_BlockedByQualityGate()
         {
             var d = Driver();
             var proc = new DropWatcherProcessor(ProcConfig());
@@ -163,8 +169,9 @@ namespace IJPSystem.Tests
         // 24개 중 10개가 창에 걸린다(2026-08-11). 값은 나오는데 부피만 주기적으로 꺼져
         // 역추적이 어려운 증상이라, 경고로 잡아야 한다.
 
+        // 다른 해상도의 픽셀 격자는 액적을 창 밖으로 민다
         [Fact]
-        public void 다른_해상도의_픽셀_격자는_액적을_창_밖으로_민다()
+        public void PixelGridFromOtherResolution_PushesDropOutOfWindow()
         {
             var cfg = ProcConfig();
             cfg.ExpectedImageWidth  = Width;
@@ -177,8 +184,9 @@ namespace IJPSystem.Tests
             Assert.True(drops.Count(x => x.ClippedByWindow) > 0, "격자가 어긋났는데 걸린 액적이 없습니다.");
         }
 
+        // 픽셀 격자가 다른 해상도에서 왔으면 경고한다
         [Fact]
-        public void 픽셀_격자가_다른_해상도에서_왔으면_경고한다()
+        public void PixelGridFromOtherResolution_Warns()
         {
             var cfg = ProcConfig();
             cfg.ExpectedImageWidth  = 1624;            // 샘플 파일 크기로 저장돼 있는 상태
@@ -193,8 +201,9 @@ namespace IJPSystem.Tests
             Assert.Contains("199", warn);              // 113.2 × (2856/1624) = 199.1 — 고쳐야 할 값
         }
 
+        // 픽셀 격자를 안 쓰면 해상도가 달라도 경고하지 않는다
         [Fact]
-        public void 픽셀_격자를_안_쓰면_해상도가_달라도_경고하지_않는다()
+        public void NoPixelGrid_DifferentResolution_NoWarning()
         {
             var cfg = ProcConfig();
             cfg.ExpectedImageWidth  = 1624;
@@ -204,8 +213,9 @@ namespace IJPSystem.Tests
             Assert.Null(new DropWatcherProcessor(cfg).ValidatePixelGrid(Grab(Driver(), Delay1Us)));
         }
 
+        // 해상도가 같으면 픽셀 격자를 써도 경고하지 않는다
         [Fact]
-        public void 해상도가_같으면_픽셀_격자를_써도_경고하지_않는다()
+        public void SameResolution_PixelGrid_NoWarning()
         {
             var cfg = ProcConfig();
             cfg.ExpectedImageWidth  = Width;
@@ -216,8 +226,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>해상도를 바꿔도 µm 기준이라 같은 크기·같은 속도가 나온다(비닝/크롭 대비).</summary>
+        // 해상도가 절반이어도 같은 결과가 나온다
         [Fact]
-        public void 해상도가_절반이어도_같은_결과가_나온다()
+        public void HalfResolution_SameResult()
         {
             int w = Width / 2, h = Height / 2;
             var d = new VirtualVisionDriver();

@@ -30,23 +30,26 @@ namespace IJPSystem.Tests
             public void Log(string message, LogLevel level) => Logs.Add(message);
         }
 
+        // 알람이 있으면 무엇보다 먼저 거절한다
         [Fact]
-        public void 알람이_있으면_무엇보다_먼저_거절한다()
+        public void ActiveAlarm_RejectsFirst()
         {
             var svc = new GlassAlignService(new Ctx { HasActiveAlarm = true, ActiveRecipeName = null });
             Assert.Equal("미해제 알람이 있습니다.", svc.NotReadyReason);
         }
 
+        // 적용된 레시피가 없으면 거절한다
         [Fact]
-        public void 적용된_레시피가_없으면_거절한다()
+        public void NoAppliedRecipe_Rejects()
         {
             var svc = new GlassAlignService(new Ctx { ActiveRecipeName = "" });
             Assert.Equal("적용된 레시피가 없습니다.", svc.NotReadyReason);
         }
 
         /// <summary>마크 없는 품종이 "마크를 못 찾음" 으로 고장처럼 읽히지 않게 — 사용 여부는 적용된 레시피가 정한다.</summary>
+        // 레시피가 자동 정렬 미사용이면 거절하고 IsEnabled 도 끈다
         [Fact]
-        public void 레시피가_자동_정렬_미사용이면_거절하고_IsEnabled_도_끈다()
+        public void AutoAlignDisabledInRecipe_RejectsAndClearsIsEnabled()
         {
             var svc = new GlassAlignService(new Ctx { ActiveAutoAlignEnabled = false });
 

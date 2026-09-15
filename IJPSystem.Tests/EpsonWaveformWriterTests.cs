@@ -48,8 +48,9 @@ namespace IJPSystem.Tests
             EpsonWaveformWriter.Build(doc, id)
                 .Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
 
+        // 세그먼트는 시작전압 기울기 끝전압 유지시간 순서다
         [Fact]
-        public void 세그먼트는_시작전압_기울기_끝전압_유지시간_순서다()
+        public void Segment_OrderIsStartSlopeEndHold()
         {
             var lines = Lines(Sample(), ComChannelId.ComA);
 
@@ -60,8 +61,9 @@ namespace IJPSystem.Tests
             Assert.Contains("Seg3                     = 26,-1,24,4.8", lines);
         }
 
+        // 기울기 부호는 전압 방향이 정한다
         [Fact]
-        public void 기울기_부호는_전압_방향이_정한다()
+        public void SlopeSign_FollowsVoltageDirection()
         {
             var lines = Lines(Sample(), ComChannelId.ComA);
 
@@ -70,15 +72,17 @@ namespace IJPSystem.Tests
             Assert.Contains(lines, l => l.StartsWith("Seg2") && l.Contains(",8,"));
         }
 
+        // 전압이 그대로인 구간의 기울기는 0 이다
         [Fact]
-        public void 전압이_그대로인_구간의_기울기는_0_이다()
+        public void FlatSegment_SlopeIsZero()
         {
             var lines = Lines(Sample(), ComChannelId.ComA);
             Assert.Contains(lines, l => l.StartsWith("Seg0") && l.Contains("24,0,24"));
         }
 
+        // GL 마스크는 비트가 그레이 레벨이다
         [Fact]
-        public void GL_마스크는_비트가_그레이_레벨이다()
+        public void GlMask_BitsAreGrayLevels()
         {
             // GL1 + GL3 → 0b1010 = 0xA
             var lines = Lines(Sample(), ComChannelId.ComA);
@@ -87,8 +91,9 @@ namespace IJPSystem.Tests
             Assert.Contains(lines, l => l.StartsWith("GLMask_B") && l.EndsWith("0xA"));
         }
 
+        // ComB 파일에는 ComB 에 배정된 레벨만 들어간다
         [Fact]
-        public void ComB_파일에는_ComB_에_배정된_레벨만_들어간다()
+        public void ComBFile_ContainsOnlyComBLevels()
         {
             var doc = Sample();
             doc.ComB.Pulses.Add(doc.ComA.Pulses[0].Clone());
@@ -102,8 +107,9 @@ namespace IJPSystem.Tests
             Assert.Contains(b, l => l.Contains("\"COMB\""));
         }
 
+        // 파일에서 따라온 값을 되돌려 쓴다
         [Fact]
-        public void 파일에서_따라온_값을_되돌려_쓴다()
+        public void WritesBackValuesCarriedFromFile()
         {
             var doc = Sample();
             doc.HeadType = "EPSON_S3200";
@@ -123,8 +129,9 @@ namespace IJPSystem.Tests
             Assert.Contains(lines, l => l.StartsWith("VTCoef") && l.EndsWith("-0.02"));
         }
 
+        // 저장은 ComA 를 쓰고 ComB 가 비면 만들지 않는다
         [Fact]
-        public void 저장은_ComA_를_쓰고_ComB_가_비면_만들지_않는다()
+        public void Save_WritesComA_SkipsEmptyComB()
         {
             string basePath = Path.Combine(_dir, "쓰기시험");
 
@@ -135,8 +142,9 @@ namespace IJPSystem.Tests
             Assert.False(File.Exists(basePath + ".ComB"));
         }
 
+        // ComB 가 비면 예전 ComB 파일을 남기지 않는다
         [Fact]
-        public void ComB_가_비면_예전_ComB_파일을_남기지_않는다()
+        public void EmptyComB_RemovesOldComBFile()
         {
             // 빈 파일이 남으면 다음 로드에서 "ComB 가 있는 파형"으로 보인다.
             string basePath = Path.Combine(_dir, "짝지우기");
@@ -147,8 +155,9 @@ namespace IJPSystem.Tests
             Assert.False(File.Exists(basePath + ".ComB"));
         }
 
+        // 임시 파일을 남기지 않는다
         [Fact]
-        public void 임시_파일을_남기지_않는다()
+        public void Save_LeavesNoTempFile()
         {
             string basePath = Path.Combine(_dir, "임시확인");
 
@@ -157,8 +166,9 @@ namespace IJPSystem.Tests
             Assert.Empty(Directory.EnumerateFiles(_dir, "*.tmp"));
         }
 
+        // 펄스가 없으면 저장하지 않는다
         [Fact]
-        public void 펄스가_없으면_저장하지_않는다()
+        public void NoPulses_DoesNotSave()
         {
             var doc = new EpsonWaveformDocument();
 
@@ -166,8 +176,9 @@ namespace IJPSystem.Tests
                 () => EpsonWaveformWriter.Save(doc, Path.Combine(_dir, "빈것")));
         }
 
+        // 저장 직전에 다시 계산한다
         [Fact]
-        public void 저장_직전에_다시_계산한다()
+        public void Save_RecalculatesFirst()
         {
             // 천이시간을 일부러 엉뚱하게 넣어 두고, 저장한 파일이 계산값을 쓰는지 본다.
             var doc = Sample();

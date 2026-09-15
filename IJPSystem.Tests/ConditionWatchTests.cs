@@ -12,8 +12,9 @@ namespace IJPSystem.Tests
     /// </summary>
     public class ConditionWatchTests
     {
+        // 참이 되는 순간에만 한 번 부른다
         [Fact]
-        public void 참이_되는_순간에만_한_번_부른다()
+        public void FiresOnceOnRisingEdge()
         {
             bool cond = false;
             int raised = 0;
@@ -29,8 +30,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>조건을 "운전 중 && EMO" 로 합치면, 미리 눌린 EMO 도 운전 시작 순간 잡힌다.</summary>
+        // 미리 눌린 EMO 도 운전이 시작되는 순간 잡힌다
         [Fact]
-        public void 미리_눌린_EMO_도_운전이_시작되는_순간_잡힌다()
+        public void EmoPressedBeforehand_CaughtWhenRunStarts()
         {
             bool emo = true, running = false;
             int raised = 0;
@@ -44,8 +46,9 @@ namespace IJPSystem.Tests
             Assert.Equal(1, raised);
         }
 
+        // 조건 읽기나 처리가 던져도 감시는 계속된다
         [Fact]
-        public void 조건_읽기나_처리가_던져도_감시는_계속된다()
+        public void ConditionOrHandlerThrows_WatchContinues()
         {
             int calls = 0, errors = 0;
             bool cond = false;
@@ -60,8 +63,9 @@ namespace IJPSystem.Tests
             Assert.Equal(2, errors);
         }
 
+        // 시작하면 백그라운드에서 스스로 본다
         [Fact]
-        public async Task 시작하면_백그라운드에서_스스로_본다()
+        public async Task Start_PollsInBackground()
         {
             bool cond = false;
             using var hit = new ManualResetEventSlim();

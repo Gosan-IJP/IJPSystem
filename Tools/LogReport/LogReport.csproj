@@ -15,6 +15,11 @@
   <ItemGroup>
     <Compile Include="..\..\IJPSystem.Platform.Infrastructure\Diagnostics\LogReport\*.cs" LinkBase="Shared" />
   </ItemGroup>
+
+  <!-- 알람 통계(AlarmStats.cs)가 AlarmHistory.db 를 읽는다. Infrastructure 와 같은 버전으로 맞출 것. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.5" />
+  </ItemGroup>
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>

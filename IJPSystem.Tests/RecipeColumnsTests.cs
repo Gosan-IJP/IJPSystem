@@ -14,8 +14,9 @@ namespace IJPSystem.Tests
     /// </summary>
     public class RecipeColumnsTests
     {
+        // 헤드 사양이 복사 대상에 들어 있다
         [Fact]
-        public void 헤드_사양이_복사_대상에_들어_있다()
+        public void CopyColumns_IncludeHeadSpec()
         {
             // 실제로 빠져 있던 것들 — 칩 수와 헤드명이 대표적이다.
             Assert.Contains("HeadChipCount",     RecipeColumns.Copyable);
@@ -27,8 +28,9 @@ namespace IJPSystem.Tests
             Assert.Contains("NozzleCount",       RecipeColumns.Copyable);
         }
 
+        // 글라스 사양과 인쇄 조건도 들어 있다
         [Fact]
-        public void 글라스_사양과_인쇄_조건도_들어_있다()
+        public void CopyColumns_IncludeGlassSpecAndPrintConditions()
         {
             Assert.Contains("GlassWidthMm",   RecipeColumns.Copyable);
             Assert.Contains("GlassOriginYMm", RecipeColumns.Copyable);
@@ -39,24 +41,27 @@ namespace IJPSystem.Tests
             Assert.Contains("AutoAlign",      RecipeColumns.Copyable);
         }
 
+        // 레시피 고유값은 복사하지 않는다
         [Fact]
-        public void 레시피_고유값은_복사하지_않는다()
+        public void CopyColumns_ExcludeRecipeIdentity()
         {
             // Id·Name 을 덮어쓰면 복사본이 원본을 밀어낸다.
             foreach (string keep in RecipeColumns.NotCopied)
                 Assert.DoesNotContain(keep, RecipeColumns.Copyable);
         }
 
+        // 복사 목록에 중복이 없다
         [Fact]
-        public void 복사_목록에_중복이_없다()
+        public void CopyColumns_NoDuplicates()
         {
             // 같은 열이 두 번 들어가면 UPDATE 가 문법 오류로 통째로 실패한다.
             var all = RecipeColumns.Copyable;
             Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         }
 
+        // SET 절이 모든 열을 원본에서 읽어 온다
         [Fact]
-        public void SET_절이_모든_열을_원본에서_읽어_온다()
+        public void SetClause_ReadsAllColumnsFromSource()
         {
             string sql = RecipeColumns.BuildCopySetClause();
 
@@ -67,8 +72,9 @@ namespace IJPSystem.Tests
             Assert.Equal(RecipeColumns.Copyable.Count - 1, sql.Count(ch => ch == ','));
         }
 
+        // SET 절에 대상 열 이름 말고는 들어가지 않는다
         [Fact]
-        public void SET_절에_대상_열_이름_말고는_들어가지_않는다()
+        public void SetClause_ContainsOnlyColumnNames()
         {
             // 열 이름은 이 클래스 안에서만 나오므로 주입 여지가 없다는 것을 고정해 둔다.
             string sql = RecipeColumns.BuildCopySetClause();

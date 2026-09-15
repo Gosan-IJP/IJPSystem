@@ -71,8 +71,9 @@ namespace IJPSystem.Tests
 
         // ── 비트맵 되읽기 ────────────────────────────────────────────────
 
+        // 비트맵을 되읽으면 같은 방울단계가 나온다
         [Fact]
-        public void 비트맵을_되읽으면_같은_방울단계가_나온다()
+        public void Bitmap_ReadBack_SameDropLevels()
         {
             var pattern = MakePattern(5, 7, (s, c) => (byte)((s * c) % 2));
             string bmp = Path.Combine(_dir, "p.bmp");
@@ -87,8 +88,9 @@ namespace IJPSystem.Tests
                     Assert.Equal(pattern.Levels[s, c], back[s, c]);
         }
 
+        // 여러 단계도 되읽어진다
         [Fact]
-        public void 여러_단계도_되읽어진다()
+        public void MultipleLevels_ReadBack()
         {
             var pattern = MakePattern(3, 5, (s, c) => (byte)((s + c) % 4));
             string bmp = Path.Combine(_dir, "p.bmp");
@@ -101,8 +103,9 @@ namespace IJPSystem.Tests
                     Assert.Equal(pattern.Levels[s, c], back[s, c]);
         }
 
+        // 스텝 순서가 뒤집히지 않는다
         [Fact]
-        public void 스텝_순서가_뒤집히지_않는다()
+        public void StepOrder_NotReversed()
         {
             // BMP 는 아래 행부터 저장한다 — 되읽을 때 안 뒤집으면 그림이 상하로 뒤집힌 채 인쇄된다.
             var pattern = MakePattern(4, 3, (s, c) => (byte)(s == 0 ? 1 : 0));
@@ -115,8 +118,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0, back[3, 0]);
         }
 
+        // 비트맵이 아니면 읽지 않는다
         [Fact]
-        public void 비트맵이_아니면_읽지_않는다()
+        public void NonBitmap_NotRead()
         {
             string fake = Path.Combine(_dir, "fake.bmp");
             File.WriteAllBytes(fake, new byte[] { 0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0 });   // PNG
@@ -126,8 +130,9 @@ namespace IJPSystem.Tests
 
         // ── 폴더 읽기 ────────────────────────────────────────────────────
 
+        // 저장한 폴더를 그대로 다시 읽는다
         [Fact]
-        public void 저장한_폴더를_그대로_다시_읽는다()
+        public void SavedFolder_ReadsBack()
         {
             string folder = SaveJob(steps: 6, nozzles: 4);
 
@@ -141,8 +146,9 @@ namespace IJPSystem.Tests
             Assert.EndsWith("Job1.bmp", job.BmpPath);
         }
 
+        // 패턴파일이 있으면 그것을 쓴다
         [Fact]
-        public void 패턴파일이_있으면_그것을_쓴다()
+        public void PatternFilePresent_UsesIt()
         {
             // pattern.bin 에는 스캔 스텝이 그대로 들어 있다 — 비트맵에서는 되짚어야 한다.
             string folder = SaveJob(steps: 6, nozzles: 4);
@@ -153,8 +159,9 @@ namespace IJPSystem.Tests
             Assert.Equal(42.3, job.Pattern.ScanStepUm, 3);
         }
 
+        // 패턴파일이 없으면 비트맵에서 되짚는다
         [Fact]
-        public void 패턴파일이_없으면_비트맵에서_되짚는다()
+        public void NoPatternFile_RebuildsFromBitmap()
         {
             // 랩뷰가 남긴 폴더에는 pattern.bin 이 없다.
             string folder = SaveJob(steps: 6, nozzles: 4, withPatternFile: false);
@@ -167,8 +174,9 @@ namespace IJPSystem.Tests
             Assert.Equal(42.3, job.Pattern.ScanStepUm, 1);   // 세로 치수 ÷ 스텝 수
         }
 
+        // 비트맵에서 되짚어도 노즐 위치는 POS에서 온다
         [Fact]
-        public void 비트맵에서_되짚어도_노즐_위치는_POS에서_온다()
+        public void FromBitmap_NozzlePositionsFromPos()
         {
             string folder = SaveJob(steps: 4, nozzles: 5, withPatternFile: false);
 
@@ -178,15 +186,17 @@ namespace IJPSystem.Tests
                 Assert.Equal(c * 84.7, job.Pattern.Columns[c].XUm, 3);
         }
 
+        // 폴더가 없으면 읽다가 막는다
         [Fact]
-        public void 폴더가_없으면_읽다가_막는다()
+        public void MissingFolder_Throws()
         {
             Assert.Throws<DirectoryNotFoundException>(
                 () => PrintJobFile.Load(Path.Combine(_dir, "없는폴더")));
         }
 
+        // POS가 빠진 폴더는 읽지 않는다
         [Fact]
-        public void POS가_빠진_폴더는_읽지_않는다()
+        public void FolderWithoutPos_NotRead()
         {
             string folder = SaveJob();
             File.Delete(Path.Combine(folder, PrintDataSet.NozzlePosFileName));
@@ -195,8 +205,9 @@ namespace IJPSystem.Tests
             Assert.Contains("저장이 끝나지 않은", ex.Message);
         }
 
+        // 패턴도 비트맵도 없으면 읽지 않는다
         [Fact]
-        public void 패턴도_비트맵도_없으면_읽지_않는다()
+        public void NoPatternNoBitmap_NotRead()
         {
             string folder = SaveJob();
             foreach (string f in Directory.GetFiles(folder, "*.bmp")) File.Delete(f);
@@ -207,8 +218,9 @@ namespace IJPSystem.Tests
 
         // ── 가장 최근 것 찾기 ────────────────────────────────────────────
 
+        // 가장 최근에 저장한 폴더를 고른다
         [Fact]
-        public void 가장_최근에_저장한_폴더를_고른다()
+        public void PicksMostRecentFolder()
         {
             string a = SaveJob(name: "A");
             string b = SaveJob(name: "B");
@@ -220,8 +232,9 @@ namespace IJPSystem.Tests
             Assert.NotEqual(b, PrintJobFile.FindLatest(_dir));
         }
 
+        // 저장하다 만 폴더는 고르지 않는다
         [Fact]
-        public void 저장하다_만_폴더는_고르지_않는다()
+        public void IncompleteFolder_NotPicked()
         {
             string good = SaveJob(name: "Good");
             string half = Path.Combine(_dir, "Half");
@@ -234,8 +247,9 @@ namespace IJPSystem.Tests
             Assert.Equal(good, PrintJobFile.FindLatest(_dir));
         }
 
+        // 패턴이 없는 폴더도 고르지 않는다
         [Fact]
-        public void 패턴이_없는_폴더도_고르지_않는다()
+        public void FolderWithoutPattern_NotPicked()
         {
             string good = SaveJob(name: "Good");
             string noPattern = SaveJob(name: "NoPattern", withPatternFile: false);
@@ -246,16 +260,18 @@ namespace IJPSystem.Tests
             Assert.Equal(good, PrintJobFile.FindLatest(_dir));
         }
 
+        // 아무것도 없으면 null 이다
         [Fact]
-        public void 아무것도_없으면_null_이다()
+        public void Nothing_ReturnsNull()
         {
             Assert.Null(PrintJobFile.FindLatest(_dir));
             Assert.Null(PrintJobFile.FindLatest(Path.Combine(_dir, "없는폴더")));
             Assert.Null(PrintJobFile.FindLatest(""));
         }
 
+        // 루트 자체가 한 벌이어도 찾는다
         [Fact]
-        public void 루트_자체가_한_벌이어도_찾는다()
+        public void RootItselfIsDataset_Found()
         {
             // 폴더를 직접 지정해 저장한 경우 — 하위 폴더가 아니라 그 폴더가 곧 한 벌이다.
             string folder = SaveJob(name: "Only");
@@ -263,8 +279,9 @@ namespace IJPSystem.Tests
             Assert.Equal(folder, PrintJobFile.FindLatest(folder));
         }
 
+        // 최근 목록은 새것부터 나온다
         [Fact]
-        public void 최근_목록은_새것부터_나온다()
+        public void RecentList_NewestFirst()
         {
             string a = SaveJob(name: "A");
             string b = SaveJob(name: "B");
@@ -279,8 +296,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { b, c, a }, recent.Select(e => e.Folder));
         }
 
+        // 최근 목록은 개수를 지킨다
         [Fact]
-        public void 최근_목록은_개수를_지킨다()
+        public void RecentList_RespectsCount()
         {
             for (int i = 0; i < 8; i++) SaveJob(name: "J" + i);
 
@@ -288,8 +306,9 @@ namespace IJPSystem.Tests
             Assert.Empty(PrintJobFile.FindRecent(_dir, 0));
         }
 
+        // 최근 목록에는 요약이 들어 있다
         [Fact]
-        public void 최근_목록에는_요약이_들어_있다()
+        public void RecentList_IncludesSummary()
         {
             SaveJob(steps: 6, nozzles: 4, name: "Job1");
 
@@ -302,8 +321,9 @@ namespace IJPSystem.Tests
             Assert.Contains("6×4", e.Label);
         }
 
+        // 요약을 못 읽는 폴더는 목록에서 뺀다
         [Fact]
-        public void 요약을_못_읽는_폴더는_목록에서_뺀다()
+        public void UnreadableSummary_ExcludedFromList()
         {
             // 눌러 봐야 실패할 것을 목록에 띄우지 않는다.
             string good = SaveJob(name: "Good");
@@ -315,8 +335,9 @@ namespace IJPSystem.Tests
             Assert.Equal(good, Assert.Single(recent).Folder);
         }
 
+        // 저장하다 만 폴더는 목록에도 없다
         [Fact]
-        public void 저장하다_만_폴더는_목록에도_없다()
+        public void IncompleteFolder_NotListed()
         {
             SaveJob(name: "Good");
             string half = Path.Combine(_dir, "Half");
@@ -327,8 +348,9 @@ namespace IJPSystem.Tests
             Assert.Single(PrintJobFile.FindRecent(_dir));
         }
 
+        // 목록에서 고른 옛것도 그대로 올라간다
         [Fact]
-        public void 목록에서_고른_옛것도_그대로_올라간다()
+        public void OlderPickedFromList_LoadsAsIs()
         {
             string old = SaveJob(steps: 4, nozzles: 3, name: "Old");
             string recent = SaveJob(steps: 6, nozzles: 4, name: "Recent");
@@ -346,8 +368,9 @@ namespace IJPSystem.Tests
             Assert.Equal(3, job.Nozzles);
             Assert.True(ctl.CanPrint);
         }
+        // 찾은 폴더는 그대로 로드된다
         [Fact]
-        public void 찾은_폴더는_그대로_로드된다()
+        public void FoundFolder_Loads()
         {
             SaveJob(name: "A");
             string latest = SaveJob(name: "B");
@@ -364,16 +387,18 @@ namespace IJPSystem.Tests
 
         // ── 검증 ─────────────────────────────────────────────────────────
 
+        // 제대로 저장된 것은 검증을 통과한다
         [Fact]
-        public void 제대로_저장된_것은_검증을_통과한다()
+        public void ValidSave_PassesValidation()
         {
             var job = PrintJobFile.Load(SaveJob());
 
             Assert.Empty(PrintJobFile.Validate(job));
         }
 
+        // 노즐 위치 개수가 다르면 걸린다
         [Fact]
-        public void 노즐_위치_개수가_다르면_걸린다()
+        public void NozzlePositionCountMismatch_Fails()
         {
             // 다른 저장물의 POS.dat 이 섞이는 상황 — 그림이 가로로 밀린다.
             string folder = SaveJob(nozzles: 4);
@@ -385,8 +410,9 @@ namespace IJPSystem.Tests
             Assert.Contains(problems, p => p.Contains("가로로 밀립니다"));
         }
 
+        // 파라미터 크기가 패턴과 다르면 걸린다
         [Fact]
-        public void 파라미터_크기가_패턴과_다르면_걸린다()
+        public void ParameterSizeMismatch_Fails()
         {
             string folder = SaveJob(steps: 6, nozzles: 4);
             var para = PrintDataSet.ReadPrintPara(Path.Combine(folder, PrintDataSet.PrintParaFileName));
@@ -398,8 +424,9 @@ namespace IJPSystem.Tests
             Assert.Contains(problems, p => p.Contains("다른 저장물이 섞였습니다"));
         }
 
+        // 노즐 위치가 거꾸로면 걸린다
         [Fact]
-        public void 노즐_위치가_거꾸로면_걸린다()
+        public void NozzlePositionsReversed_Fails()
         {
             string folder = SaveJob(nozzles: 4);
             PrintDataSet.WriteNozzlePos(Path.Combine(folder, PrintDataSet.NozzlePosFileName),
@@ -410,8 +437,9 @@ namespace IJPSystem.Tests
             Assert.Contains(problems, p => p.Contains("거꾸로"));
         }
 
+        // 방울이 없으면 걸린다
         [Fact]
-        public void 방울이_없으면_걸린다()
+        public void NoDrops_Fails()
         {
             string folder = Path.Combine(_dir, "Empty");
             var pattern = MakePattern(4, 3, (s, c) => 0);
@@ -427,8 +455,9 @@ namespace IJPSystem.Tests
 
         // ── 상태 흐름 ────────────────────────────────────────────────────
 
+        // 로드하면 READY 까지 간다
         [Fact]
-        public void 로드하면_READY_까지_간다()
+        public void Load_ReachesReady()
         {
             var sink = new NullPrintDataDownloader();
             var ctl = new PrintJobController(sink);
@@ -446,8 +475,9 @@ namespace IJPSystem.Tests
                 seen);
         }
 
+        // 검증에 걸리면 전송하지 않는다
         [Fact]
-        public void 검증에_걸리면_전송하지_않는다()
+        public void ValidationFails_DoesNotSend()
         {
             // 여기서 막아야 한다 — PCC 에 올라간 뒤에 알면 잉크가 이미 나가 있다.
             string folder = SaveJob(nozzles: 4);
@@ -464,8 +494,9 @@ namespace IJPSystem.Tests
             Assert.False(ctl.CanPrint);
         }
 
+        // 폴더가 없으면 Fault 로 남고 이유가 보인다
         [Fact]
-        public void 폴더가_없으면_Fault_로_남고_이유가_보인다()
+        public void MissingFolder_FaultWithReason()
         {
             var ctl = new PrintJobController(new NullPrintDataDownloader());
 
@@ -481,8 +512,9 @@ namespace IJPSystem.Tests
         /// 실제 원인은 엔진 프로세스가 안 뜬 것이었다. 화면 말만 믿고 헤드 전원과 배선을
         /// 뜯어보게 된다(실장 2026-09-08).</para>
         /// </summary>
+        // 전송할 수 없으면 그 이유를 그대로 보여준다
         [Fact]
-        public void 전송할_수_없으면_그_이유를_그대로_보여준다()
+        public void CannotSend_ShowsReason()
         {
             var ctl = new PrintJobController(new NotReadyDownloader());
 
@@ -491,8 +523,9 @@ namespace IJPSystem.Tests
             Assert.Contains(NotReadyDownloader.Reason, ctl.Message);
         }
 
+        // 전송이 실패하면 READY 가 되지 않는다
         [Fact]
-        public void 전송이_실패하면_READY_가_되지_않는다()
+        public void SendFails_NotReady()
         {
             var ctl = new PrintJobController(new ThrowingDownloader());
 
@@ -502,8 +535,9 @@ namespace IJPSystem.Tests
             Assert.False(ctl.CanPrint);
         }
 
+        // 로드하지 않고는 인쇄를 시작할 수 없다
         [Fact]
-        public void 로드하지_않고는_인쇄를_시작할_수_없다()
+        public void NotLoaded_CannotStartPrint()
         {
             var ctl = new PrintJobController(new NullPrintDataDownloader());
 
@@ -511,8 +545,9 @@ namespace IJPSystem.Tests
             Assert.Contains("인쇄 데이터 로드", ex.Message);
         }
 
+        // 한번 올리면 여러번 찍을 수 있다
         [Fact]
-        public void 한번_올리면_여러번_찍을_수_있다()
+        public void LoadedOnce_PrintsManyTimes()
         {
             // 저장과 인쇄가 갈라져 있는 이유다 — 데이터는 PCC 에 남아 파일을 다시 안 읽는다.
             var sink = new NullPrintDataDownloader();
@@ -530,8 +565,9 @@ namespace IJPSystem.Tests
             Assert.Same(sink.Last, ctl.CurrentJob);
         }
 
+        // 내리면 처음으로 돌아가고 메모리를 반납한다
         [Fact]
-        public void 내리면_처음으로_돌아가고_메모리를_반납한다()
+        public void Unload_ResetsAndFreesMemory()
         {
             var sink = new NullPrintDataDownloader();
             var ctl = new PrintJobController(sink);
@@ -545,8 +581,9 @@ namespace IJPSystem.Tests
             Assert.False(ctl.CanPrint);
         }
 
+        // 가상 전송기는 이름으로 드러난다
         [Fact]
-        public void 가상_전송기는_이름으로_드러난다()
+        public void VirtualSender_IdentifiedByName()
         {
             // 준비됐다는 초록 표시만 보고 실제로 올라간 줄 알면 그게 사고다.
             var ctl = new PrintJobController(new NullPrintDataDownloader());

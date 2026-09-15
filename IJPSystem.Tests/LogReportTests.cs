@@ -25,8 +25,9 @@ namespace IJPSystem.Tests
             return LogAnalyzer.Build(lines, new[] { src.Name }, opt ?? new LogReportOptions());
         }
 
+        // 여러 줄 메시지와 운전번호를 한 줄로 읽는다
         [Fact]
-        public void 여러_줄_메시지와_운전번호를_한_줄로_읽는다()
+        public void Reader_MergesMultilineMessageAndRunId()
         {
             var r = LogReader.Read(new[] { new LogSource("2026-09-14.txt", Day, 0, () => new MemoryStream(Encoding.UTF8.GetBytes(
                 "[17:32:12.748] [Error] [SEQ] AUTO PRINT — 중단 (첫 줄  ⟨R260914-173230⟩\n(둘째 줄)\n" +
@@ -41,8 +42,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>앱이 정상 종료를 Fatal 로 남긴다 — 매번 "Fatal 1건" 빨간불이 켜지면 리포트를 안 믿게 된다.</summary>
+        // 정상 종료의 Fatal 은 문제로 세지 않는다
         [Fact]
-        public void 정상_종료의_Fatal_은_문제로_세지_않는다()
+        public void NormalShutdownFatal_NotCountedAsProblem()
         {
             var r = Analyze("[09:34:34.422] [Fatal] [SYS] 시스템 종료를 시도합니다...\n");
             Assert.False(r.Levels.ContainsKey("Fatal"));
@@ -50,10 +52,11 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>한 번의 빌드가 분 경계를 넘으면 1413 과 1412 가 섞여 찍힌다(앱과 같은 2분 규칙).</summary>
+        // 빌드 섞임은 2분을 넘을 때만
         [Theory]
         [InlineData("20260912-1413", "20260912-1412", false)]
         [InlineData("20260914-0936", "20260914-1051", true)]
-        public void 빌드_섞임은_2분을_넘을_때만(string a, string b, bool mixed)
+        public void MixedBuild_OnlyBeyondTwoMinutes(string a, string b, bool mixed)
         {
             var r = Analyze(
                 "[10:38:10.546] [INFO] [BOOT] IJPSystem HMI v1.0.0.0 | x86(32bit) | Admin=True | .NET 8.0.31 | OS 10 | PC CTRL\n" +
@@ -67,26 +70,29 @@ namespace IJPSystem.Tests
         private const string CfgLine =
             "[10:38:15.092] [Info] [CONFIG]   Meteor cfg: HeadType={0}, PccType=PCC2E, WaveformFileIdx={1}, Yinterlace=1\n";
 
+        // 파형 번호는 헤드별 기대값으로만 판정한다
         [Theory]
         [InlineData("EPSON_S800", 1, true)]
         [InlineData("EPSON_S800", 13, false)]
         [InlineData("EPSON_S3200", 1, false)]   // 기대값을 모르는 헤드는 판정하지 않는다
-        public void 파형_번호는_헤드별_기대값으로만_판정한다(string head, int idx, bool warn)
+        public void WaveformIdx_CheckedOnlyAgainstHeadExpectation(string head, int idx, bool warn)
         {
             var r = Analyze(string.Format(CfgLine, head, idx));
             Assert.Equal(warn, r.Findings.Any(f => f.Title.Contains("기본 파형")));
         }
 
+        // 파형 번호는 마지막 기동 값을 본다
         [Fact]
-        public void 파형_번호는_마지막_기동_값을_본다()
+        public void WaveformIdx_UsesLastBoot()
         {
             var r = Analyze(string.Format(CfgLine, "EPSON_S800", 1) +
                             string.Format(CfgLine, "EPSON_S800", 13).Replace("10:38:15.092", "17:31:59.485"));
             Assert.DoesNotContain(r.Findings, f => f.Title.Contains("기본 파형"));
         }
 
+        // 운전과 단계 시간을 묶는다
         [Fact]
-        public void 운전과_단계_시간을_묶는다()
+        public void GroupsRunsAndStepTimes()
         {
             var r = Analyze("""
                 [17:32:30.212] [Info] [RUN] ▶ R260914-173230 AutoPrint 시작 (Engineer)  ⟨R260914-173230⟩
@@ -110,8 +116,9 @@ namespace IJPSystem.Tests
             Assert.Contains(r.Findings, f => f.Title.StartsWith("자동 운전 1회") && f.Severity == "warn");
         }
 
+        // 같은 정렬 완료 두 줄은 한 번만 센다
         [Fact]
-        public void 같은_정렬_완료_두_줄은_한_번만_센다()
+        public void DuplicateAlignDone_CountedOnce()
         {
             var r = Analyze("""
                 [17:32:39.843] [Success] [ALIGN] 정렬 완료 — 이동 ΔX +0.012 · ΔY -0.003 mm · 허용 오차 안  ⟨R1⟩
@@ -122,8 +129,9 @@ namespace IJPSystem.Tests
             Assert.Equal(-0.003, a.Dy);
         }
 
+        // 숫자만 다른 경고는 한 묶음이다
         [Fact]
-        public void 숫자만_다른_경고는_한_묶음이다()
+        public void WarningsDifferingOnlyByNumbers_Grouped()
         {
             var r = Analyze("""
                 [10:38:16.642] [WARN] [ComiEcat] Axis 1 알람 raw=0x0038 (bit3 ServoFault=1)
@@ -132,8 +140,9 @@ namespace IJPSystem.Tests
             Assert.Equal(2, Assert.Single(r.Groups).Count);
         }
 
+        // 메니스커스 RUN 실패와 메모리 여유를 짚는다
         [Fact]
-        public void 메니스커스_RUN_실패와_메모리_여유를_짚는다()
+        public void FlagsMeniscusRunFailureAndLowMemory()
         {
             var r = Analyze("""
                 [10:38:10.565] [INFO] [MEM] x86 · 천장 4GB · 사용 430MB · 여유 3460MB · 최대연속 2030MB · GC 2MB
@@ -145,10 +154,93 @@ namespace IJPSystem.Tests
             Assert.Contains(r.Findings, f => f.Title.Contains("메니스커스 RUN"));
         }
 
+        // ── 알람 통계 ──────────────────────────────────────────────────
+
+        private static AlarmRecord A(string code, string sev, string start, double? clearSec) =>
+            new(code, code + " 이름", sev, DateTime.Parse(start), clearSec is null ? null : DateTime.Parse(start).AddSeconds(clearSec.Value));
+
+        // 알람은 많이 뜬 순으로 묶고 해제된 건만 시간을 잰다
+        [Fact]
+        public void AlarmStats_ParetoOrder_TimesOnlyCleared()
+        {
+            var recs = new[]
+            {
+                A("SNS-EMO",       "Fatal",   "2026-09-10 10:00:00", 30),
+                A("SNS-EMO",       "Fatal",   "2026-09-12 10:00:00", 90),
+                A("SNS-EMO",       "Fatal",   "2026-09-14 10:00:00", null),   // 앱 종료로 해제 기록 없음
+                A("MOT-SERVO-ON",  "Error",   "2026-09-14 11:00:00", 5),
+                A("SEQ-OLD",       "Error",   "2026-08-01 11:00:00", 5),      // 기간 밖
+            };
+            var s = AlarmStats.Summarize(recs, new DateTime(2026, 9, 10), new DateTime(2026, 9, 14, 23, 0, 0));
+
+            Assert.Equal(4, s.Total);
+            Assert.Equal(1, s.Uncleared);
+            Assert.Equal(5, s.Days);
+            var emo = s.Codes[0];
+            Assert.Equal(("SNS-EMO", 3, 2), (emo.Code, emo.Count, emo.Cleared));
+            Assert.Equal(60, emo.AvgClearSec);
+            Assert.Equal(90, emo.MaxClearSec);
+            Assert.DoesNotContain(s.Codes, c => c.Code == "SEQ-OLD");
+
+            // 빈 날도 자리를 갖는다
+            Assert.Equal(5, s.Daily.Count);
+            Assert.Equal(0, s.Daily.Single(d => d.Date == "2026-09-11").Fatal + s.Daily.Single(d => d.Date == "2026-09-11").Error);
+            var d14 = s.Daily.Single(d => d.Date == "2026-09-14");
+            Assert.Equal((1, 1), (d14.Fatal, d14.Error));
+        }
+
+        /// <summary>앱(AlarmRepository, Dapper)이 적은 DB 를 그대로 읽는다 — 시각이 TEXT 로 들어 있다.</summary>
+        // 앱이 적은 알람 DB 를 읽어 리포트에 붙인다
+        [Fact]
+        public void AlarmStats_ReadsAppDbIntoReport()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"lra_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(dir);
+            string db = Path.Combine(dir, "AlarmHistory.db");
+            try
+            {
+                using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+                {
+                    conn.Open();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = """
+                        CREATE TABLE AlarmHistory (Id INTEGER PRIMARY KEY AUTOINCREMENT, AlarmCode TEXT, AlarmName TEXT,
+                            Severity TEXT, StartTime DATETIME, EndTime DATETIME, IsAcknowledged INTEGER DEFAULT 0);
+                        INSERT INTO AlarmHistory (AlarmCode, AlarmName, Severity, StartTime, EndTime)
+                        VALUES ('SNS-EMO', '비상정지', 'Fatal', '2026-09-14 10:00:00.1234567', '2026-09-14 10:00:40.1234567'),
+                               ('IO-VISION-DISCONNECT', '카메라 미연결', 'Warning', '2026-09-13 09:00:00', NULL);
+                        """;
+                    cmd.ExecuteNonQuery();
+                }
+
+                File.WriteAllText(Path.Combine(dir, "2026-09-14.txt"), "[10:00:00.000] [Info] [SYS] x\n");
+                var opt = new LogReportOptions { AlarmHistoryDb = db };
+                var sources = LogReportBuilder.Collect(new[] { dir }, opt);
+                LogReportBuilder.Generate(sources, Path.Combine(dir, "r.html"), opt);
+
+                var recs = AlarmStats.Read(db, new DateTime(2026, 9, 1))!;
+                Assert.Equal(2, recs.Count);
+                Assert.Equal(40, (recs.Single(r => r.Code == "SNS-EMO").End - recs.Single(r => r.Code == "SNS-EMO").Start)!.Value.TotalSeconds, 3);
+
+                string html = File.ReadAllText(Path.Combine(dir, "r.html"));
+                Assert.Contains("\"alarms\":{", html);
+                File.Delete(db);   // 풀링 없이 열었으니 바로 지워져야 한다(zip 임시 파일 정리의 전제)
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        // 알람 DB 가 없거나 테이블이 없으면 null
+        [Fact]
+        public void AlarmStats_MissingDbOrTable_ReturnsNull()
+        {
+            Assert.Null(AlarmStats.Read(Path.Combine(Path.GetTempPath(), $"none_{Guid.NewGuid():N}.db"), DateTime.MinValue));
+        }
+
         // ── 입력 고르기 ────────────────────────────────────────────────
 
+        // 폴더와 zip 은 최근 날짜만 읽고 상한을 넘으면 오래된 날부터 뺀다
         [Fact]
-        public void 폴더와_zip_은_최근_날짜만_읽고_상한을_넘으면_오래된_날부터_뺀다()
+        public void Collect_FolderAndZip_RecentDaysOnly_DropsOldestOverLimit()
         {
             string dir = Path.Combine(Path.GetTempPath(), $"lr_{Guid.NewGuid():N}");
             Directory.CreateDirectory(dir);

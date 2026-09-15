@@ -31,8 +31,9 @@ namespace IJPSystem.Tests
             return WaveformDocumentBuilder.Build(comA, comB, "wave");
         }
 
+        // 저장한 세그먼트를 그대로 다시 읽는다
         [Fact]
-        public void 저장한_세그먼트를_그대로_다시_읽는다()
+        public void SavedSegments_ReadBackUnchanged()
         {
             var doc = EpsonWaveformDocument.CreateDefault(vst: 24.0, pulseCount: 2);
             doc.ComA.Pulses[1].Segments[1].HoldVoltage = 7.5;
@@ -56,8 +57,9 @@ namespace IJPSystem.Tests
             }
         }
 
+        // 헤드 종류와 온도 보상 마스크가 따라온다
         [Fact]
-        public void 헤드_종류와_온도_보상_마스크가_따라온다()
+        public void HeadTypeAndTempCompMask_RoundTrip()
         {
             var doc = EpsonWaveformDocument.CreateDefault(vst: 24.0, pulseCount: 1);
             doc.HeadType = "EPSON_S3200";
@@ -69,8 +71,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0b101, back.ComA.Pulses[0].TempCompMask);
         }
 
+        // 그레이 레벨 배정이 따라온다
         [Fact]
-        public void 그레이_레벨_배정이_따라온다()
+        public void GrayLevelAssignment_RoundTrips()
         {
             var doc = EpsonWaveformDocument.CreateDefault(vst: 24.0, pulseCount: 2);
             doc.GreyLevels[3, 1] = GreyLevelAssign.ComA;

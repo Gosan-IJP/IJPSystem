@@ -65,8 +65,9 @@ namespace IJPSystem.Tests
             ; Adapter2              = "Local Area Connection"
             """;
 
+        // 없는 파일도 예외가 아니다
         [Fact]
-        public void 없는_파일도_예외가_아니다()
+        public void MissingFile_DoesNotThrow()
         {
             var cfg = MeteorConfigFile.Load(Path.Combine(_dir, "nope.cfg"));
 
@@ -75,12 +76,14 @@ namespace IJPSystem.Tests
             Assert.Equal("", cfg.HeadType);
         }
 
+        // 빈 경로도 예외가 아니다
         [Fact]
-        public void 빈_경로도_예외가_아니다()
+        public void EmptyPath_DoesNotThrow()
             => Assert.False(MeteorConfigFile.Load("").Exists);
 
+        // 따옴표와 주석을 벗긴다
         [Fact]
-        public void 따옴표와_주석을_벗긴다()
+        public void StripsQuotesAndComments()
         {
             var cfg = MeteorConfigFile.Load(Write("a.cfg", Sample));
 
@@ -89,8 +92,9 @@ namespace IJPSystem.Tests
             Assert.Equal("PCC-E Network", cfg.EthernetAdapter);
         }
 
+        // 주석만 있는 줄은 설정이 아니다
         [Fact]
-        public void 주석만_있는_줄은_설정이_아니다()
+        public void CommentOnlyLine_IsNotSetting()
         {
             // "; Adapter2 = ..." 를 값으로 읽으면 없는 어댑터를 있다고 표시한다.
             var cfg = MeteorConfigFile.Load(Write("b.cfg", Sample));
@@ -98,8 +102,9 @@ namespace IJPSystem.Tests
             Assert.Equal("", cfg.Get("Ethernet", "Adapter2"));
         }
 
+        // 헤드 설정은 헤드이름 섹션에서 읽는다
         [Fact]
-        public void 헤드_설정은_헤드이름_섹션에서_읽는다()
+        public void HeadSettings_ReadFromHeadNameSection()
         {
             // [EPSON_S3200] — 헤드를 바꾸면 섹션 이름도 바뀐다.
             var cfg = MeteorConfigFile.Load(Write("c.cfg", Sample));
@@ -108,8 +113,9 @@ namespace IJPSystem.Tests
             Assert.Equal(2, cfg.BitsPerPixel);
         }
 
+        // 계조는 비트수의 거듭제곱이다
         [Fact]
-        public void 계조는_비트수의_거듭제곱이다()
+        public void GrayLevels_ArePowerOfBits()
         {
             // BPP 2 → 4단계(GL0~GL3). 파형 화면의 GL 배정표 칸 수와 같아야 한다.
             var cfg = MeteorConfigFile.Load(Write("d.cfg", Sample));
@@ -117,8 +123,9 @@ namespace IJPSystem.Tests
             Assert.Equal(4, cfg.GreyLevels);
         }
 
+        // 파형 목록을 번호와 함께 읽는다
         [Fact]
-        public void 파형_목록을_번호와_함께_읽는다()
+        public void ReadsWaveformListWithIndices()
         {
             var cfg = MeteorConfigFile.Load(Write("e.cfg", Sample));
             var list = cfg.Waveforms;
@@ -129,8 +136,9 @@ namespace IJPSystem.Tests
             Assert.Equal("Second", list[1].Name);
         }
 
+        // 기본 파형은 WaveformFileIdx 가 정한다
         [Fact]
-        public void 기본_파형은_WaveformFileIdx_가_정한다()
+        public void DefaultWaveform_FromWaveformFileIdx()
         {
             // 헤드는 레시피가 아니라 이 번호로 파형을 고른다 — 1번을 기본으로 못 박으면 안 된다.
             var cfg = MeteorConfigFile.Load(Write("f.cfg", Sample));
@@ -139,8 +147,9 @@ namespace IJPSystem.Tests
             Assert.True(cfg.Waveforms[1].IsDefault);
         }
 
+        // 파형 경로는 cfg 폴더 기준으로 푼다
         [Fact]
-        public void 파형_경로는_cfg_폴더_기준으로_푼다()
+        public void WaveformPath_ResolvedFromCfgFolder()
         {
             string cfgPath = Write("g.cfg", Sample);
             var w = MeteorConfigFile.Load(cfgPath).Waveforms[0];
@@ -150,8 +159,9 @@ namespace IJPSystem.Tests
                 w.FullPath);
         }
 
+        // 없는 파형은 없다고 표시한다
         [Fact]
-        public void 없는_파형은_없다고_표시한다()
+        public void MissingWaveform_MarkedMissing()
         {
             // 목록에 적혀 있어도 파일이 없으면 헤드는 그 파형을 못 쓴다.
             var cfg = MeteorConfigFile.Load(Write("h.cfg", Sample));
@@ -159,8 +169,9 @@ namespace IJPSystem.Tests
             Assert.All(cfg.Waveforms, w => Assert.False(w.Exists));
         }
 
+        // 있는 파형은 있다고 표시한다
         [Fact]
-        public void 있는_파형은_있다고_표시한다()
+        public void ExistingWaveform_MarkedPresent()
         {
             string cfgPath = Write("i.cfg", Sample);
             string full = Path.Combine(_dir, @"Waveform\Epson\S3200\TestS3200_Waveform.ComA");
@@ -170,8 +181,9 @@ namespace IJPSystem.Tests
             Assert.True(MeteorConfigFile.Load(cfgPath).Waveforms[0].Exists);
         }
 
+        // 원문을 그대로 보관한다
         [Fact]
-        public void 원문을_그대로_보관한다()
+        public void KeepsRawText()
         {
             // 화면이 우리가 못 읽은 항목까지 보여 줄 수 있어야 한다 — 요약만 남기면
             // "화면에 안 뜨니 설정이 없다" 는 오해가 생긴다.
@@ -180,8 +192,9 @@ namespace IJPSystem.Tests
             Assert.Equal(Sample, cfg.RawText);
         }
 
+        // 실제 배포 파일을 읽는다
         [Fact]
-        public void 실제_배포_파일을_읽는다()
+        public void ReadsShippedFile()
         {
             // 저장소에 들어 있는 진짜 파일 — 형식이 바뀌면 여기서 먼저 걸린다.
             string p = Path.Combine(RepoRoot(), "Config", "PccE", "DefaultEpsonS3200_PccE.cfg");

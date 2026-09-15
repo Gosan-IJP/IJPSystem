@@ -37,8 +37,9 @@ namespace IJPSystem.Tests
 
         private WaveformRepository Repo() => new(_dir);
 
+        // List ComA 가 있는 것만 한 항목으로 센다
         [Fact]
-        public void List_ComA_가_있는_것만_한_항목으로_센다()
+        public void List_CountsOnlyEntriesWithComA()
         {
             Make("A", ".ComA", ".ComB");
             Make("B", ".ComA");
@@ -52,8 +53,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { 1, 2 }, list.Select(e => e.Index));
         }
 
+        // BasePath 는 확장자가 없다 레시피에 적는 형식과 같다
         [Fact]
-        public void BasePath_는_확장자가_없다_레시피에_적는_형식과_같다()
+        public void BasePath_HasNoExtension_SameAsRecipeFormat()
         {
             Make("PULSE_Small", ".ComA");
 
@@ -63,8 +65,9 @@ namespace IJPSystem.Tests
             Assert.True(File.Exists(e.BasePath + ".ComA"));
         }
 
+        // Import 는 고른 파일이 ComB 여도 짝을 모두 가져온다
         [Fact]
-        public void Import_는_고른_파일이_ComB_여도_짝을_모두_가져온다()
+        public void Import_ComBSelected_ImportsWholePair()
         {
             string src = Path.Combine(Path.GetTempPath(), "ijp_src_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(src);
@@ -83,8 +86,9 @@ namespace IJPSystem.Tests
             finally { Directory.Delete(src, recursive: true); }
         }
 
+        // Import 는 같은 이름이 있으면 덮어쓰지 않고 새 이름을 만든다
         [Fact]
-        public void Import_는_같은_이름이_있으면_덮어쓰지_않고_새_이름을_만든다()
+        public void Import_NameExists_CreatesNewNameInsteadOfOverwrite()
         {
             Make("겹침", ".ComA");
 
@@ -102,8 +106,9 @@ namespace IJPSystem.Tests
             finally { Directory.Delete(src, recursive: true); }
         }
 
+        // Rename 은 묶음 전체를 옮긴다
         [Fact]
-        public void Rename_은_묶음_전체를_옮긴다()
+        public void Rename_MovesWholeSet()
         {
             Make("옛이름", ".ComA", ".ComB", ".Vst");
             var repo = Repo();
@@ -118,8 +123,9 @@ namespace IJPSystem.Tests
             }
         }
 
+        // Rename 은 짝 하나라도 겹치면 아무것도 바꾸지 않는다
         [Fact]
-        public void Rename_은_짝_하나라도_겹치면_아무것도_바꾸지_않는다()
+        public void Rename_AnyPairConflict_ChangesNothing()
         {
             Make("원본", ".ComA", ".ComB");
             Make("이미있음", ".ComB");            // ComA 는 없지만 ComB 가 이미 있다
@@ -133,8 +139,9 @@ namespace IJPSystem.Tests
             Assert.Equal("이미있음.ComB", File.ReadAllText(Path.Combine(_dir, "이미있음.ComB")));
         }
 
+        // Remove 는 묶음 전체를 지운다
         [Fact]
-        public void Remove_는_묶음_전체를_지운다()
+        public void Remove_DeletesWholeSet()
         {
             Make("지울것", ".ComA", ".ComB", ".Vst");
             Make("남을것", ".ComA");
@@ -146,8 +153,9 @@ namespace IJPSystem.Tests
             Assert.True(File.Exists(Path.Combine(_dir, "남을것.ComA")));
         }
 
+        // MakeDefault 는 표시가 남고 목록에 반영된다
         [Fact]
-        public void MakeDefault_는_표시가_남고_목록에_반영된다()
+        public void MakeDefault_PersistsMarkerAndUpdatesList()
         {
             Make("가", ".ComA");
             Make("나", ".ComA");
@@ -161,8 +169,9 @@ namespace IJPSystem.Tests
             Assert.Equal("나", repo.GetDefault()!.Name);
         }
 
+        // 기본값을 이름 변경하면 표시도 따라간다
         [Fact]
-        public void 기본값을_이름_변경하면_표시도_따라간다()
+        public void RenameDefault_MarkerFollows()
         {
             Make("기본", ".ComA");
             var repo = Repo();
@@ -174,8 +183,9 @@ namespace IJPSystem.Tests
             Assert.Equal("바뀐기본", repo.GetDefault()!.Name);
         }
 
+        // 기본값을 지우면 표시도 사라진다
         [Fact]
-        public void 기본값을_지우면_표시도_사라진다()
+        public void RemoveDefault_MarkerRemoved()
         {
             Make("기본", ".ComA");
             Make("남는것", ".ComA");
@@ -188,8 +198,9 @@ namespace IJPSystem.Tests
             Assert.False(repo.List().Single().IsDefault);
         }
 
+        // 기본값 표시 파일은 파형으로 세지 않는다
         [Fact]
-        public void 기본값_표시_파일은_파형으로_세지_않는다()
+        public void DefaultMarkerFile_NotCountedAsWaveform()
         {
             Make("하나", ".ComA");
             var repo = Repo();
@@ -198,16 +209,18 @@ namespace IJPSystem.Tests
             Assert.Single(repo.List());
         }
 
+        // BaseNameOf 는 파형 확장자만 떼어낸다
         [Theory]
         [InlineData("이름.ComA", "이름")]
         [InlineData("이름.ComB", "이름")]
         [InlineData("26.06.30_test1.ComA", "26.06.30_test1")]   // 이름에 점이 들어간다
         [InlineData("확장자없음", "확장자없음")]
-        public void BaseNameOf_는_파형_확장자만_떼어낸다(string fileName, string expected)
+        public void BaseNameOf_StripsOnlyWaveformExtension(string fileName, string expected)
             => Assert.Equal(expected, WaveformRepository.BaseNameOf(fileName));
 
+        // SanitizeName 은 파일명에 못 쓰는 문자를 바꾼다
         [Fact]
-        public void SanitizeName_은_파일명에_못_쓰는_문자를_바꾼다()
+        public void SanitizeName_ReplacesInvalidFileNameChars()
         {
             Assert.Equal("a_b", WaveformRepository.SanitizeName("a/b"));
             Assert.Equal("Untitled", WaveformRepository.SanitizeName("   "));

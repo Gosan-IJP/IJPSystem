@@ -146,8 +146,9 @@ namespace IJPSystem.Tests
 
         // ── 원점 ───────────────────────────────────────────────────────────
 
+        // T 원점은 Y 가 끝난 뒤에 시작하고 다른 축은 나란히 돈다
         [Fact]
-        public async Task T_원점은_Y_가_끝난_뒤에_시작하고_다른_축은_나란히_돈다()
+        public async Task HomeAll_TStartsAfterY_OthersRunInParallel()
         {
             var motion = Create("X", "Y", "T");
 
@@ -159,8 +160,9 @@ namespace IJPSystem.Tests
 
         // ── 포인트 이동의 Z 순서 ───────────────────────────────────────────
 
+        // GLASS ALIGN 에서는 나머지 축이 선 뒤에 Z 를 움직인다
         [Fact]
-        public async Task GLASS_ALIGN_에서는_나머지_축이_선_뒤에_Z_를_움직인다()
+        public async Task GlassAlign_MovesZAfterOtherAxesStop()
         {
             var motion = Create("X", "Y", "Z");
             _recipe.Points[PointNames.GlassAlign] = new() { ["X AXIS"] = 10, ["Y AXIS"] = 20, ["Z AXIS"] = 5 };
@@ -171,8 +173,9 @@ namespace IJPSystem.Tests
             Assert.True(IndexOf("inpos Y") < IndexOf("move Z"));
         }
 
+        // 다른 포인트는 Z 도 같이 출발한다
         [Fact]
-        public async Task 다른_포인트는_Z_도_같이_출발한다()
+        public async Task OtherPoints_StartZTogether()
         {
             var motion = Create("X", "Z");
             _recipe.Points[PointNames.Ready] = new() { ["X AXIS"] = 10, ["Z AXIS"] = 5 };
@@ -182,8 +185,9 @@ namespace IJPSystem.Tests
             Assert.True(IndexOf("move Z") < IndexOf("inpos X"), "READY 는 Z 를 기다리게 하지 않는다(사이클 시간)");
         }
 
+        // Z 먼저 이동은 Z 가 선 뒤에 나머지를 움직인다
         [Fact]
-        public async Task Z_먼저_이동은_Z_가_선_뒤에_나머지를_움직인다()
+        public async Task ZFirst_MovesOthersAfterZStops()
         {
             var motion = Create("X", "Y", "Z");
             _recipe.Points[PointNames.Ready] = new() { ["X AXIS"] = 10, ["Y AXIS"] = 20, ["Z AXIS"] = 0 };
@@ -194,8 +198,9 @@ namespace IJPSystem.Tests
             Assert.True(IndexOf("inpos Z") < IndexOf("move Y"));
         }
 
+        // Z 먼저 이동에서 Z 가 못 서면 나머지는 움직이지 않는다
         [Fact]
-        public async Task Z_먼저_이동에서_Z_가_못_서면_나머지는_움직이지_않는다()
+        public async Task ZFirst_ZFails_OthersDoNotMove()
         {
             var motion = Create("X", "Z");
             _recipe.Points[PointNames.Ready] = new() { ["X AXIS"] = 10, ["Z AXIS"] = 0 };
@@ -209,8 +214,9 @@ namespace IJPSystem.Tests
 
         // ── 프로파일 ───────────────────────────────────────────────────────
 
+        // 적용된 레시피의 프로파일로 움직이고 인쇄는 Printing 을 쓴다
         [Fact]
-        public async Task 적용된_레시피의_프로파일로_움직이고_인쇄는_Printing_을_쓴다()
+        public async Task Move_UsesAppliedRecipeProfile_PrintUsesPrinting()
         {
             var motion = Create("X");
             _recipe.Points["P"] = new() { ["X AXIS"] = 10 };
@@ -226,8 +232,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>속도 0 으로 명령하면 드라이브가 안 움직이는데 InPosition 은 통과한다 — "안 움직이고 완료".</summary>
+        // 속도가 0 이면 안전 최소값으로 보정하고 경고한다
         [Fact]
-        public async Task 속도가_0_이면_안전_최소값으로_보정하고_경고한다()
+        public async Task ZeroSpeed_ClampsToSafeMinimumAndWarns()
         {
             var motion = Create("X");
             _recipe.Points["P"] = new() { ["X AXIS"] = 10 };
@@ -241,8 +248,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>예전(AxisViewModel.MoveAsync)과 같이 드라이버 예외는 로그로만 남고, 도달 판정은 InPosition 이 한다.</summary>
+        // 드라이버 예외는 로그로 남기고 던지지 않는다
         [Fact]
-        public async Task 드라이버_예외는_로그로_남기고_던지지_않는다()
+        public async Task DriverException_IsLoggedNotThrown()
         {
             var motion = Create("X");
             _recipe.Points["P"] = new() { ["X AXIS"] = 10 };
@@ -255,8 +263,9 @@ namespace IJPSystem.Tests
             Assert.Contains(_logs, l => l.Level == LogLevel.Warning && l.Msg.Contains("InPos미달"));
         }
 
+        // 사용 축이 없는 포인트는 경고만 하고 움직이지 않는다
         [Fact]
-        public async Task 사용_축이_없는_포인트는_경고만_하고_움직이지_않는다()
+        public async Task PointWithoutEnabledAxes_WarnsAndDoesNotMove()
         {
             var motion = Create("X");
 
@@ -268,8 +277,9 @@ namespace IJPSystem.Tests
 
         // ── 서보 ───────────────────────────────────────────────────────────
 
+        // 서보가 안 켜진 축이 있으면 그 축 이름으로 실패한다
         [Fact]
-        public async Task 서보가_안_켜진_축이_있으면_그_축_이름으로_실패한다()
+        public async Task ServoOffAxis_FailsWithAxisName()
         {
             var motion = Create("X", "Y");
             _driver.NoServoAxes.Add("Y");
@@ -281,8 +291,9 @@ namespace IJPSystem.Tests
 
         // ── 기타 ───────────────────────────────────────────────────────────
 
+        // 포인트 좌표는 짧은 축 이름으로도 찾는다
         [Fact]
-        public void 포인트_좌표는_짧은_축_이름으로도_찾는다()
+        public void PointPosition_FoundByShortAxisName()
         {
             var motion = Create("X");
             _recipe.Points[PointNames.PrintOrigin] = new() { ["X AXIS"] = 12.5 };
@@ -292,8 +303,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>축 화면 진행률용 — 상대 이동도 절대 목표로 알려야 막대가 맞게 찬다.</summary>
+        // 이동 알림은 절대 목표로 보낸다
         [Fact]
-        public async Task 이동_알림은_절대_목표로_보낸다()
+        public async Task MoveNotification_SendsAbsoluteTarget()
         {
             var motion = Create("X");
             _driver.S("X").CurrentPos = 100;

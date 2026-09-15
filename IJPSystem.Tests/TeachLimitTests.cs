@@ -22,31 +22,35 @@ namespace IJPSystem.Tests
             TeachLimit = new TeachLimitConfig { Min = min, Max = max },
         };
 
+        // 범위 안이면 통과
         [Theory]
         [InlineData(0)]      // 하한 경계는 포함
         [InlineData(15)]
         [InlineData(30)]     // 상한 경계는 포함
-        public void 범위_안이면_통과(double pos)
+        public void InRange_Passes(double pos)
             => Assert.True(T(0, 30).IsWithinTeachLimit(pos));
 
+        // 범위 밖이면 거부
         [Theory]
         [InlineData(-0.001)]
         [InlineData(-5)]
         [InlineData(30.001)]
         [InlineData(90)]
-        public void 범위_밖이면_거부(double pos)
+        public void OutOfRange_Rejected(double pos)
             => Assert.False(T(0, 30).IsWithinTeachLimit(pos));
 
+        // 범위 미설정 축은 어디든 통과
         [Fact]
-        public void 범위_미설정_축은_어디든_통과()
+        public void NoRangeAxis_AlwaysPasses()
         {
             var axis = new AxisDeviceInfo { AxisNo = "X", Name = "X AXIS", Unit = "mm" };
             Assert.True(axis.IsWithinTeachLimit(-99999));
             Assert.True(axis.IsWithinTeachLimit(99999));
         }
 
+        // 한쪽만 설정하면 그쪽만 막는다
         [Fact]
-        public void 한쪽만_설정하면_그쪽만_막는다()
+        public void OneSidedRange_BlocksOnlyThatSide()
         {
             var onlyMax = T(null, 30);
             Assert.True(onlyMax.IsWithinTeachLimit(-1000));   // 하한 없음
@@ -57,8 +61,9 @@ namespace IJPSystem.Tests
             Assert.True(onlyMin.IsWithinTeachLimit(1000));    // 상한 없음
         }
 
+        // 표기는 단위까지 붙여 안내문에 그대로 쓴다
         [Fact]
-        public void 표기는_단위까지_붙여_안내문에_그대로_쓴다()
+        public void Text_IncludesUnitForMessage()
         {
             Assert.Equal("0~30deg", T(0, 30).TeachLimitText);
             Assert.Equal("-∞~30deg", T(null, 30).TeachLimitText);
@@ -75,15 +80,17 @@ namespace IJPSystem.Tests
              new Dictionary<string, double> { ["X AXIS"] = 9999, ["T AXIS"] = tDeg },
              new Dictionary<string, bool>   { ["X AXIS"] = true, ["T AXIS"] = tUsed });
 
+        // 범위 안이면 저장을 막지 않는다
         [Fact]
-        public void 범위_안이면_저장을_막지_않는다()
+        public void InRange_DoesNotBlockSave()
         {
             var bad = TeachLimitCheck.Find(new[] { Point("PRINT", 30) }, new[] { X, T(0, 30) });
             Assert.Empty(bad);
         }
 
+        // 범위 밖이면 어느 포인트의 어느 축인지 알려준다
         [Fact]
-        public void 범위_밖이면_어느_포인트의_어느_축인지_알려준다()
+        public void OutOfRange_ReportsPointAndAxis()
         {
             var bad = TeachLimitCheck.Find(new[] { Point("PRINT", 45) }, new[] { X, T(0, 30) });
 
@@ -94,23 +101,26 @@ namespace IJPSystem.Tests
             Assert.Contains("0~30deg", v.ToString());
         }
 
+        // 제한 없는 축은 아무리 커도 통과
         [Fact]
-        public void 제한_없는_축은_아무리_커도_통과()
+        public void UnlimitedAxis_AnyValuePasses()
         {
             // X 는 9999mm 지만 TeachLimit 이 없다 — 잡히면 안 된다.
             var bad = TeachLimitCheck.Find(new[] { Point("PRINT", 10) }, new[] { X, T(0, 30) });
             Assert.Empty(bad);
         }
 
+        // 사용 안 함으로 꺼 둔 축은 검사하지 않는다
         [Fact]
-        public void 사용_안_함으로_꺼_둔_축은_검사하지_않는다()
+        public void DisabledAxis_NotChecked()
         {
             var bad = TeachLimitCheck.Find(new[] { Point("PRINT", 45, tUsed: false) }, new[] { X, T(0, 30) });
             Assert.Empty(bad);
         }
 
+        // 여러 포인트가 걸리면 전부 모은다
         [Fact]
-        public void 여러_포인트가_걸리면_전부_모은다()
+        public void MultipleViolations_AllCollected()
         {
             var bad = TeachLimitCheck.Find(
                 new[] { Point("HOME", -1), Point("PRINT", 45), Point("PURGE", 15) },
@@ -120,8 +130,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { "HOME", "PRINT" }, bad.Select(v => v.PointName));
         }
 
+        // 안내문은 넘치면 나머지 건수로 접는다
         [Fact]
-        public void 안내문은_넘치면_나머지_건수로_접는다()
+        public void Message_CollapsesOverflowIntoCount()
         {
             var points = Enumerable.Range(0, 10).Select(i => Point($"P{i}", 45));
             var bad = TeachLimitCheck.Find(points, new[] { T(0, 30) });
@@ -138,8 +149,9 @@ namespace IJPSystem.Tests
         /// <para>정렬 보정은 양쪽으로 간다 — 한쪽만 허용하면 티칭 값을 0 에 둔 순간
         /// 음의 보정을 저장할 수 없게 된다(2026-08-25).</para>
         /// </summary>
+        // MotorConfig 의 T축은 양쪽 10도
         [Fact]
-        public void MotorConfig_의_T축은_양쪽_10도()
+        public void MotorConfigTAxis_IsPlusMinus10Deg()
         {
             // bin 깊이를 세어 ".." 를 쌓으면 폴더 구조가 바뀔 때 조용히 건너뛰는 테스트가 된다.
             // 위로 훑어 찾고, 못 찾으면 실패시킨다.

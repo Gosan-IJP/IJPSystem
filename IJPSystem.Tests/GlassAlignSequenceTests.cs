@@ -83,8 +83,9 @@ namespace IJPSystem.Tests
 
         // ── 순서 ─────────────────────────────────────────────────────────
 
+        // 단계는 번호가 비지도 겹치지도 않는다
         [Fact]
-        public void 단계는_번호가_비지도_겹치지도_않는다()
+        public void StepNumbers_NoGapsNoDuplicates()
         {
             var steps = Steps(new FakeAlign());
 
@@ -92,8 +93,9 @@ namespace IJPSystem.Tests
             Assert.Equal(steps.Count, steps.Select(s => s.Name).Distinct().Count());
         }
 
+        // 마크는 이동한 뒤에 찍는다
         [Fact]
-        public void 마크는_이동한_뒤에_찍는다()
+        public void Mark_GrabbedAfterMove()
         {
             // 찍고 나서 옮기면 두 장이 같은 자리가 되어 각도가 0 으로 나온다.
             var names = Steps(new FakeAlign()).Select(s => s.Name).ToList();
@@ -103,8 +105,9 @@ namespace IJPSystem.Tests
             Assert.True(names.IndexOf("Step_GlassAlign_Mark2MoveDone") < names.IndexOf("Step_GlassAlign_Mark2Find"));
         }
 
+        // 회전을 고친 뒤에 마크1로 돌아가 평행이동을 고친다
         [Fact]
-        public void 회전을_고친_뒤에_마크1로_돌아가_평행이동을_고친다()
+        public void AfterRotation_ReturnsToMark1ForTranslation()
         {
             // 이 순서라야 회전 때문에 딸려 나간 이동까지 함께 잡힌다 — 척 회전중심 교정이 필요 없어진다.
             var names = Steps(new FakeAlign()).Select(s => s.Name).ToList();
@@ -115,8 +118,9 @@ namespace IJPSystem.Tests
             Assert.True(names.IndexOf("Step_GlassAlign_Shift")       < names.IndexOf("Step_GlassAlign_Verify"));
         }
 
+        // 측정 순서가 마크1 마크2다
         [Fact]
-        public async Task 측정_순서가_마크1_마크2다()
+        public async Task MeasureOrder_Mark1ThenMark2()
         {
             var fake = new FakeAlign();
             var steps = Steps(fake);
@@ -126,8 +130,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { "MoveMark1", "Measure1", "MoveMark2", "Measure2" }, fake.Calls);
         }
 
+        // 화면 버튼은 마크1로 옮기지 않고 촬상부터 한다
         [Fact]
-        public void 화면_버튼은_마크1로_옮기지_않고_촬상부터_한다()
+        public void ScreenButton_GrabsWithoutMovingToMark1()
         {
             // 화면에서 누르는 사람은 이미 조그로 마크를 렌즈 밑에 놓았다. 거기서 다시
             // GLASS ALIGN 절대 이동을 내면 맞춰 놓은 자리를 티칭값으로 덮어쓴다.
@@ -143,8 +148,9 @@ namespace IJPSystem.Tests
             Assert.Equal(Enumerable.Range(1, screen.Count), screen.Select(s => s.Number));
         }
 
+        // 인쇄 시퀀스는 마크1로 옮기는 단계를 그대로 둔다
         [Fact]
-        public void 인쇄_시퀀스는_마크1로_옮기는_단계를_그대로_둔다()
+        public void PrintSequence_KeepsMoveToMark1()
         {
             // 여기서는 사람이 자리를 잡아 주지 않는다 — 스스로 가야 한다.
             var names = GlassAlignSequence.Embedded(null!, new FakeAlign { IsEnabled = true }, 4)
@@ -154,8 +160,9 @@ namespace IJPSystem.Tests
             Assert.Contains("Step_GlassAlign_Mark1MoveDone", names);
         }
 
+        // 판을 시작할 때 앞 판의 오차를 지운다
         [Fact]
-        public async Task 판을_시작할_때_앞_판의_오차를_지운다()
+        public async Task NewPlate_ClearsPreviousError()
         {
             // 안 지우면 새 글라스의 첫 측정을 앞 글라스의 오차와 견준다.
             var fake = new FakeAlign();
@@ -168,8 +175,9 @@ namespace IJPSystem.Tests
 
         // ── 멈추는 조건 ──────────────────────────────────────────────────
 
+        // 준비가 안 됐으면 움직이기 전에 멈춘다
         [Fact]
-        public async Task 준비가_안_됐으면_움직이기_전에_멈춘다()
+        public async Task NotReady_StopsBeforeMoving()
         {
             // 반쯤 움직인 뒤 멈추면 글라스를 다시 놔야 한다.
             var fake = new FakeAlign { NotReadyReason = "µm/px 교정이 없습니다" };
@@ -182,8 +190,9 @@ namespace IJPSystem.Tests
             Assert.Empty(fake.Calls);          // 아무것도 움직이지 않았다
         }
 
+        // 서비스가 안 꽂혀 있으면 그 사실을 말한다
         [Fact]
-        public async Task 서비스가_안_꽂혀_있으면_그_사실을_말한다()
+        public async Task NoService_SaysSo()
         {
             // 조용히 아무것도 안 하면 "정렬했다"로 읽힌다.
             var steps = Steps(null);
@@ -194,8 +203,9 @@ namespace IJPSystem.Tests
             Assert.Contains("연결되지 않았습니다", ex.Message);
         }
 
+        // 허용 오차 안이면 검증이 통과한다
         [Fact]
-        public async Task 허용_오차_안이면_검증이_통과한다()
+        public async Task WithinTolerance_VerifyPasses()
         {
             var fake = new FakeAlign { VerifyOkFrom = 1 };
             var steps = Steps(fake);
@@ -205,8 +215,9 @@ namespace IJPSystem.Tests
             Assert.Equal(1, fake.VerifyCount);
         }
 
+        // 끝내 못 맞추면 실패로 세운다
         [Fact]
-        public async Task 끝내_못_맞추면_실패로_세운다()
+        public async Task NeverAligned_Fails()
         {
             // 못 맞춘 글라스를 맞춘 것으로 알고 인쇄하면 안 된다.
             var fake = new FakeAlign { VerifyOkFrom = 99 };
@@ -219,8 +230,9 @@ namespace IJPSystem.Tests
         }
 
 
+        // 마지막에 마크2로 다시 가서 각도를 잰다
         [Fact]
-        public void 마지막에_마크2로_다시_가서_각도를_잰다()
+        public void Finally_RemeasuresAngleAtMark2()
         {
             // X·Y 는 기울어진 채로도 맞출 수 있다 — 마크1 만 보고 끝내면
             // T 를 반대로 돌려 두 배로 기울어진 글라스가 "완료"로 나간다.
@@ -234,8 +246,9 @@ namespace IJPSystem.Tests
             Assert.Equal("Step_GlassAlign_VerifyAngle", names[^1]);
         }
 
+        // 회전이 안 펴졌으면 실패로 세운다
         [Fact]
-        public async Task 회전이_안_펴졌으면_실패로_세운다()
+        public async Task RotationNotCorrected_Fails()
         {
             var fake = new FakeAlign { AngleOkFrom = 99 };
             var steps = Steps(fake);
@@ -246,8 +259,9 @@ namespace IJPSystem.Tests
             Assert.Contains("기울", ex.Message);
         }
 
+        // 회전 검증은 찍기 전에 마크2로 옮긴다
         [Fact]
-        public async Task 회전_검증은_찍기_전에_마크2로_옮긴다()
+        public async Task RotationVerify_MovesToMark2BeforeGrab()
         {
             var fake = new FakeAlign();
             var steps = Steps(fake);
@@ -259,8 +273,9 @@ namespace IJPSystem.Tests
 
         // ── 인쇄 시퀀스에 끼워 넣기 ──────────────────────────────────────
 
+        // 미사용이면 인쇄 시퀀스에 정렬 단계가 생기지 않는다
         [Fact]
-        public void 미사용이면_인쇄_시퀀스에_정렬_단계가_생기지_않는다()
+        public void Disabled_NoAlignStepsInPrintSequence()
         {
             // 단계를 내 놓고 안에서 건너뛰면 화면에는 정렬하는 것처럼 보인다.
             var fake = new FakeAlign { IsEnabled = false };
@@ -268,15 +283,17 @@ namespace IJPSystem.Tests
             Assert.Empty(GlassAlignSequence.Embedded(null!, fake, 4));
         }
 
+        // 서비스가 없으면 정렬 단계를 만들지 않는다
         [Fact]
-        public void 서비스가_없으면_정렬_단계를_만들지_않는다()
+        public void NoService_BuildsNoAlignSteps()
         {
             // 레시피 설정을 읽을 길이 없어 켜져 있는지조차 말할 수 없다.
             Assert.Empty(GlassAlignSequence.Embedded(null!, null, 4));
         }
 
+        // 사용이면 번호를 이어받아 단계가 붙는다
         [Fact]
-        public void 사용이면_번호를_이어받아_단계가_붙는다()
+        public void Enabled_StepsAppendedContinuingNumbers()
         {
             var fake = new FakeAlign { IsEnabled = true };
 
@@ -289,8 +306,9 @@ namespace IJPSystem.Tests
             Assert.Equal(Enumerable.Range(4, embedded.Count), embedded.Select(s => s.Number));
         }
 
+        // 오토프린트는 진공 안정화 다음에 정렬한다
         [Fact]
-        public void 오토프린트는_진공_안정화_다음에_정렬한다()
+        public void AutoPrint_AlignsAfterVacuumSettle()
         {
             // 진공으로 붙들기 전에 맞추면 글라스가 밀린다.
             GlassAlignServices.Current = new FakeAlign { IsEnabled = true };
@@ -316,8 +334,9 @@ namespace IJPSystem.Tests
         /// 마크에 맞춰 찍는 것은 오토프린트의 일이다 — 두 시퀀스의 <b>유일한 차이</b>가 이것이라,
         /// 여기가 깨지면 둘이 같아졌거나 플래그가 뒤집힌 것이다.</para>
         /// </summary>
+        // 패턴프린트는 정렬하지 않는다
         [Fact]
-        public void 패턴프린트는_정렬하지_않는다()
+        public void PatternPrint_DoesNotAlign()
         {
             GlassAlignServices.Current = new FakeAlign { IsEnabled = true };   // 레시피가 켜 놓아도
             try
@@ -329,8 +348,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>오토프린트는 인쇄 시작 위치로 가기 <b>전에</b> 정렬한다 — 뒤에 두면 맞춘 자리를 덮어쓴다.</summary>
+        // 오토프린트는 인쇄 시작 위치 이동 앞에서 정렬한다
         [Fact]
-        public void 오토프린트는_인쇄_시작_위치_이동_앞에서_정렬한다()
+        public void AutoPrint_AlignsBeforeMoveToPrintStart()
         {
             GlassAlignServices.Current = new FakeAlign { IsEnabled = true };
             try
@@ -343,8 +363,9 @@ namespace IJPSystem.Tests
             finally { GlassAlignServices.Current = null; }
         }
 
+        // 미사용이면 인쇄 시퀀스 번호가 비지 않는다
         [Fact]
-        public void 미사용이면_인쇄_시퀀스_번호가_비지_않는다()
+        public void Disabled_PrintStepNumbersHaveNoGaps()
         {
             GlassAlignServices.Current = new FakeAlign { IsEnabled = false };
             try
@@ -362,8 +383,9 @@ namespace IJPSystem.Tests
             finally { GlassAlignServices.Current = null; }
         }
 
+        // 사용이어도 인쇄 시퀀스 번호가 이어진다
         [Fact]
-        public void 사용이어도_인쇄_시퀀스_번호가_이어진다()
+        public void Enabled_PrintStepNumbersContinuous()
         {
             GlassAlignServices.Current = new FakeAlign { IsEnabled = true };
             try
@@ -378,8 +400,9 @@ namespace IJPSystem.Tests
             finally { GlassAlignServices.Current = null; }
         }
 
+        // 애니메이션 기준 스텝은 이름으로 찾을 수 있다
         [Fact]
-        public void 애니메이션_기준_스텝은_이름으로_찾을_수_있다()
+        public void AnimationReferenceStep_FoundByName()
         {
             // 대시보드는 "8번이 인쇄" 같은 상수로 돌아갔다. 정렬 16단계를 앞에 넣자 통째로 밀렸다.
             // 이름으로 찾으면 어떤 구성에서도 맞는다 — 그 이름들이 실제로 있는지 여기서 건다.
@@ -423,8 +446,9 @@ namespace IJPSystem.Tests
             }
         }
 
+        // 정렬을 켜면 인쇄 스텝 번호가 밀린다
         [Fact]
-        public void 정렬을_켜면_인쇄_스텝_번호가_밀린다()
+        public void EnablingAlign_ShiftsPrintStepNumbers()
         {
             // 밀리는 것 자체가 정상이다 — 그래서 화면이 번호를 코드에 박으면 안 된다.
             int Print(bool aligning)
@@ -450,8 +474,9 @@ namespace IJPSystem.Tests
         ///
         /// <para>되돌리기 쉬운 한 줄이라(둘 다 "마크1 자리로 간다"로 읽힌다) 규약을 못으로 박아 둔다.</para>
         /// </summary>
+        // 회전 보정 뒤 복귀는 T를 되돌리지 않는다
         [Fact]
-        public async Task 회전_보정_뒤_복귀는_T를_되돌리지_않는다()
+        public async Task ReturnAfterRotation_DoesNotRevertT()
         {
             var fake  = new FakeAlign();
             var steps = Steps(fake);
@@ -462,8 +487,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { "ReturnMark1" }, fake.Calls);
         }
 
+        // 스테이지가 Y로 움직이는 단계는 넷이다
         [Fact]
-        public async Task 스테이지가_Y로_움직이는_단계는_넷이다()
+        public async Task StageYMoveSteps_AreFour()
         {
             // 대시보드 애니메이션이 실측 Y 를 그리는 구간이다. 여기 없는 단계에서 그림이 움직이면
             // 거짓말이고, 여기 있는 단계에서 안 움직이면 멈춘 것처럼 보인다.
@@ -499,8 +525,9 @@ namespace IJPSystem.Tests
             }
         }
 
+        // 자동 인쇄에서 Y 이동 단계의 자리
         [Fact]
-        public void 자동_인쇄에서_Y_이동_단계의_자리()
+        public void AutoPrint_YMoveStepPositions()
         {
             // 번호는 참고용이다(구성이 바뀌면 바뀐다) — 확인하려는 것은 <b>순서</b>다:
             // 정렬 자리 → 마크2 → 마크1 복귀 → 마크2 재확인 → 인쇄 시작 위치.
@@ -526,8 +553,9 @@ namespace IJPSystem.Tests
             finally { GlassAlignServices.Current = null; }
         }
 
+        // 대시보드 기본 스텝번호는 정렬 미사용 구성과 같다
         [Fact]
-        public void 대시보드_기본_스텝번호는_정렬_미사용_구성과_같다()
+        public void DashboardDefaultStepNumbers_MatchAlignDisabled()
         {
             // 화면은 스텝 이름으로 번호를 찾지만, 못 찾으면 코드에 적힌 기본값으로 떨어진다.
             // 그 기본값이 실제 구성과 어긋나면 애니메이션이 조용히 멈춘다 — 실제로 그랬다.
@@ -556,8 +584,9 @@ namespace IJPSystem.Tests
         }
         // ── 시퀀스 목록 ──────────────────────────────────────────────────
 
+        // 시퀀스 목록에 올라가 있다
         [Fact]
-        public void 시퀀스_목록에_올라가_있다()
+        public void RegisteredInSequenceList()
         {
             var def = SequenceRegistry.GetAll().SingleOrDefault(d => d.Id == "GLASS_ALIGN");
 
@@ -566,8 +595,9 @@ namespace IJPSystem.Tests
             Assert.NotEmpty(def.BuildSteps(null!, null!));
         }
 
+        // 모든 단계 이름이 번역 파일에 있다
         [Fact]
-        public void 모든_단계_이름이_번역_파일에_있다()
+        public void AllStepNames_InTranslationFiles()
         {
             // 키가 빠지면 화면에 키 이름이 그대로 뜬다.
             string ko = File.ReadAllText(FindUp(@"IJPSystem.Platform.HMI\Common\Resources\Languages\ko-KR.xaml"));
@@ -601,8 +631,9 @@ namespace IJPSystem.Tests
         private static PixelToStage Cam1125() =>
             PixelToStage.FromMoves(10.0, 10000.0 / 1.125, 0, 10.0, 0, 10000.0 / 1.125)!;
 
+        // 저장한 것을 그대로 읽는다
         [Fact]
-        public void 저장한_것을_그대로_읽는다()
+        public void Saved_ReadsBackUnchanged()
         {
             var k = Cam1125();
             AlignCalibrationStore.Save(
@@ -616,31 +647,35 @@ namespace IJPSystem.Tests
             Assert.Contains("µm/px", back.Note);
         }
 
+        // 파일이 없으면 교정 전이다
         [Fact]
-        public void 파일이_없으면_교정_전이다()
+        public void MissingFile_Uncalibrated()
         {
             // null 이어야 정렬이 "교정 없음"으로 막힌다. 빈 값을 돌려주면 0 배율로 계산해 버린다.
             Assert.Null(AlignCalibrationStore.Load(_path));
         }
 
+        // 깨진 파일도 교정 전으로 본다
         [Fact]
-        public void 깨진_파일도_교정_전으로_본다()
+        public void BrokenFile_Uncalibrated()
         {
             File.WriteAllText(_path, "{ 이건 json 이 아니다");
 
             Assert.Null(AlignCalibrationStore.Load(_path));
         }
 
+        // 값이 0이면 교정 전으로 본다
         [Fact]
-        public void 값이_0이면_교정_전으로_본다()
+        public void ZeroValues_Uncalibrated()
         {
             File.WriteAllText(_path, "{\"Kxu\":0,\"Kxv\":0,\"Kyu\":0,\"Kyv\":0}");
 
             Assert.Null(AlignCalibrationStore.Load(_path));
         }
 
+        // 임시파일을 남기지 않는다
         [Fact]
-        public void 임시파일을_남기지_않는다()
+        public void Save_LeavesNoTempFile()
         {
             AlignCalibrationStore.Save(AlignCalibration.From(Cam1125(), 10, 10, DateTime.Now), _path);
 

@@ -16,8 +16,9 @@ namespace IJPSystem.Tests
         /// 오차 확산의 존재 이유 — 반올림이면 사라질 농도가 점 배치로 남아야 한다.
         /// 중간 회색(128)을 흑백 2단계로 낮추면 절반쯤은 찍혀야 한다.
         /// </summary>
+        // 중간회색을 2단계로 낮추면 평균 농도가 유지된다
         [Fact]
-        public void 중간회색을_2단계로_낮추면_평균_농도가_유지된다()
+        public void MidGray_TwoLevels_KeepsAverageDensity()
         {
             var gray = Fill(32, 32, 128);
 
@@ -28,8 +29,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>반올림이라면 128 → 전부 0 이거나 전부 1 이 된다. 그게 아님을 못 박는다.</summary>
+        // 중간회색은 전부 같은 값이 되지 않는다
         [Fact]
-        public void 중간회색은_전부_같은_값이_되지_않는다()
+        public void MidGray_NotUniform()
         {
             var lv = Halftone.ErrorDiffuse(Fill(16, 16, 128), levels: 2);
 
@@ -37,16 +39,18 @@ namespace IJPSystem.Tests
             Assert.Contains(lv.Cast<byte>(), v => v == 1);
         }
 
+        // 완전한 흰색과 검정은 그대로 간다
         [Fact]
-        public void 완전한_흰색과_검정은_그대로_간다()
+        public void PureWhiteAndBlack_Unchanged()
         {
             Assert.All(Halftone.ErrorDiffuse(Fill(8, 8, 0), 4).Cast<byte>(),   v => Assert.Equal(0, v));
             Assert.All(Halftone.ErrorDiffuse(Fill(8, 8, 255), 4).Cast<byte>(), v => Assert.Equal(3, v));
         }
 
         /// <summary>단계 수를 넘는 값이 나오면 헤드가 못 내는 방울을 요구하게 된다.</summary>
+        // 결과는 항상 단계 범위 안이다
         [Fact]
-        public void 결과는_항상_단계_범위_안이다()
+        public void Result_AlwaysWithinLevels()
         {
             var rnd = new Random(1234);
             var gray = new byte[24, 24];
@@ -58,16 +62,18 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>4단계면 중간 농도가 중간 단계로 — 2단계보다 점이 덜 튄다.</summary>
+        // 다단계에서는 중간농도가 중간단계로 간다
         [Fact]
-        public void 다단계에서는_중간농도가_중간단계로_간다()
+        public void MultiLevel_MidDensityToMidLevel()
         {
             var lv = Halftone.ErrorDiffuse(Fill(16, 16, 85), levels: 4);   // 85/255 = 1/3 → 단계 1
 
             Assert.All(lv.Cast<byte>(), v => Assert.Equal(1, v));
         }
 
+        // 같은 입력은 같은 결과를 준다
         [Fact]
-        public void 같은_입력은_같은_결과를_준다()
+        public void SameInput_SameResult()
         {
             var gray = Fill(16, 16, 100);
 
@@ -75,8 +81,9 @@ namespace IJPSystem.Tests
                          Halftone.ErrorDiffuse(gray, 3).Cast<byte>());
         }
 
+        // 단계가 2보다 작으면 거부한다
         [Fact]
-        public void 단계가_2보다_작으면_거부한다()
+        public void LevelsBelowTwo_Throws()
             => Assert.Throws<ArgumentOutOfRangeException>(() => Halftone.ErrorDiffuse(Fill(4, 4, 0), 1));
 
         private static byte[,] Fill(int h, int w, byte v)
@@ -106,8 +113,9 @@ namespace IJPSystem.Tests
             new() { DropLevels = 2, ScanStepUm = scanStepUm };
 
         /// <summary>컬럼 수 = 사용 노즐 수, 컬럼 순서 = X 순.</summary>
+        // 컬럼은 사용노즐만 X순으로 만들어진다
         [Fact]
-        public void 컬럼은_사용노즐만_X순으로_만들어진다()
+        public void Columns_OnlyEnabledNozzlesInXOrder()
         {
             var layout = Layout();
 
@@ -123,8 +131,9 @@ namespace IJPSystem.Tests
         /// 안 쓰는 노즐이 있어도 <b>그림은 제자리</b>여야 한다.
         /// 노즐 5번은 균일 격자로 나눴다면 3번째 칸이지만, 실제로는 X=338.8µm 자리다.
         /// </summary>
+        // 빠진 노즐이 있어도 남은 노즐은 자기 X의 픽셀을 읽는다
         [Fact]
-        public void 빠진_노즐이_있어도_남은_노즐은_자기_X의_픽셀을_읽는다()
+        public void MissingNozzles_OthersReadOwnXPixel()
         {
             var layout = Layout();
             // 가로로 밝기가 계단인 이미지 — 픽셀 1개 = 84.7µm 이므로 x번째 픽셀 = 노즐 x+1
@@ -143,8 +152,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>세로 스텝은 이미지 높이를 스캔 스텝으로 나눈 만큼.</summary>
+        // 스텝수는 이미지 높이에서 나온다
         [Fact]
-        public void 스텝수는_이미지_높이에서_나온다()
+        public void StepCount_FromImageHeight()
         {
             var layout = Layout();
 
@@ -156,8 +166,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>스캔 스텝을 반으로 줄이면 같은 그림을 두 배 촘촘히 찍는다.</summary>
+        // 스캔스텝이 절반이면 스텝수는 두배
         [Fact]
-        public void 스캔스텝이_절반이면_스텝수는_두배()
+        public void HalfScanStep_DoublesSteps()
         {
             var layout = Layout();
 
@@ -169,8 +180,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>이미지 밖에 있는 노즐은 쏘지 않는다 — 글라스 밖에 잉크를 뿌리면 안 된다.</summary>
+        // 이미지 밖 노즐은 쏘지 않는다
         [Fact]
-        public void 이미지_밖_노즐은_쏘지_않는다()
+        public void NozzleOutsideImage_DoesNotFire()
         {
             var layout = Layout(nozzlesPerRow: 4);          // 노즐 12개, 폭 ≈ 931µm
             var gray = Solid(4, 3);                          // 폭 3픽셀 = 254.1µm 까지만
@@ -188,8 +200,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>사용 노즐이 없으면 빈 지도 — 예외가 아니라 아무것도 안 쏘는 것이 맞다.</summary>
+        // 사용노즐이 없으면 빈 지도
         [Fact]
-        public void 사용노즐이_없으면_빈_지도()
+        public void NoEnabledNozzles_EmptyMap()
         {
             var pat = PrintPatternBuilder.Build(Solid(8, 8), RowOffsetUm, RowOffsetUm,
                                                 Layout(), Array.Empty<int>(), Rip(), out _);
@@ -204,8 +217,9 @@ namespace IJPSystem.Tests
     {
         private static NozzlePosition N(int number, int head, double x) => new(number, head, 0, 0, x);
 
+        // 헤드가 하나면 전부 1
         [Fact]
-        public void 헤드가_하나면_전부_1()
+        public void SingleHead_AllWeightsOne()
         {
             var cols = new List<NozzlePosition> { N(1, 0, 0), N(2, 0, 100), N(3, 0, 200) };
 
@@ -214,8 +228,9 @@ namespace IJPSystem.Tests
             Assert.All(w, v => Assert.Equal(1.0, v, 6));
         }
 
+        // 헤드가 안 겹치면 전부 1
         [Fact]
-        public void 헤드가_안_겹치면_전부_1()
+        public void NonOverlappingHeads_AllWeightsOne()
         {
             var cols = new List<NozzlePosition> { N(1, 0, 0), N(2, 0, 100), N(3, 1, 200), N(4, 1, 300) };
 
@@ -225,8 +240,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>겹치는 구간의 같은 X 에서 두 헤드 가중치를 더하면 1 — 잉크가 두 배가 되지 않는다.</summary>
+        // 겹치는 구간에서 두 헤드 가중치의 합은 1
         [Fact]
-        public void 겹치는_구간에서_두_헤드_가중치의_합은_1()
+        public void OverlapRegion_WeightsSumToOne()
         {
             // 헤드0: 0~300, 헤드1: 100~400 → 100~300 이 겹침. 같은 X 에 양쪽 노즐을 둔다.
             var cols = new List<NozzlePosition>
@@ -244,8 +260,9 @@ namespace IJPSystem.Tests
                 Assert.Equal(1.0, g.Sum(t => w[t.i]), 6);
         }
 
+        // 끄면 섞지 않는다
         [Fact]
-        public void 끄면_섞지_않는다()
+        public void Disabled_NoBlending()
         {
             var cols = new List<NozzlePosition> { N(1, 0, 0), N(2, 0, 200), N(3, 1, 100), N(4, 1, 300) }
                        .OrderBy(c => c.XUm).ToList();

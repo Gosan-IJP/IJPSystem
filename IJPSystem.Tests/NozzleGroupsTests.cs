@@ -15,8 +15,9 @@ namespace IJPSystem.Tests
         // S3200 = 4칩 × 2열 × 400 = 3,200
         private const int Chips = 4, Rows = 2, PerRow = 400, First = 1, Last = 3200;
 
+        // 칩 버튼은 칩 수만큼 나오고 800개씩 맡는다
         [Fact]
-        public void 칩_버튼은_칩_수만큼_나오고_800개씩_맡는다()
+        public void ChipButtons_OnePerChip_800Each()
         {
             var chips = NozzleGroups.ByChip(Chips, Rows, PerRow, First, Last);
 
@@ -25,8 +26,9 @@ namespace IJPSystem.Tests
             Assert.All(chips, g => Assert.Equal(800, g.Nozzles.Count));
         }
 
+        // 칩 버튼은 서로 겹치지 않고 전체를 덮는다
         [Fact]
-        public void 칩_버튼은_서로_겹치지_않고_전체를_덮는다()
+        public void ChipButtons_DisjointAndCoverAll()
         {
             // 겹치면 한 칩을 끌 때 옆 칩까지 꺼지고, 비면 그 노즐은 어느 버튼으로도 못 집는다.
             var all = NozzleGroups.ByChip(Chips, Rows, PerRow, First, Last)
@@ -38,8 +40,9 @@ namespace IJPSystem.Tests
             Assert.Equal(3200, all.Max());
         }
 
+        // 칩1은 1 800 칩2는 801 1600 이다
         [Fact]
-        public void 칩1은_1_800_칩2는_801_1600_이다()
+        public void Chip1Is1To800_Chip2Is801To1600()
         {
             var chips = NozzleGroups.ByChip(Chips, Rows, PerRow, First, Last);
 
@@ -51,8 +54,9 @@ namespace IJPSystem.Tests
             Assert.Equal(3200, chips[3].Nozzles.Last());
         }
 
+        // 열 버튼은 칩마다 흩어진 토막을 모두 모은다
         [Fact]
-        public void 열_버튼은_칩마다_흩어진_토막을_모두_모은다()
+        public void RowButtons_CollectSegmentsAcrossChips()
         {
             // ★ A열은 칩1·2·3·4 에 400개씩 흩어져 있다. 한 토막만 잡으면 그 칩만 켜진다.
             var rows = NozzleGroups.ByRow(Chips, Rows, PerRow, First, Last);
@@ -70,8 +74,9 @@ namespace IJPSystem.Tests
             Assert.DoesNotContain(401, a);    // 401~800 은 칩1의 B열
         }
 
+        // 열 버튼들도 겹치지 않고 전체를 덮는다
         [Fact]
-        public void 열_버튼들도_겹치지_않고_전체를_덮는다()
+        public void RowButtons_DisjointAndCoverAll()
         {
             var all = NozzleGroups.ByRow(Chips, Rows, PerRow, First, Last)
                                   .SelectMany(g => g.Nozzles).ToList();
@@ -80,15 +85,17 @@ namespace IJPSystem.Tests
             Assert.Equal(3200, all.Distinct().Count());
         }
 
+        // 칩 하나면 칩 버튼을 만들지 않는다
         [Fact]
-        public void 칩_하나면_칩_버튼을_만들지_않는다()
+        public void SingleChip_NoChipButtons()
         {
             // 칩이 없는 헤드(S800)에서 "칩1" 하나만 뜨면 [전체] 와 같은 뜻이라 화면만 어지럽다.
             Assert.Empty(NozzleGroups.ByChip(1, 2, 400, 1, 800));
         }
 
+        // 칩이 없어도 열 버튼은 나온다
         [Fact]
-        public void 칩이_없어도_열_버튼은_나온다()
+        public void NoChips_RowButtonsStillPresent()
         {
             // S800 = 2열 × 400.
             var rows = NozzleGroups.ByRow(1, 2, 400, 1, 800);
@@ -98,8 +105,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { 401, 800 }, new[] { rows[1].Nozzles.First(), rows[1].Nozzles.Last() });
         }
 
+        // 설정이 헤드보다 크게 잡혀도 없는 번호를 넣지 않는다
         [Fact]
-        public void 설정이_헤드보다_크게_잡혀도_없는_번호를_넣지_않는다()
+        public void ConfigLargerThanHead_NoNonexistentNumbers()
         {
             // 칩4 × 열2 × 400 = 3200 인데 총 노즐 수가 3000 으로 적혀 있는 경우.
             // 그대로 두면 선택은 되고 토출 단계에서 조용히 빠진다.
@@ -110,8 +118,9 @@ namespace IJPSystem.Tests
             Assert.DoesNotContain(chips[3].Nozzles, n => n > 3000);
         }
 
+        // 시작 번호가 1이 아니어도 따라간다
         [Fact]
-        public void 시작_번호가_1이_아니어도_따라간다()
+        public void NonOneStartNumber_Followed()
         {
             var chips = NozzleGroups.ByChip(2, 2, 100, firstNozzle: 0, lastNozzle: 399);
 
@@ -120,12 +129,13 @@ namespace IJPSystem.Tests
             Assert.Equal(200, chips[1].Nozzles.First());
         }
 
+        // 열 이름은 도면 표기를 따른다
         [Theory]
         [InlineData(0,  "A")]
         [InlineData(1,  "B")]
         [InlineData(25, "Z")]
         [InlineData(26, "27")]   // 26개를 넘으면 숫자로 — 글자가 겹치면 어느 열인지 못 읽는다
-        public void 열_이름은_도면_표기를_따른다(int index, string expected)
+        public void RowNames_FollowDrawing(int index, string expected)
             => Assert.Equal(expected, NozzleGroups.RowName(index));
     }
 }

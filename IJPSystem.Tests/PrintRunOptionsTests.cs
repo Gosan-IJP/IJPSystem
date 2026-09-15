@@ -28,7 +28,7 @@ namespace IJPSystem.Tests
 
         /// <summary>
         /// 단계 <b>모양</b>만 보는 시험에 쓰는 버퍼 번호. 넉넉히 둔다 — 인쇄는 필요한 만큼만 꺼내 쓴다.
-        /// (버퍼가 모자랄 때의 동작은 <c>버퍼가_모자라면_단계를_만들지_않는다</c> 가 따로 본다)
+        /// (버퍼가 모자랄 때의 동작은 <c>InsufficientBuffers_BuildsNoSteps</c> 가 따로 본다)
         /// </summary>
         private static readonly uint[] Buffers = { 1, 2, 3, 4, 5, 6, 7, 8 };
 
@@ -37,8 +37,9 @@ namespace IJPSystem.Tests
 
         // ── Dry Run ──────────────────────────────────────────────────────
 
+        // 드라이런이면 Meteor 단계가 생기지 않는다
         [Fact]
-        public void 드라이런이면_Meteor_단계가_생기지_않는다()
+        public void DryRun_HasNoMeteorSteps()
         {
             var names = Names(new PrintRunOptions { SwathCount = 2, Job = null });
 
@@ -47,8 +48,9 @@ namespace IJPSystem.Tests
             Assert.DoesNotContain("Step_Print_EndJob", names);
         }
 
+        // 드라이런이어도 모션은 그대로 돈다
         [Fact]
-        public void 드라이런이어도_모션은_그대로_돈다()
+        public void DryRun_StillRunsMotion()
         {
             var names = Names(new PrintRunOptions { SwathCount = 2, SwathPitchMm = 120, Job = null });
 
@@ -56,14 +58,16 @@ namespace IJPSystem.Tests
             Assert.Contains("Step_Print_SwathStep", names);
         }
 
+        // Job 이 없으면 드라이런이다
         [Fact]
-        public void Job_이_없으면_드라이런이다()
+        public void NoJob_IsDryRun()
             => Assert.True(new PrintRunOptions().IsDryRun);
 
         // ── Print Run ────────────────────────────────────────────────────
 
+        // 프린트런이면 작업 시작과 끝이 한 번씩이다
         [Fact]
-        public void 프린트런이면_작업_시작과_끝이_한_번씩이다()
+        public void PrintRun_StartsAndEndsJobOnce()
         {
             var names = Names(new PrintRunOptions { SwathCount = 3, Job = new RecordingJob(), BufferIds = Buffers });
 
@@ -77,8 +81,9 @@ namespace IJPSystem.Tests
         /// 자동 생성되므로, 문서를 큐에 넣기 전에 축이 움직이면 이미 지나간 자리에 찍으라는
         /// 명령이 된다. 순서가 뒤집혀도 에러는 나지 않고 그림만 어긋난다.
         /// </summary>
+        // 스와스 데이터가 스캔 이동보다 먼저다
         [Fact]
-        public void 스와스_데이터가_스캔_이동보다_먼저다()
+        public void SwathData_PrecedesScanMove()
         {
             var names = Names(new PrintRunOptions { SwathCount = 1, Job = new RecordingJob(), BufferIds = Buffers });
 
@@ -86,8 +91,9 @@ namespace IJPSystem.Tests
                       < System.Array.IndexOf(names, "Step_Print_Scan"));
         }
 
+        // 작업 시작은 첫 스와스보다 먼저고 종료는 맨 뒤다
         [Fact]
-        public void 작업_시작은_첫_스와스보다_먼저고_종료는_맨_뒤다()
+        public void JobStart_BeforeFirstSwath_JobEnd_Last()
         {
             var names = Names(new PrintRunOptions { SwathCount = 2, Job = new RecordingJob(), BufferIds = Buffers });
 
@@ -96,8 +102,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>한 스와스의 명령은 시작 → 이미지 → 끝 순서로 한 묶음이어야 한다.</summary>
+        // 스와스 한 묶음의 명령 순서가 맞다
         [Fact]
-        public async Task 스와스_한_묶음의_명령_순서가_맞다()
+        public async Task SwathBlock_CommandOrderIsCorrect()
         {
             var job = new RecordingJob();
             var steps = PrintPassSequence.Embedded(null!, null!,
@@ -115,8 +122,9 @@ namespace IJPSystem.Tests
 
         // ── 방향 ─────────────────────────────────────────────────────────
 
+        // 양방향이면 패스마다 방향이 바뀐다
         [Fact]
-        public async Task 양방향이면_패스마다_방향이_바뀐다()
+        public async Task Bidirectional_AlternatesDirectionPerPass()
         {
             var job = new RecordingJob();
             var steps = PrintPassSequence.Embedded(null!, null!,
@@ -130,8 +138,9 @@ namespace IJPSystem.Tests
                                  "StartSwath(FWD)", "SendImage", "EndSwath" }, job.Calls);
         }
 
+        // 단방향이면 늘 정방향이고 복귀 단계가 생긴다
         [Fact]
-        public async Task 단방향이면_늘_정방향이고_복귀_단계가_생긴다()
+        public async Task Unidirectional_AlwaysForwardWithReturnStep()
         {
             var job = new RecordingJob();
             var opts = new PrintRunOptions { SwathCount = 2, Bidirectional = false, Job = job, BufferIds = Buffers };
@@ -194,16 +203,18 @@ namespace IJPSystem.Tests
             return motion.Moves.ToArray();
         }
 
+        // 드라이런은 티칭된 PRINT END 로 간다
         [Fact]
-        public void 드라이런은_티칭된_PRINT_END_로_간다()
+        public void DryRun_MovesToTaughtPrintEnd()
         {
             var moves = ScanMoves(new PrintRunOptions { SwathCount = 1, Job = null });
 
             Assert.Equal(new[] { "Y→PRINT END" }, moves);
         }
 
+        // 프린트런은 패턴 길이만큼 간다
         [Fact]
-        public void 프린트런은_패턴_길이만큼_간다()
+        public void PrintRun_MovesPatternLength()
         {
             var moves = ScanMoves(new PrintRunOptions
             {
@@ -217,8 +228,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>부호가 방향이다 — 티칭이 Y 가 줄어드는 쪽이면 음수로 들어온다.</summary>
+        // 주행 부호가 인쇄 방향을 정한다
         [Fact]
-        public void 주행_부호가_인쇄_방향을_정한다()
+        public void TravelSign_DeterminesPrintDirection()
         {
             var moves = ScanMoves(new PrintRunOptions
             {
@@ -234,8 +246,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>거리로 갔으면 거리로 돌아온다 — 티칭 점으로 돌아가면 간 만큼과 어긋난다.</summary>
+        // 단방향 복귀도 같은 거리로 돌아온다
         [Fact]
-        public void 단방향_복귀도_같은_거리로_돌아온다()
+        public void UnidirectionalReturn_CoversSameDistance()
         {
             var moves = ScanMoves(new PrintRunOptions
             {
@@ -277,8 +290,9 @@ namespace IJPSystem.Tests
                     s.Action(default).GetAwaiter().GetResult();
         }
 
+        // 스와스마다 다른 버퍼가 나간다
         [Fact]
-        public void 스와스마다_다른_버퍼가_나간다()
+        public void EachSwath_SendsDistinctBuffer()
         {
             var job = new BufferRecordingJob();
             RunAll(new PrintRunOptions
@@ -293,8 +307,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new uint[] { 11, 22, 33 }, job.Sent);
         }
 
+        // 인터레이스는 스와스 안에서 먼저 돈다
         [Fact]
-        public void 인터레이스는_스와스_안에서_먼저_돈다()
+        public void Interlace_RunsInsideSwath()
         {
             var job = new BufferRecordingJob();
             RunAll(new PrintRunOptions
@@ -316,8 +331,9 @@ namespace IJPSystem.Tests
         /// 스와스 이동은 인터레이스로 이미 옮겨 온 만큼을 뺀다 — 안 빼면 패스를 돌 때마다
         /// 스와스가 조금씩 오른쪽으로 밀린다.
         /// </summary>
+        // 스와스 이동은 인터레이스 이동을 뺀 거리다
         [Fact]
-        public void 스와스_이동은_인터레이스_이동을_뺀_거리다()
+        public void SwathMove_ExcludesInterlaceOffset()
         {
             var motion = new RecordingMotion();
             RunAll(new PrintRunOptions
@@ -337,8 +353,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>버퍼가 모자라면 <b>돌기 전에</b> 막는다 — 도중에 멈추면 반만 찍힌 글라스가 남는다.</summary>
+        // 버퍼가 모자라면 단계를 만들지 않는다
         [Fact]
-        public void 버퍼가_모자라면_단계를_만들지_않는다()
+        public void InsufficientBuffers_BuildsNoSteps()
         {
             var ex = Assert.Throws<System.InvalidOperationException>(() =>
                 PrintPassSequence.Embedded(null!, null!, new PrintRunOptions
@@ -353,8 +370,9 @@ namespace IJPSystem.Tests
 
         // ── 번호 ─────────────────────────────────────────────────────────
 
+        // 번호는 받은 자리에서 이어진다
         [Fact]
-        public void 번호는_받은_자리에서_이어진다()
+        public void StepNumbers_ContinueFromGivenStart()
         {
             var steps = PrintPassSequence.Embedded(null!, null!,
                 new PrintRunOptions { SwathCount = 2, Job = new RecordingJob(), BufferIds = Buffers }, 10);

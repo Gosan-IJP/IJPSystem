@@ -23,8 +23,9 @@ namespace IJPSystem.Tests
 
         private void Write(string name, string text) => File.WriteAllText(Path.Combine(_dir, name), text);
 
+        // 배열 원소는 이름표로 적고 주석 키는 뺀다
         [Fact]
-        public void 배열_원소는_이름표로_적고_주석_키는_뺀다()
+        public void ArrayItems_LabeledByName_CommentKeysOmitted()
         {
             Write("MotorConfig.json", """
             {
@@ -43,8 +44,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>SimulationMode=1 이면 실장비가 가짜로 움직인다 — ini 값도 반드시 보여야 한다.</summary>
+        // ini 의 시뮬레이션 모드가 보인다
         [Fact]
-        public void ini_의_시뮬레이션_모드가_보인다()
+        public void ShowsIniSimulationMode()
         {
             Write("ComiEcatLibCfg.ini", "; 주석\n[LIB_TUNES]\nEmbeddedMode   = 1\nSimulationMode = 0 ; 실장\n");
 
@@ -55,8 +57,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>앱이 읽지 않는 호기 사본이 들어가면 "이 값으로 돌았다" 로 잘못 읽힌다.</summary>
+        // 호기 사본은 넣지 않는다
         [Fact]
-        public void 호기_사본은_넣지_않는다()
+        public void ExcludesPerMachineCopies()
         {
             Write("MeniscusConfig.json",      """{ "ComPort": "COM8" }""");
             Write("MeniscusConfig_11호기.json", """{ "ComPort": "COM10" }""");
@@ -68,8 +71,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>내용이 바뀌면 이름·크기가 같아도 지문이 달라져야 두 날의 로그를 견줄 수 있다.</summary>
+        // 내용이 바뀌면 지문이 바뀐다
         [Fact]
-        public void 내용이_바뀌면_지문이_바뀐다()
+        public void ContentChange_ChangesFingerprint()
         {
             Write("A.json", """{ "UnitId": 1 }""");
             string first = ConfigSnapshot.Lines(_dir).Single(l => l.StartsWith("[CONFIG] A.json ·"));
@@ -81,8 +85,9 @@ namespace IJPSystem.Tests
             Assert.NotEqual(Hash(first), Hash(second));
         }
 
+        // 깨진 JSON 이어도 나머지는 남긴다
         [Fact]
-        public void 깨진_JSON_이어도_나머지는_남긴다()
+        public void BrokenJson_KeepsOthers()
         {
             Write("Broken.json", "{ \"ComPort\": ");
             Write("Good.json",   """{ "ComPort": "COM7" }""");
@@ -93,8 +98,9 @@ namespace IJPSystem.Tests
             Assert.Contains(lines, l => l.Contains("ComPort=COM7"));
         }
 
+        // 폴더가 없으면 예외 대신 한 줄로 알린다
         [Fact]
-        public void 폴더가_없으면_예외_대신_한_줄로_알린다()
+        public void MissingFolder_ReportsOneLineInsteadOfThrow()
         {
             var lines = ConfigSnapshot.Lines(Path.Combine(_dir, "없는폴더"));
 

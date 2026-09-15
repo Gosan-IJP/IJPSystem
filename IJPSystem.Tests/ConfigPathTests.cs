@@ -14,21 +14,24 @@ namespace IJPSystem.Tests
     /// </summary>
     public class ConfigPathTests
     {
+        // 비어 있으면 예전 파일명을 찾는다
         [Fact]
-        public void 비어_있으면_예전_파일명을_찾는다()
+        public void Empty_UsesLegacyFileName()
         {
             string p = PathUtils.ResolveConfigPath("", "PrintEngine.cfg");
 
             Assert.EndsWith(Path.Combine("Config", "PrintEngine.cfg"), p);
         }
 
+        // 공백만 있어도 비어 있는 것으로 본다
         [Fact]
-        public void 공백만_있어도_비어_있는_것으로_본다()
+        public void Whitespace_TreatedAsEmpty()
             => Assert.Equal(PathUtils.ResolveConfigPath(null, "PrintEngine.cfg"),
                             PathUtils.ResolveConfigPath("   ", "PrintEngine.cfg"));
 
+        // 절대 경로는 그대로 쓴다
         [Fact]
-        public void 절대_경로는_그대로_쓴다()
+        public void AbsolutePath_UsedAsIs()
         {
             // 제어 PC 는 Meteor 설치 폴더를 그대로 가리킨다.
             const string abs = @"C:\Users\Public\Documents\Meteor\Config\PccE\DefaultEpsonS3200_PccE.cfg";
@@ -36,18 +39,20 @@ namespace IJPSystem.Tests
             Assert.Equal(abs, PathUtils.ResolveConfigPath(abs, "PrintEngine.cfg"));
         }
 
+        // 상대 경로는 Config 폴더 기준이다
         [Fact]
-        public void 상대_경로는_Config_폴더_기준이다()
+        public void RelativePath_ResolvedFromConfigFolder()
         {
             string p = PathUtils.ResolveConfigPath("PccE/DefaultEpsonS3200_PccE.cfg", "PrintEngine.cfg");
 
             Assert.EndsWith(Path.Combine("Config", "PccE", "DefaultEpsonS3200_PccE.cfg"), p);
         }
 
+        // Config 를 적어도 두 번 붙지 않는다
         [Theory]
         [InlineData(@"Config\PccE\x.cfg")]
         [InlineData("Config/PccE/x.cfg")]
-        public void Config_를_적어도_두_번_붙지_않는다(string configured)
+        public void ConfigPrefix_NotDoubled(string configured)
         {
             // "Config\Config\PccE\x.cfg" 가 되면 파일을 못 찾고, 화면에는 그럴듯한 경로가 뜬다.
             string p = PathUtils.ResolveConfigPath(configured, "PrintEngine.cfg");

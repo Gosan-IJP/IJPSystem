@@ -11,22 +11,25 @@ namespace IJPSystem.Tests
     /// </summary>
     public class HeadVoltageScaleTests
     {
+        // 보정률은 파형배율로 바뀐다
         [Theory]
         [InlineData(  0.0, 1.00)]
         [InlineData( 25.0, 1.25)]
         [InlineData(-25.0, 0.75)]
         [InlineData( 10.0, 1.10)]
-        public void 보정률은_파형배율로_바뀐다(double percent, double expected)
+        public void Percent_ConvertsToWaveformScale(double percent, double expected)
             => Assert.Equal(expected, HeadVoltageScale.ToCoefficient(percent), 6);
 
+        // 화면 범위 밖은 잘린다
         [Theory]
         [InlineData( 500.0,  25.0)]
         [InlineData(-500.0, -25.0)]
-        public void 화면_범위_밖은_잘린다(double percent, double expected)
+        public void OutOfScreenRange_IsClamped(double percent, double expected)
             => Assert.Equal(expected, HeadVoltageScale.ClampPercent(percent), 6);
 
+        // 배율은 메테오 허용범위를 벗어나지 않는다
         [Fact]
-        public void 배율은_메테오_허용범위를_벗어나지_않는다()
+        public void Scale_StaysInMeteorRange()
         {
             // 화면 범위를 나중에 넓혀도 헤드로는 [0.5, 1.5] 밖이 넘어가지 않아야 한다.
             foreach (double p in new[] { -1000.0, -25.0, 0.0, 25.0, 1000.0 })
@@ -36,31 +39,36 @@ namespace IJPSystem.Tests
             }
         }
 
+        // 램프는 목표에서 정확히 끝난다
         [Fact]
-        public void 램프는_목표에서_정확히_끝난다()
+        public void Ramp_EndsExactlyAtTarget()
         {
             var path = HeadVoltageScale.Ramp(0, 12, 5);
             Assert.Equal(new[] { 5.0, 10.0, 12.0 }, path);
         }
 
+        // 램프는 내려갈 때도 목표를 지나치지 않는다
         [Fact]
-        public void 램프는_내려갈_때도_목표를_지나치지_않는다()
+        public void RampDown_DoesNotOvershoot()
         {
             var path = HeadVoltageScale.Ramp(10, -10, 6);
             Assert.Equal(-10.0, path[^1], 6);
             Assert.All(path, v => Assert.InRange(v, -10.0, 10.0));
         }
 
+        // 걸음이 0이면 한번에 간다
         [Fact]
-        public void 걸음이_0이면_한번에_간다()
+        public void ZeroStep_JumpsDirectly()
             => Assert.Equal(new[] { 20.0 }, HeadVoltageScale.Ramp(0, 20, 0));
 
+        // 같은 값이면 한 걸음만 낸다
         [Fact]
-        public void 같은_값이면_한_걸음만_낸다()
+        public void SameValue_YieldsSingleStep()
             => Assert.Equal(new[] { 7.0 }, HeadVoltageScale.Ramp(7, 7, 5));
 
+        // 램프 중간값도 범위 안이다
         [Fact]
-        public void 램프_중간값도_범위_안이다()
+        public void RampIntermediateValues_InRange()
         {
             // 시작점이 범위 밖이어도 첫 걸음부터 안쪽이어야 한다.
             var path = HeadVoltageScale.Ramp(999, -999, 7);
@@ -71,8 +79,9 @@ namespace IJPSystem.Tests
     /// <summary>가상 경로 — 값을 기억만 하고 보내지 않는다.</summary>
     public class VirtualHeadVoltageTests
     {
+        // 가상은 항상 걸 수 있고 값을 기억한다
         [Fact]
-        public void 가상은_항상_걸_수_있고_값을_기억한다()
+        public void Virtual_AlwaysAppliesAndRemembers()
         {
             var v = new Platform.Infrastructure.Devices.PrintHead.VirtualHeadVoltage();
             Assert.True(v.IsAvailable);
@@ -82,8 +91,9 @@ namespace IJPSystem.Tests
             Assert.Equal(12.5, v.AppliedPercent, 6);
         }
 
+        // 가상도 범위 밖은 잘린다
         [Fact]
-        public void 가상도_범위_밖은_잘린다()
+        public void Virtual_ClampsOutOfRange()
         {
             var v = new Platform.Infrastructure.Devices.PrintHead.VirtualHeadVoltage();
             v.Apply(80);
@@ -94,16 +104,18 @@ namespace IJPSystem.Tests
     /// <summary>실물 경로 — 헤드가 없으면 조용히 넘어가지 않고 이유를 말한다.</summary>
     public class MeteorHeadVoltageTests
     {
+        // 헤드가 설정되지 않았으면 걸 수 없다
         [Fact]
-        public void 헤드가_설정되지_않았으면_걸_수_없다()
+        public void NoHeadConfigured_CannotApply()
         {
             var hv = new Platform.Infrastructure.Devices.PrintHead.MeteorHeadVoltage(status: null);
             Assert.False(hv.IsAvailable);
             Assert.NotNull(hv.NotReadyReason);
         }
 
+        // 못 걸면 던진다 조용히 넘어가지 않는다
         [Fact]
-        public void 못_걸면_던진다_조용히_넘어가지_않는다()
+        public void ApplyFailure_ThrowsInsteadOfSilent()
         {
             var hv = new Platform.Infrastructure.Devices.PrintHead.MeteorHeadVoltage(status: null);
             var ex = Assert.Throws<InvalidOperationException>(() => hv.Apply(10));

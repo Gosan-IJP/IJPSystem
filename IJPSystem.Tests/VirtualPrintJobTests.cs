@@ -17,8 +17,9 @@ namespace IJPSystem.Tests
     /// </summary>
     public class VirtualPrintJobTests
     {
+        // 스캔 인쇄 명령 순서를 그대로 남긴다
         [Fact]
-        public void 스캔_인쇄_명령_순서를_그대로_남긴다()
+        public void RecordsScanPrintCommandOrder()
         {
             var job = new VirtualPrintJob();
 
@@ -35,8 +36,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>인자까지 남겨야 대조가 된다 — 이름만으로는 방향·버퍼를 못 본다.</summary>
+        // 명령에 인자가 함께 남는다
         [Fact]
-        public void 명령에_인자가_함께_남는다()
+        public void RecordsCommandArguments()
         {
             var job = new VirtualPrintJob();
 
@@ -55,8 +57,9 @@ namespace IJPSystem.Tests
         /// 이 구현을 넣은 목적 그 자체 — 하드웨어 없이 <b>스와스 데이터가 이동보다 먼저</b>인지
         /// 본다. 실제 시퀀스를 돌려 확인한다.
         /// </summary>
+        // 가상 헤드로도 인쇄 단계가 만들어진다
         [Fact]
-        public void 가상_헤드로도_인쇄_단계가_만들어진다()
+        public void VirtualHead_BuildsPrintSteps()
         {
             var job = new VirtualPrintJob();
             var steps = PrintPassSequence.Embedded(null!, null!, new PrintRunOptions
@@ -80,8 +83,9 @@ namespace IJPSystem.Tests
         /// 가상 전송기는 버퍼 번호를 <b>내준다</b> — 그래야 Print Run 이 끝까지 돈다.
         /// 대신 엔진 번호(1·2…)와 헷갈릴 수 없는 값이어야 한다.
         /// </summary>
+        // 가상 전송기의 버퍼번호는 엔진과 헷갈리지 않는다
         [Fact]
-        public void 가상_전송기의_버퍼번호는_엔진과_헷갈리지_않는다()
+        public void VirtualSender_BufferIdsDistinctFromEngine()
         {
             var d = new VirtualPrintDataDownloader();
 
@@ -99,8 +103,9 @@ namespace IJPSystem.Tests
         /// 장 수만큼 번호를 내준다 — 실물과 개수가 같아야 인쇄가 같은 경로를 탄다.
         /// 하나만 주면 가상에서만 다른 길로 가서 시험이 헛돈다.
         /// </summary>
+        // 가상 전송기는 장 수만큼 번호를 준다
         [Fact]
-        public void 가상_전송기는_장_수만큼_번호를_준다()
+        public void VirtualSender_IssuesIdPerSheet()
         {
             var d = new VirtualPrintDataDownloader();
 
@@ -114,8 +119,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>헤드 없는 구성(None)은 그대로 막혀야 한다 — 가상과 갈라 둔 이유다.</summary>
+        // 헤드 없는 구성은 버퍼번호를 내주지 않는다
         [Fact]
-        public void 헤드_없는_구성은_버퍼번호를_내주지_않는다()
+        public void NoHeadConfig_IssuesNoBufferIds()
         {
             var d = new NullPrintDataDownloader();
 

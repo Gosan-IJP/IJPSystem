@@ -46,8 +46,9 @@ namespace IJPSystem.Tests
         /// <summary>등록: 장면에서 마크 주변을 잘라 패턴으로 삼는다(화면의 ROI 드래그와 같다).</summary>
         private static GrayImage Template(GrayImage scene, int x, int y) => scene.Crop(x - 6, y - 6, 44, 34);
 
+        // 같은 자리를 그대로 찾는다
         [Fact]
-        public void 같은_자리를_그대로_찾는다()
+        public void FindsSameLocation()
         {
             var scene = Scene(150, 120);
             var templ = Template(scene, 150, 120);
@@ -60,11 +61,12 @@ namespace IJPSystem.Tests
             Assert.Equal(120 - 6 + (34 - 1) / 2.0, m.CenterY, 1);
         }
 
+        // 옮겨진 만큼 그대로 나온다
         [Theory]
         [InlineData(40, 25)]
         [InlineData(-35, 18)]
         [InlineData(70, -40)]
-        public void 옮겨진_만큼_그대로_나온다(int dx, int dy)
+        public void ReturnsExactShift(int dx, int dy)
         {
             // 정렬은 이 차이가 곧 이동량이다 — 부호가 뒤집히면 반대로 움직인다.
             var reference = Scene(150, 120);
@@ -79,8 +81,9 @@ namespace IJPSystem.Tests
             Assert.Equal(dy, b.CenterY - a.CenterY, 1);
         }
 
+        // 밝기가 변해도 찾는다
         [Fact]
-        public void 밝기가_변해도_찾는다()
+        public void FindsDespiteBrightnessChange()
         {
             // 조명을 올리거나 노출을 바꿔도 같은 자리를 잡아야 한다 — NCC 를 고른 이유다.
             var scene = Scene(150, 120);
@@ -95,8 +98,9 @@ namespace IJPSystem.Tests
             Assert.True(m.Score > 0.9, $"점수가 낮다: {m.Score:F3}");
         }
 
+        // 없는 패턴은 못 찾았다고 한다
         [Fact]
-        public void 없는_패턴은_못_찾았다고_한다()
+        public void MissingPattern_ReportsNotFound()
         {
             // 점수가 낮은데 '찾음'으로 넘기면 엉뚱한 자리로 스테이지가 이동한다.
             var scene = Scene(150, 120);
@@ -111,8 +115,9 @@ namespace IJPSystem.Tests
             Assert.False(m.Found);
         }
 
+        // 합격 점수는 설정한 값을 따른다
         [Fact]
-        public void 합격_점수는_설정한_값을_따른다()
+        public void PassScore_FollowsSetting()
         {
             var scene = Scene(150, 120);
             var templ = Template(scene, 150, 120);
@@ -121,8 +126,9 @@ namespace IJPSystem.Tests
             Assert.True (PatternMatcher.Find(scene, templ, new PatternSearchOptions { MinScore = 0.5  }).Found);
         }
 
+        // 서브픽셀까지 본다
         [Fact]
-        public void 서브픽셀까지_본다()
+        public void ResolvesSubpixel()
         {
             // 정수 픽셀로만 답하면 결과가 항상 딱 떨어진다. 보간이 도는지 확인한다.
             var scene = Scene(151, 120);
@@ -134,8 +140,9 @@ namespace IJPSystem.Tests
             Assert.NotEqual(Math.Round(m.CenterX), m.CenterX);
         }
 
+        // 검색 범위를 좁혀도 같은 답이다
         [Fact]
-        public void 검색_범위를_좁혀도_같은_답이다()
+        public void NarrowedSearch_SameAnswer()
         {
             var scene = Scene(150, 120);
             var templ = Template(scene, 150, 120);
@@ -153,8 +160,9 @@ namespace IJPSystem.Tests
             Assert.Equal(whole.CenterY, narrow.CenterY, 1);
         }
 
+        // 범위 밖으로 벗어나면 못 찾는다
         [Fact]
-        public void 범위_밖으로_벗어나면_못_찾는다()
+        public void OutsideSearchRange_NotFound()
         {
             // 좁힌 범위 밖의 마크를 잡아 오면 '좁히기'가 아무 의미가 없다.
             var scene = Scene(320, 220);
@@ -168,8 +176,9 @@ namespace IJPSystem.Tests
             Assert.False(m.Found);
         }
 
+        // 봉우리가 범위 안에 있으면 가장자리로 보고하지 않는다
         [Fact]
-        public void 봉우리가_범위_안에_있으면_가장자리로_보고하지_않는다()
+        public void PeakInsideRange_NotReportedAsEdge()
         {
             var scene = Scene(150, 120);
             var templ = Template(scene, 150, 120);
@@ -183,8 +192,9 @@ namespace IJPSystem.Tests
             Assert.False(m.AtSearchEdge);
         }
 
+        // 탐색창 끝에서 잡히면 그 사실을 알린다
         [Fact]
-        public void 탐색창_끝에서_잡히면_그_사실을_알린다()
+        public void MatchAtWindowEdge_Reported()
         {
             // 마크가 창 밖에 있으면 매칭은 창 안에서 제일 나은 곳 — 곧 <b>잘린 끝</b>을 돌려준다.
             // 점수가 합격선을 넘어도 그 위치는 봉우리가 아니다. 정렬은 마크2 의 X 편차를
@@ -205,8 +215,9 @@ namespace IJPSystem.Tests
             Assert.True(m.AtSearchEdge, "끝에 붙었는데 알리지 않았다");
         }
 
+        // 창 밖의 마크는 전체 화면으로 다시 보면 드러난다
         [Fact]
-        public void 창_밖의_마크는_전체_화면으로_다시_보면_드러난다()
+        public void MarkOutsideWindow_FoundOnFullFrameRetry()
         {
             // 정렬이 마크2 를 재확인하는 방식이 성립하는지 — 창 안 답이 배경이었다면
             // 같은 사진을 창 없이 다시 봤을 때 다른 자리가 <b>뚜렷이 높은 점수</b>로 이긴다.
@@ -233,8 +244,9 @@ namespace IJPSystem.Tests
             Assert.True(d > 5.0, $"두 답이 같은 자리로 나왔다({d:F1}px) — 대조가 성립하지 않는다");
         }
 
+        // 창 안에 마크가 있으면 전체 화면과 같은 답이다
         [Fact]
-        public void 창_안에_마크가_있으면_전체_화면과_같은_답이다()
+        public void MarkInsideWindow_SameAsFullFrame()
         {
             // 재확인이 <b>멀쩡한 판을 뒤집지 않는다</b>는 쪽. 점수가 낮아도 진짜 마크라면
             // 창을 없앤 답이 같은 자리로 와야 하고, 정렬은 그것을 근거로 그대로 진행한다.
@@ -255,8 +267,9 @@ namespace IJPSystem.Tests
             Assert.True(d <= 5.0, $"같은 마크인데 {d:F1}px 어긋났다 — 재확인이 멀쩡한 판을 뒤집는다");
         }
 
+        // 패턴이 장면보다 크면 못 찾는다
         [Fact]
-        public void 패턴이_장면보다_크면_못_찾는다()
+        public void PatternLargerThanScene_NotFound()
         {
             // 화면에서 고른 ROI 가 다음 프레임보다 클 수 있다. 예외로 화면이 죽으면 안 된다.
             var big = new GrayImage(new byte[500 * 400], 500, 400);
@@ -264,8 +277,9 @@ namespace IJPSystem.Tests
             Assert.False(PatternMatcher.Find(Scene(150, 120), big).Found);
         }
 
+        // 축소 단계가 없어도 결과가 같다
         [Fact]
-        public void 축소_단계가_없어도_결과가_같다()
+        public void NoPyramid_SameResult()
         {
             // 피라미드는 속도용이다. 켜고 끈 답이 다르면 둘 중 하나가 틀린 것이다.
             var scene = Scene(210, 160);
@@ -280,8 +294,9 @@ namespace IJPSystem.Tests
             Assert.Equal(slow.CenterY, fast.CenterY, 1);
         }
 
+        // 일도 돌아가도 버틴다
         [Fact]
-        public void 일도_돌아가도_버틴다()
+        public void ToleratesOneDegreeRotation()
         {
             // 1도까지는 견딘다는 전제로 각도 스윕을 넣지 않았다. 그 전제를 여기서 지킨다.
             var scene = Rotate(Scene(150, 120), 1.0);

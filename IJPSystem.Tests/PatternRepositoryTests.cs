@@ -43,8 +43,9 @@ namespace IJPSystem.Tests
             SearchRadiusPx = 120,
         };
 
+        // 저장한 것을 그대로 읽는다
         [Fact]
-        public void 저장한_것을_그대로_읽는다()
+        public void Saved_ReadsBackUnchanged()
         {
             var templ = Template();
             _repo.Save(Def(), templ);
@@ -58,8 +59,9 @@ namespace IJPSystem.Tests
             Assert.Equal(templ.Height, e.Template.Height);
         }
 
+        // 이미지가 한 픽셀도 변하지 않는다
         [Fact]
-        public void 이미지가_한_픽셀도_변하지_않는다()
+        public void Image_PixelExact()
         {
             // 손실 압축으로 저장하면 등록 당시와 다른 그림으로 찾게 된다.
             var templ = Template();
@@ -70,8 +72,9 @@ namespace IJPSystem.Tests
             Assert.Equal(templ.Pixels, e!.Template.Pixels);
         }
 
+        // 기준 좌표는 소수점까지 남는다
         [Fact]
-        public void 기준_좌표는_소수점까지_남는다()
+        public void ReferencePoint_KeepsFraction()
         {
             // 서브픽셀로 구한 기준을 정수로 깎으면 정렬 오차가 그만큼 붙는다.
             _repo.Save(Def(), Template());
@@ -82,8 +85,9 @@ namespace IJPSystem.Tests
             Assert.Equal(512.25,  d.ReferenceY, 4);
         }
 
+        // 패턴 크기는 이미지에서 받아 적는다
         [Fact]
-        public void 패턴_크기는_이미지에서_받아_적는다()
+        public void PatternSize_TakenFromImage()
         {
             // 정의에 적힌 크기와 실제 png 가 다르면 찾기 좌표가 어긋난다.
             var def = Def();
@@ -96,12 +100,14 @@ namespace IJPSystem.Tests
             Assert.Equal(30, d.TemplateHeight);
         }
 
+        // 없는 이름은 null
         [Fact]
-        public void 없는_이름은_null()
+        public void MissingName_ReturnsNull()
             => Assert.Null(_repo.Load("없는패턴"));
 
+        // 이미지만 남으면 없는 것으로 본다
         [Fact]
-        public void 이미지만_남으면_없는_것으로_본다()
+        public void ImageOnly_TreatedAsMissing()
         {
             // 한 벌이 아니면 화면에 있는 척하면 안 된다.
             _repo.Save(Def(), Template());
@@ -110,8 +116,9 @@ namespace IJPSystem.Tests
             Assert.Null(_repo.Load("GlassMark"));
         }
 
+        // 목록에 이름이 나온다
         [Fact]
-        public void 목록에_이름이_나온다()
+        public void List_ContainsName()
         {
             _repo.Save(Def("A"), Template());
             _repo.Save(Def("B"), Template());
@@ -119,8 +126,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new[] { "A", "B" }, _repo.List().ToArray());
         }
 
+        // 덮어써도 한 벌을 유지한다
         [Fact]
-        public void 덮어써도_한_벌을_유지한다()
+        public void Overwrite_KeepsSingleSet()
         {
             _repo.Save(Def(), Template(40, 30));
             _repo.Save(Def(), Template(24, 24, seed: 99));
@@ -131,16 +139,18 @@ namespace IJPSystem.Tests
             Assert.Equal(24, e.Definition.TemplateWidth);
         }
 
+        // 임시파일을 남기지 않는다
         [Fact]
-        public void 임시파일을_남기지_않는다()
+        public void Save_LeavesNoTempFile()
         {
             _repo.Save(Def(), Template());
 
             Assert.False(File.Exists(_repo.BasePathOf("GlassMark") + ".png.tmp"));
         }
 
+        // 지우면 두 파일이 다 없어진다
         [Fact]
-        public void 지우면_두_파일이_다_없어진다()
+        public void Delete_RemovesBothFiles()
         {
             _repo.Save(Def(), Template());
             _repo.Remove("GlassMark");
@@ -149,15 +159,17 @@ namespace IJPSystem.Tests
             Assert.False(File.Exists(_repo.BasePathOf("GlassMark") + ".png"));
         }
 
+        // 파일명에 못 쓰는 문자를 걷어낸다
         [Fact]
-        public void 파일명에_못_쓰는_문자를_걷어낸다()
+        public void StripsInvalidFileNameChars()
         {
             Assert.DoesNotContain('/', PatternRepository.SanitizeName("glass/mark"));
             Assert.Equal("pattern", PatternRepository.SanitizeName("   "));
         }
 
+        // 해상도가 다르면 알려 준다
         [Fact]
-        public void 해상도가_다르면_알려_준다()
+        public void DifferentResolution_Reported()
         {
             // 등록 때와 화면 크기가 다르면 기준 좌표를 믿을 수 없다.
             var d = Def();
@@ -171,8 +183,9 @@ namespace IJPSystem.Tests
         // 매칭 자체는 해상도와 무관하다 — 템플릿을 장면 위로 훑을 뿐이다.
         // 흔들리는 것은 기준 좌표뿐이라, 조금 다르다고 막을 이유가 없다(2026-08-25).
 
+        // 같은 해상도면 아무 말도 하지 않는다
         [Fact]
-        public void 같은_해상도면_아무_말도_하지_않는다()
+        public void SameResolution_Silent()
         {
             var c = Def().CheckScene(1280, 1024);
 
@@ -181,8 +194,9 @@ namespace IJPSystem.Tests
             Assert.Equal("", c.Message);
         }
 
+        // 조금 다르면 막지 않고 오차를 알린다
         [Fact]
-        public void 조금_다르면_막지_않고_오차를_알린다()
+        public void SlightlyDifferent_WarnsWithError()
         {
             // 1280×1024 → 1282×1028 (0.16% / 0.39%)
             var c = Def().CheckScene(1282, 1028);
@@ -193,8 +207,9 @@ namespace IJPSystem.Tests
             Assert.Contains("오차", c.Message);
         }
 
+        // 크게 다르면 막는다
         [Fact]
-        public void 크게_다르면_막는다()
+        public void VeryDifferent_Blocked()
         {
             var c = Def().CheckScene(640, 512);
 
@@ -203,16 +218,18 @@ namespace IJPSystem.Tests
             Assert.Contains("다시 등록", c.Message);
         }
 
+        // 허용 폭은 2퍼센트다
         [Theory]
         [InlineData(1280, 1024, SceneFit.Same)]
         [InlineData(1305, 1024, SceneFit.Close)]        // 1.95% — 경계 안
         [InlineData(1306, 1024, SceneFit.Different)]    // 2.03% — 경계 밖
         [InlineData(1280, 1045, SceneFit.Different)]    // 세로만 2.05%
-        public void 허용_폭은_2퍼센트다(int w, int h, SceneFit expect)
+        public void Tolerance_IsTwoPercent(int w, int h, SceneFit expect)
             => Assert.Equal(expect, Def().CheckScene(w, h).Fit);
 
+        // 오차는 나쁜 쪽 해석으로 잡는다
         [Fact]
-        public void 오차는_나쁜_쪽_해석으로_잡는다()
+        public void Error_UsesWorseInterpretation()
         {
             // 배율이 달라진 것인지 가장자리를 더 잘라낸 것인지 알 수 없다.
             // 어느 쪽인지 모르니 큰 쪽을 말해야 한다.
@@ -223,8 +240,9 @@ namespace IJPSystem.Tests
             Assert.Equal(2.0, c.MaxRefErrorPx, 6);
         }
 
+        // 등록 해상도가 없으면 따지지 않는다
         [Fact]
-        public void 등록_해상도가_없으면_따지지_않는다()
+        public void NoRegisteredResolution_NotChecked()
         {
             // 옛 패턴 파일에는 해상도가 없다 — 그것 때문에 못 쓰게 되면 안 된다.
             var d = Def();
@@ -233,8 +251,9 @@ namespace IJPSystem.Tests
             Assert.Equal(SceneFit.Same, d.CheckScene(999, 111).Fit);
         }
 
+        // 저장한 패턴을 실제로 찾을 수 있다
         [Fact]
-        public void 저장한_패턴을_실제로_찾을_수_있다()
+        public void SavedPattern_IsFindable()
         {
             // 저장 → 읽기 → 매칭까지 한 번에. 어느 단계에서 어긋나도 여기서 걸린다.
             const int W = 200, H = 160;

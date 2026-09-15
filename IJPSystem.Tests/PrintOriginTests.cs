@@ -168,8 +168,9 @@ namespace IJPSystem.Tests
             }
         }
 
+        // 원점을 티칭값에서 읽는다
         [Fact]
-        public void 원점을_티칭값에서_읽는다()
+        public void Origin_ReadFromTeaching()
         {
             var store = new FakePointStore { Point = new AxisPoint(148.5, 281.0, 28.0) };
             var mgr = new PrintOriginManager(new FakeStage(0, 0, 0), store);
@@ -179,8 +180,9 @@ namespace IJPSystem.Tests
             Assert.Equal(281.0, mgr.PrintOrigin.Y, 3);
         }
 
+        // 티칭값이 없으면 현재값을 지킨다
         [Fact]
-        public void 티칭값이_없으면_현재값을_지킨다()
+        public void NoTeaching_KeepsCurrent()
         {
             var mgr = new PrintOriginManager(new FakeStage(0, 0, 0),
                                              new FakePointStore { Exists = false },
@@ -190,8 +192,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new AxisPoint(1, 2, 3), mgr.PrintOrigin);
         }
 
+        // Set 하면 티칭값이 바뀐다
         [Fact]
-        public void Set_하면_티칭값이_바뀐다()
+        public void Set_UpdatesTeaching()
         {
             var store = new FakePointStore();
             var mgr = new PrintOriginManager(new FakeStage(60.395, 260.503, 29.0), store);
@@ -204,8 +207,9 @@ namespace IJPSystem.Tests
             Assert.Equal(260.503, store.Point.Y, 3);
         }
 
+        // Z는 건드리지 않는다
         [Fact]
-        public void Z는_건드리지_않는다()
+        public void LeavesZ()
         {
             // Z 는 헤드 높이라 원점이 아니다 — 여기서 덮어쓰면 티칭한 높이가 현재값으로 밀린다.
             var store = new FakePointStore { Point = new AxisPoint(0, 0, 28.0) };
@@ -217,8 +221,9 @@ namespace IJPSystem.Tests
             Assert.Equal(28.0, store.Point.Z, 3);
         }
 
+        // 저장이 실패하면 이유가 남는다
         [Fact]
-        public void 저장이_실패하면_이유가_남는다()
+        public void SaveFails_KeepsReason()
         {
             // 화면만 바뀌고 저장이 안 되면 다음 인쇄에서야 드러난다.
             var mgr = new PrintOriginManager(new FakeStage(1, 2, 3),
@@ -229,8 +234,9 @@ namespace IJPSystem.Tests
             Assert.Contains("레시피", mgr.LastError);
         }
 
+        // 저장이 되면 이유가 비어 있다
         [Fact]
-        public void 저장이_되면_이유가_비어_있다()
+        public void SaveSucceeds_ReasonEmpty()
         {
             var mgr = new PrintOriginManager(new FakeStage(1, 2, 3), new FakePointStore());
 
@@ -239,8 +245,9 @@ namespace IJPSystem.Tests
             Assert.Equal("", mgr.LastError);
         }
 
+        // 파일 저장은 쓰지 않는다
         [Fact]
-        public void 파일_저장은_쓰지_않는다()
+        public void DoesNotWriteFile()
         {
             // 같은 값을 두 군데 두면 갈라진다 — 티칭값 하나만 주인이어야 한다.
             var store = new FakePointStore();
@@ -262,20 +269,23 @@ namespace IJPSystem.Tests
     /// </summary>
     public class PointNameTests
     {
+        // 인쇄원점 포인트는 PRINT ORIGIN 이다
         [Fact]
-        public void 인쇄원점_포인트는_PRINT_ORIGIN_이다()
+        public void PrintOriginPoint_IsPrintOrigin()
             => Assert.Equal("PRINT ORIGIN", Platform.Application.Sequences.PointNames.PrintOrigin);
 
+        // 티칭 목록에 옛 이름은 남아 있지 않다
         [Fact]
-        public void 티칭_목록에_옛_이름은_남아_있지_않다()
+        public void TeachingList_HasNoLegacyName()
         {
             // 남아 있으면 화면에 같은 자리가 두 줄로 뜬다.
             Assert.DoesNotContain("PRINT START", Platform.Application.Sequences.PointNames.All);
             Assert.Contains("PRINT ORIGIN", Platform.Application.Sequences.PointNames.All);
         }
 
+        // 인쇄 흐름 순서는 READY 다음이 인쇄원점이다
         [Fact]
-        public void 인쇄_흐름_순서는_READY_다음이_인쇄원점이다()
+        public void PrintFlow_PrintOriginFollowsReady()
         {
             var all = Platform.Application.Sequences.PointNames.All;
             Assert.True(all.ToList().IndexOf("PRINT ORIGIN") < all.ToList().IndexOf("PRINT END"),

@@ -123,6 +123,14 @@ svg .grid{stroke:var(--line)} svg .axis{stroke:var(--line)}
   </div>
 
   <section class="card">
+    <h2 id="alarmTitle">알람 통계</h2>
+    <div class="sub" id="alarmSummary" style="margin:-6px 0 12px"></div>
+    <div id="alarmDaily"></div>
+    <div class="scroll" id="alarmCodes" style="margin-top:14px"></div>
+    <div class="note">해제 시간 = 발생부터 RESET 으로 해제될 때까지(사람이 조치한 시간 포함). 해제 기록이 없는 건은 시간 통계에서 뺍니다.</div>
+  </section>
+
+  <section class="card">
     <h2>자동 운전</h2>
     <div class="scroll" id="runs"></div>
   </section>
@@ -156,7 +164,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&l
 const toDate = s => new Date(s);
 const multiDay = DATA.from && DATA.from.slice(0,10) !== DATA.to.slice(0,10);
 const fmtT = s => { if (!s) return "-"; const t = s.slice(11,19); return multiDay ? s.slice(5,10) + " " + t : t; };
-const fmtSec = v => v == null ? "-" : v >= 60 ? (v/60).toFixed(1) + "분" : v.toFixed(v < 10 ? 2 : 1) + "s";
+const fmtSec = v => v == null ? "-" : v >= 3600 ? (v/3600).toFixed(1) + "시간" : v >= 60 ? (v/60).toFixed(1) + "분" : v.toFixed(v < 10 ? 2 : 1) + "s";
 
 // ── 머리 ──
 $("period").textContent = DATA.lineCount
@@ -240,6 +248,57 @@ lineChart($("alignChart"), [
   { name: "ΔY (µm)", color: "var(--s2)", points: DATA.align.filter(a => a.dy != null).map(a => ({ t: toDate(a.t), v: +(a.dy*1000).toFixed(1), iso: a.t })), dots: true },
   { name: "회전 (m°)", color: "var(--s3)", points: DATA.align.filter(a => a.rot != null).map(a => ({ t: toDate(a.t), v: +(a.rot*1000).toFixed(1), iso: a.t })), dots: true },
 ], { zero: true, gapMs: 1e15, label: "정렬 보정량", empty: "정렬 완료 기록 없음" });
+
+// ── 알람 통계 ──
+(function renderAlarms() {
+  const a = DATA.alarms;
+  if (!a) {
+    $("alarmSummary").textContent = "알람 이력 DB(AlarmHistory.db)를 찾지 못했습니다.";
+    $("alarmDaily").innerHTML = ""; return;
+  }
+  $("alarmTitle").textContent = `알람 통계 · 최근 ${a.days}일`;
+  $("alarmSummary").textContent = `${a.since.slice(0,10)} ~ ${a.until.slice(0,10)} · ${a.total.toLocaleString()}건 · ${a.codes.length}종` +
+    (a.uncleared ? ` · 해제 기록 없음 ${a.uncleared}건` : "");
+  if (!a.total) { $("alarmDaily").innerHTML = `<div class="empty">이 기간에 알람이 없습니다.</div>`; return; }
+
+  // 일자별 누적 막대 — 수준별 색. 빈 날도 자리를 차지해 "0건" 이 보인다.
+  const W = 1180, H = 200, L = 40, R = 10, T = 10, B = 26;
+  const days = a.daily, n = days.length;
+  const tot = d => d.fatal + d.error + d.warning + d.other;
+  const yt = niceTicks(0, Math.max(1, ...days.map(tot)), 4), y1 = yt[yt.length-1];
+  const bw = (W - L - R) / n, Y = v => T + (1 - v / y1) * (H - T - B);
+  const layers = [["fatal","var(--bad)","Fatal"],["error","var(--s2)","Error"],["warning","var(--warn)","Warning"],["other","var(--info)","기타"]];
+  let g = "";
+  for (const v of yt) g += `<line class="grid" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const every = Math.ceil(n / 15);
+  days.forEach((d, i) => {
+    let acc = 0;
+    const x = L + i * bw + bw * 0.15, w = Math.max(1, bw * 0.7);
+    for (const [k, c] of layers) {
+      if (!d[k]) continue;
+      g += `<rect x="${x.toFixed(1)}" y="${Y(acc + d[k]).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(acc) - Y(acc + d[k])).toFixed(1)}" fill="${c}"><title>${d.date} · ${k} ${d[k]}건</title></rect>`;
+      acc += d[k];
+    }
+    if (i % every === 0 || i === n - 1)
+      g += `<text x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H-8}" text-anchor="middle">${d.date.slice(5).replace("-", "/")}</text>`;
+  });
+  $("alarmDaily").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="일자별 알람 수">${g}</svg>
+    <div class="legend">${layers.map(([,c,l]) => `<span style="--c:${c}">${l}</span>`).join("")}</div>`;
+
+  // 파레토 — 많이 뜬 순, 누적 비율. 위 몇 줄만 고쳐도 대부분이 사라지는지 보인다.
+  const maxC = a.codes[0].count;
+  let cum = 0;
+  $("alarmCodes").innerHTML = `<table>
+    <thead><tr><th>코드</th><th>이름</th><th>수준</th><th class="num">횟수</th><th style="width:22%"></th><th class="num">누적</th><th class="num">평균 해제</th><th class="num">최대 해제</th><th>마지막</th></tr></thead>
+    <tbody>${a.codes.map(c => { cum += c.count; return `<tr>
+      <td class="mono">${esc(c.code)}</td><td>${esc(c.name)}</td><td class="lvl ${esc(c.severity)}">${esc(c.severity)}</td>
+      <td class="num">${c.count}</td>
+      <td><div class="bar"><i style="width:${(c.count / maxC * 100).toFixed(1)}%"></i></div></td>
+      <td class="num">${Math.round(cum / a.total * 100)}%</td>
+      <td class="num">${fmtSec(c.avgClearSec)}</td><td class="num">${fmtSec(c.maxClearSec)}</td>
+      <td class="num">${c.last.slice(5,16).replace("T"," ")}</td>
+    </tr>`; }).join("")}</tbody></table>`;
+})();
 
 // ── 운전 ──
 const outcomePill = o => `<span class="pill ${o === "완료" ? "ok" : /중단|실패|타임아웃/.test(o) ? "bad" : "warn"}">${esc(o)}</span>`;

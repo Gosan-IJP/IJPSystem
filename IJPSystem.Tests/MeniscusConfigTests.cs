@@ -25,8 +25,9 @@ namespace IJPSystem.Tests
             return path;
         }
 
+        // 파일이 없으면 null 이라 호출부가 폴백할 수 있다
         [Fact]
-        public void 파일이_없으면_null_이라_호출부가_폴백할_수_있다()
+        public void MissingFile_ReturnsNullForCallerFallback()
         {
             var cfg = new ConfigLoader().LoadMeniscusConfig(
                 Path.Combine(Path.GetTempPath(), $"없는파일_{Guid.NewGuid():N}.json"));
@@ -34,8 +35,9 @@ namespace IJPSystem.Tests
             Assert.Null(cfg);
         }
 
+        // 시리얼과 레지스터를 파일에서 읽는다
         [Fact]
-        public void 시리얼과_레지스터를_파일에서_읽는다()
+        public void ReadsSerialAndRegistersFromFile()
         {
             string path = WriteTemp("""
                 {
@@ -68,8 +70,9 @@ namespace IJPSystem.Tests
             finally { File.Delete(path); }
         }
 
+        // 주석 키는 무시하고 적힌 값만 덮어쓴다
         [Fact]
-        public void 주석_키는_무시하고_적힌_값만_덮어쓴다()
+        public void IgnoresCommentKeys_OverridesOnlyGivenValues()
         {
             string path = WriteTemp("""
                 { "_comment1": "설명", "ComPort": "COM9" }
@@ -96,12 +99,13 @@ namespace IJPSystem.Tests
                  : mode.Trim().Equals("Dmd", StringComparison.OrdinalIgnoreCase);
         }
 
+        // DriverMode 가 있으면 그것을 따른다
         [Theory]
         [InlineData("Dmd", true)]
         [InlineData("dmd", true)]
         [InlineData("Virtual", false)]
         [InlineData("None", false)]
-        public void DriverMode_가_있으면_그것을_따른다(string mode, bool expected)
+        public void DriverMode_WhenPresent_IsUsed(string mode, bool expected)
         {
             var cfg = new AppSettings { MeniscusEnabled = !expected };   // 옛 키는 반대로 둬 본다
             cfg.DriverMode.Meniscus = mode;
@@ -109,10 +113,11 @@ namespace IJPSystem.Tests
             Assert.Equal(expected, Enabled(cfg));
         }
 
+        // DriverMode 가 비어 있으면 옛 키를 따른다
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void DriverMode_가_비어_있으면_옛_키를_따른다(bool legacy)
+        public void DriverMode_WhenEmpty_UsesLegacyKey(bool legacy)
         {
             var cfg = new AppSettings { MeniscusEnabled = legacy };
             cfg.DriverMode.Meniscus = "";
@@ -121,8 +126,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>기본 AppSettings 는 꺼져 있어야 한다 — 설정 없는 장비에서 COM 을 열면 안 된다.</summary>
+        // 기본값은 연결하지 않는다
         [Fact]
-        public void 기본값은_연결하지_않는다()
+        public void Default_DoesNotConnect()
         {
             Assert.False(Enabled(new AppSettings()));
             Assert.Equal("", new AppSettings().DriverMode.Meniscus);
@@ -135,24 +141,27 @@ namespace IJPSystem.Tests
         // — 실제로 11호기에서 그렇게 떴다(2026-09-08). 장비 없이 여기서 잡는다.
 
         /// <summary>랩뷰 맵 기준: 레지스터 1 = 0.1Pa.</summary>
+        // 레지스터를 kPa 로 읽는다
         [Theory]
         [InlineData(0,     0.0)]        // 0
         [InlineData(500,   0.05)]       // 50Pa  = 0.050kPa
         [InlineData(138,   0.0138)]     // 13.8Pa — 11호기 관측값
         [InlineData(10000, 1.0)]        // 1000Pa = 1kPa
-        public void 레지스터를_kPa_로_읽는다(int raw, double expectedKpa)
+        public void RegisterToKpa(int raw, double expectedKpa)
             => Assert.Equal(expectedKpa, new DmdConfig().ToPressure((ushort)raw), 6);
 
         /// <summary>목표압력은 10배 정수로 써 넣는다(SV ÷10).</summary>
+        // kPa 를 레지스터로 쓴다
         [Theory]
         [InlineData(0.05, 500)]
         [InlineData(1.0,  10000)]
-        public void kPa_를_레지스터로_쓴다(double kpa, int expectedRaw)
+        public void KpaToRegister(double kpa, int expectedRaw)
             => Assert.Equal((ushort)expectedRaw, new DmdConfig().ToRaw(kpa));
 
         /// <summary>음압도 다뤄야 한다 — 메니스커스는 보통 음압으로 잡는다.</summary>
+        // 음압은 부호가 유지된다
         [Fact]
-        public void 음압은_부호가_유지된다()
+        public void NegativePressure_KeepsSign()
         {
             var cfg = new DmdConfig();
             ushort raw = cfg.ToRaw(-0.2);                 // -200Pa
@@ -163,8 +172,9 @@ namespace IJPSystem.Tests
         // 원격으로 로그만 받아 판단해야 한다(2026-09-14 10호기). 문구가 갈래를 틀리게 짚으면
         // 현장 사람이 엉뚱한 곳(주소·배선)을 다시 뒤진다.
 
+        // 목표 0Pa 면 가를 수 없다고 말한다
         [Fact]
-        public void 목표_0Pa_면_가를_수_없다고_말한다()
+        public void DescribeStop_ZeroTarget_SaysIndistinguishable()
         {
             var cfg = new DmdConfig();
             string msg = MeniscusStateMachine.DescribeStop(0, 0, 0, 0, 0, cfg);
@@ -172,8 +182,9 @@ namespace IJPSystem.Tests
             Assert.Contains("50번=0", msg);
         }
 
+        // SV 가 되읽히면 장비 쪽이라고 짚는다
         [Fact]
-        public void SV_가_되읽히면_장비_쪽이라고_짚는다()
+        public void DescribeStop_SvEchoed_PointsToDevice()
         {
             var cfg = new DmdConfig();
             ushort raw = cfg.ToRaw(-0.15);   // -150Pa
@@ -182,8 +193,9 @@ namespace IJPSystem.Tests
             Assert.Contains("장비 쪽", msg);
         }
 
+        // SV 가 안 되읽히면 원격 쓰기 거부로 짚는다
         [Fact]
-        public void SV_가_안_되읽히면_원격_쓰기_거부로_짚는다()
+        public void DescribeStop_SvNotEchoed_PointsToRemoteWriteRejected()
         {
             var cfg = new DmdConfig();
             ushort raw = cfg.ToRaw(-0.15);
@@ -196,8 +208,9 @@ namespace IJPSystem.Tests
         /// 기본 주소가 랩뷰 맵과 같아야 한다. 읽기와 쓰기가 <b>다른 주소</b>이고
         /// 쓰기 쪽(0·1)은 write-only 라, 이 값이 흐트러지면 읽기 스윕으로는 되찾을 수 없다.
         /// </summary>
+        // 기본 주소는 랩뷰 맵과 같다
         [Fact]
-        public void 기본_주소는_랩뷰_맵과_같다()
+        public void DefaultAddresses_MatchLabViewMap()
         {
             var cfg = new DmdConfig();
             Assert.Equal(51, cfg.PressureReadAddress);    // PV

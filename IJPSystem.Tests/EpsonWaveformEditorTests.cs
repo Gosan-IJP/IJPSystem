@@ -28,8 +28,9 @@ namespace IJPSystem.Tests
             return doc;
         }
 
+        // InsertPulse 는 ComA ComB 에 같이 들어간다
         [Fact]
-        public void InsertPulse_는_ComA_ComB_에_같이_들어간다()
+        public void InsertPulse_AddsToComAAndComB()
         {
             var doc = Doc(2);
 
@@ -39,8 +40,9 @@ namespace IJPSystem.Tests
             Assert.Equal(3, doc.ComB.Pulses.Count);
         }
 
+        // InsertPulse 가 GL 배정 열을 오른쪽으로 민다
         [Fact]
-        public void InsertPulse_가_GL_배정_열을_오른쪽으로_민다()
+        public void InsertPulse_ShiftsGlColumnsRight()
         {
             var doc = Doc(2);
             doc.GreyLevels[1, 0] = GreyLevelAssign.ComA;   // 펄스0
@@ -53,8 +55,9 @@ namespace IJPSystem.Tests
             Assert.Equal(GreyLevelAssign.ComB, doc.GreyLevels[2, 2]);   // 원래 배정은 한 칸 밀렸다
         }
 
+        // DeletePulse 가 GL 배정 열을 왼쪽으로 당긴다
         [Fact]
-        public void DeletePulse_가_GL_배정_열을_왼쪽으로_당긴다()
+        public void DeletePulse_ShiftsGlColumnsLeft()
         {
             var doc = Doc(3);
             doc.GreyLevels[0, 0] = GreyLevelAssign.ComA;
@@ -67,8 +70,9 @@ namespace IJPSystem.Tests
             Assert.Equal(GreyLevelAssign.None, doc.GreyLevels[1, 2]);   // 뒤는 비었다
         }
 
+        // 마지막 펄스는 지우지 않는다
         [Fact]
-        public void 마지막_펄스는_지우지_않는다()
+        public void DeletePulse_KeepsLastPulse()
         {
             var doc = Doc(1);
 
@@ -77,8 +81,9 @@ namespace IJPSystem.Tests
             Assert.Single(doc.ComA.Pulses);
         }
 
+        // 최대 펄스 수를 넘기지 않는다
         [Fact]
-        public void 최대_펄스_수를_넘기지_않는다()
+        public void InsertPulse_DoesNotExceedMaxPulses()
         {
             var doc = Doc(EpsonComChannel.MaxPulses);
 
@@ -87,8 +92,9 @@ namespace IJPSystem.Tests
             Assert.Equal(EpsonComChannel.MaxPulses, doc.ComA.Pulses.Count);
         }
 
+        // 새로 넣은 펄스는 Vst 로 돌아온다
         [Fact]
-        public void 새로_넣은_펄스는_Vst_로_돌아온다()
+        public void InsertedPulse_ReturnsToVst()
         {
             var doc = Doc(1);
 
@@ -100,8 +106,9 @@ namespace IJPSystem.Tests
 
         // ── Segment Count ────────────────────────────────────────────────
 
+        // 세그먼트를 늘리면 복귀 구간 앞에 들어간다
         [Fact]
-        public void 세그먼트를_늘리면_복귀_구간_앞에_들어간다()
+        public void AddSegment_InsertsBeforeReturnSegment()
         {
             var doc = Doc(1);   // 세그먼트 2개: [5V 로 내림] [Vst 복귀]
 
@@ -114,8 +121,9 @@ namespace IJPSystem.Tests
             Assert.Equal(5, segs[0].HoldVoltage, 6);
         }
 
+        // 세그먼트를 줄여도 복귀 구간은 남는다
         [Fact]
-        public void 세그먼트를_줄여도_복귀_구간은_남는다()
+        public void RemoveSegment_KeepsReturnSegment()
         {
             var doc = Doc(1);
             EpsonWaveformEditor.SetSegmentCount(doc, ComChannelId.ComA, 0, 6);
@@ -127,8 +135,9 @@ namespace IJPSystem.Tests
             Assert.Equal(doc.Vst, segs[^1].HoldVoltage, 6);
         }
 
+        // 세그먼트 수는 범위를 벗어나지 않는다
         [Fact]
-        public void 세그먼트_수는_범위를_벗어나지_않는다()
+        public void SegmentCount_StaysInRange()
         {
             var doc = Doc(1);
 
@@ -141,8 +150,9 @@ namespace IJPSystem.Tests
 
         // ── Copy pulse to ────────────────────────────────────────────────
 
+        // CopyPulse 는 값을 복사하고 원본과 끊는다
         [Fact]
-        public void CopyPulse_는_값을_복사하고_원본과_끊는다()
+        public void CopyPulse_CopiesValuesDetachedFromSource()
         {
             var doc = Doc(2);
             doc.ComA.Pulses[0].Segments[0].HoldTimeUs = 7.0;
@@ -156,12 +166,14 @@ namespace IJPSystem.Tests
             Assert.Equal(7.0, doc.ComB.Pulses[1].Segments[0].HoldTimeUs, 6);
         }
 
+        // CopyPulse 는 자기 자신에게는 하지 않는다
         [Fact]
-        public void CopyPulse_는_자기_자신에게는_하지_않는다()
+        public void CopyPulse_IgnoresSelf()
             => Assert.False(EpsonWaveformEditor.CopyPulse(Doc(2), ComChannelId.ComA, 1, ComChannelId.ComA, 1));
 
+        // CopyPulse 는 GL 배정을 건드리지 않는다
         [Fact]
-        public void CopyPulse_는_GL_배정을_건드리지_않는다()
+        public void CopyPulse_LeavesGlAssignment()
         {
             var doc = Doc(2);
             doc.GreyLevels[0, 1] = GreyLevelAssign.ComB;
@@ -173,8 +185,9 @@ namespace IJPSystem.Tests
 
         // ── Scale Voltage ────────────────────────────────────────────────
 
+        // ScaleVoltage 는 Vst 기준 진폭만 바꾼다
         [Fact]
-        public void ScaleVoltage_는_Vst_기준_진폭만_바꾼다()
+        public void ScaleVoltage_ScalesAmplitudeAroundVst()
         {
             var doc = Doc(1);            // Vst 24, 첫 세그먼트 5V (진폭 -19V)
 
@@ -186,8 +199,9 @@ namespace IJPSystem.Tests
             Assert.Equal(24.0, doc.ComA.Pulses[0].Segments[^1].HoldVoltage, 6);
         }
 
+        // ScaleVoltage 는 ComB 도 함께 바꾼다
         [Fact]
-        public void ScaleVoltage_는_ComB_도_함께_바꾼다()
+        public void ScaleVoltage_AlsoScalesComB()
         {
             var doc = Doc(1);
 
@@ -197,8 +211,9 @@ namespace IJPSystem.Tests
                          doc.ComB.Pulses[0].Segments[0].HoldVoltage, 6);
         }
 
+        // ScaleVoltage 배율이 1 이거나 음수면 아무것도 안 한다
         [Fact]
-        public void ScaleVoltage_배율이_1_이거나_음수면_아무것도_안_한다()
+        public void ScaleVoltage_OneOrNegative_DoesNothing()
         {
             var doc = Doc(1);
             double before = doc.ComA.Pulses[0].Segments[0].HoldVoltage;
@@ -208,8 +223,9 @@ namespace IJPSystem.Tests
             Assert.Equal(before, doc.ComA.Pulses[0].Segments[0].HoldVoltage, 6);
         }
 
+        // 삽입 후 천이시간이 다시 계산된다
         [Fact]
-        public void 삽입_후_천이시간이_다시_계산된다()
+        public void InsertPulse_RecalculatesSlewTimes()
         {
             var doc = Doc(1);
 

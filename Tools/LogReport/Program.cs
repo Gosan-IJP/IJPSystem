@@ -18,9 +18,12 @@ if (args.Length == 0 || args.Contains("-h") || args.Contains("--help"))
 {
     Console.WriteLine("""
         LogReport <폴더|파일|zip>... [--days N] [-o 출력.html] [--no-open]
+                                     [--alarm-db AlarmHistory.db] [--alarm-days 30]
 
           폴더·zip 은 yyyy-MM-dd*.txt 중 최근 N일(기본 1일)을 읽습니다.
           출력을 생략하면 첫 입력 옆에 LogReport_<날짜>.html 로 쓰고 브라우저로 엽니다.
+          알람 통계: zip 은 안의 AlarmHistory.db 를 자동으로 씁니다. 폴더·파일은 --alarm-db 로 지정하거나,
+          입력 폴더에 AlarmHistory.db 가 있으면 그것을 씁니다.
         """);
     return 0;
 }
@@ -37,13 +40,23 @@ for (int i = 0; i < args.Length; i++)
         case "-o" or "--out" when i + 1 < args.Length: output = args[++i]; break;
         case "--open": open = true; break;
         case "--no-open": open = false; break;
+        case "--alarm-db" when i + 1 < args.Length: opt.AlarmHistoryDb = args[++i]; break;
+        case "--alarm-days" when i + 1 < args.Length: opt.AlarmDays = Math.Max(1, int.Parse(args[++i])); break;
         default: inputs.Add(args[i]); break;
     }
 }
 
 List<LogSource> sources;
-try { sources = LogReportBuilder.Collect(inputs, opt); }
+try { sources = LogReportBuilder.Collect(inputs, opt); }   // zip 이면 안의 AlarmHistory.db 를 여기서 채운다
 catch (FileNotFoundException ex) { Console.WriteLine($"없음: {ex.FileName}"); return 1; }
+
+// 받은 로그를 압축 풀어 한 폴더에 두는 일이 많다 — 거기(또는 옆 config 폴더)에 알람 DB 가 있으면 쓴다.
+opt.AlarmHistoryDb ??= inputs
+    .Select(p => Directory.Exists(p) ? Path.GetFullPath(p) : Path.GetDirectoryName(Path.GetFullPath(p)))
+    .Where(d => d != null)
+    .SelectMany(d => new[] { Path.Combine(d!, "AlarmHistory.db"), Path.Combine(d!, "config", "AlarmHistory.db"),
+                             Path.Combine(d!, "..", "config", "AlarmHistory.db") })
+    .FirstOrDefault(File.Exists);
 if (sources.Count == 0) { Console.WriteLine("읽을 로그 파일이 없습니다 (yyyy-MM-dd.txt)."); return 1; }
 
 // 기본 저장 위치는 첫 입력 옆. .bat 에 끌어다 놓으면 현재 폴더가 엉뚱한 곳(System32 등)일 수 있다.

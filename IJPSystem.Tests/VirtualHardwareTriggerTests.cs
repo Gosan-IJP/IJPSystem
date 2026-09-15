@@ -34,8 +34,9 @@ namespace IJPSystem.Tests
             return d;
         }
 
+        // 트리거 모드가 꺼져 있으면 자유 촬영된다
         [Fact]
-        public async Task 트리거_모드가_꺼져_있으면_자유_촬영된다()
+        public async Task TriggerModeOff_FreeRuns()
         {
             var d = Driver();
             Assert.False(d.IsHardwareTriggerOn(Cam));
@@ -44,8 +45,9 @@ namespace IJPSystem.Tests
             Assert.True(img.IsValid);
         }
 
+        // 트리거 모드에서는 트리거가 와야 프레임이 나온다
         [Fact]
-        public async Task 트리거_모드에서는_트리거가_와야_프레임이_나온다()
+        public async Task TriggerMode_FrameOnlyAfterTrigger()
         {
             var d = Driver();
             d.SetHardwareTrigger(Cam, true);
@@ -61,8 +63,9 @@ namespace IJPSystem.Tests
             Assert.True(img.IsValid);
         }
 
+        // 트리거가 오지 않으면 타임아웃으로 무효 프레임이 된다
         [Fact]
-        public async Task 트리거가_오지_않으면_타임아웃으로_무효_프레임이_된다()
+        public async Task NoTrigger_TimesOutWithInvalidFrame()
         {
             // 실장 카메라와 같은 결말 — 영원히 멎지 않고 그랩 타임아웃으로 빠져나온다.
             var d = Driver(timeoutMs: 100);
@@ -76,8 +79,9 @@ namespace IJPSystem.Tests
             Assert.True(sw.ElapsedMilliseconds >= 90, $"너무 빨리 포기했다: {sw.ElapsedMilliseconds}ms");
         }
 
+        // 트리거 모드를 끄면 다시 자유 촬영된다
         [Fact]
-        public async Task 트리거_모드를_끄면_다시_자유_촬영된다()
+        public async Task TriggerModeTurnedOff_FreeRunsAgain()
         {
             // ★ 이 시험이 지키는 것: 체인을 멈춘 뒤 카메라를 되돌리지 않으면 화면이 멎는다.
             var d = Driver();
@@ -88,8 +92,9 @@ namespace IJPSystem.Tests
             Assert.True((await d.CaptureAsync(Cam, saveToDisk: false)).IsValid);
         }
 
+        // 트리거 모드를 끄면 기다리던 촬영이 즉시 풀린다
         [Fact]
-        public async Task 트리거_모드를_끄면_기다리던_촬영이_즉시_풀린다()
+        public async Task TriggerModeTurnedOff_ReleasesPendingGrab()
         {
             // 해제했는데 타임아웃까지 멎어 있으면 "해제가 안 먹는다" 로 보인다.
             var d = Driver(timeoutMs: 5000);
@@ -102,8 +107,9 @@ namespace IJPSystem.Tests
             Assert.Same(capture, done);
         }
 
+        // 라이브뷰와 측정이 같이 기다려도 둘 다 깨어난다
         [Fact]
-        public async Task 라이브뷰와_측정이_같이_기다려도_둘_다_깨어난다()
+        public async Task LiveViewAndMeasurementWaiting_BothWake()
         {
             // 대기자를 한 칸에 덮어쓰면 먼저 기다리던 쪽이 영영 안 깨어난다.
             var d = Driver(timeoutMs: 5000);
@@ -121,8 +127,9 @@ namespace IJPSystem.Tests
             Assert.True((await measure).IsValid);
         }
 
+        // 취소하면 트리거 대기가 풀린다
         [Fact]
-        public async Task 취소하면_트리거_대기가_풀린다()
+        public async Task Cancel_ReleasesTriggerWait()
         {
             var d = Driver(timeoutMs: 5000);
             using var cts = new CancellationTokenSource();
@@ -133,8 +140,9 @@ namespace IJPSystem.Tests
             await Assert.ThrowsAnyAsync<System.OperationCanceledException>(() => wait);
         }
 
+        // 카메라별로 트리거 모드가 따로 간다
         [Fact]
-        public void 카메라별로_트리거_모드가_따로_간다()
+        public void TriggerMode_IsPerCamera()
         {
             // 드랍와처를 트리거로 바꿨다고 글라스뷰까지 멎으면 안 된다.
             var d = new VirtualVisionDriver();

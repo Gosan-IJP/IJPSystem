@@ -26,8 +26,9 @@ namespace IJPSystem.Tests
         /// 스핏은 한 열만 쏘므로 화면에는 254 로 보이고, 세 열이 엇갈려 실효 84.7 이 된다.
         /// 이 관계가 깨지면 둘 중 하나가 틀린 것이다.
         /// </summary>
+        // 열이 3개면 실효간격은 한열간격의 3분의1
         [Fact]
-        public void 열이_3개면_실효간격은_한열간격의_3분의1()
+        public void ThreeRows_EffectivePitchIsOneThird()
         {
             var layout = Make();
 
@@ -37,8 +38,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>번호가 1 늘면 X 로 딱 한 칸(84.7µm) 옆이어야 한다 — 엇갈린 열의 번호 규약.</summary>
+        // 인터리브 번호는 X로 한칸씩 증가한다
         [Fact]
-        public void 인터리브_번호는_X로_한칸씩_증가한다()
+        public void InterleavedNumbers_AdvanceOneCellInX()
         {
             var layout = Make(nozzlesPerRow: 4);
 
@@ -50,8 +52,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>같은 열 안에서는 254.1µm 간격 — 스핏 한 줄로 드랍와처가 보게 될 간격.</summary>
+        // 같은 열 안의 간격은 한열간격이다
         [Fact]
-        public void 같은_열_안의_간격은_한열간격이다()
+        public void SameRowSpacing_IsRowPitch()
         {
             var layout = Make(nozzlesPerRow: 4);
 
@@ -63,8 +66,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>번호를 한 열씩 세는 헤드라면 번호 순과 위치 순이 <b>달라진다</b>.</summary>
+        // RowByRow 규약은 번호순과 위치순이 다르다
         [Fact]
-        public void RowByRow_규약은_번호순과_위치순이_다르다()
+        public void RowByRow_NumberOrderDiffersFromPosition()
         {
             var layout = Make(nozzlesPerRow: 4, order: NozzleLayout.NozzleOrder.RowByRow);
 
@@ -77,8 +81,9 @@ namespace IJPSystem.Tests
             Assert.Equal(5, byX[1]);   // 열1 첫번째 — X = 84.7
         }
 
+        // 두번째 헤드는 헤드간격만큼 뒤에 온다
         [Fact]
-        public void 두번째_헤드는_헤드간격만큼_뒤에_온다()
+        public void SecondHead_OffsetByHeadPitch()
         {
             var layout = Make(nozzlesPerRow: 4, headCount: 2, headPitchUm: 2000.0);
 
@@ -91,8 +96,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>사용 노즐이 뒤섞여 들어와도 위치 순으로 정렬돼야 한다 — 컬럼 배정의 전제.</summary>
+        // SortByX 는 뒤섞인 입력을 위치순으로 돌려준다
         [Fact]
-        public void SortByX_는_뒤섞인_입력을_위치순으로_돌려준다()
+        public void SortByX_OrdersShuffledInputByPosition()
         {
             var layout = Make(nozzlesPerRow: 4);
 
@@ -104,8 +110,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>범위 밖 번호는 조용히 사라지면 안 된다 — 알려야 원인을 찾는다.</summary>
+        // 범위 밖 번호는 무시목록으로 돌려준다
         [Fact]
-        public void 범위_밖_번호는_무시목록으로_돌려준다()
+        public void OutOfRangeNumbers_ReturnedAsIgnored()
         {
             var layout = Make(nozzlesPerRow: 4);   // 1~12
 
@@ -116,8 +123,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>같은 노즐을 두 번 쏠 수는 없다 — 중복은 한 번만 남는다.</summary>
+        // 중복 번호는 한번만 남는다
         [Fact]
-        public void 중복_번호는_한번만_남는다()
+        public void DuplicateNumbers_KeptOnce()
         {
             var layout = Make(nozzlesPerRow: 4);
 
@@ -128,8 +136,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>S800 규모(800노즐)에서도 번호↔위치 관계가 유지되는지.</summary>
+        // S800 규모에서 전체 노즐수와 폭이 맞는다
         [Fact]
-        public void S800_규모에서_전체_노즐수와_폭이_맞는다()
+        public void S800Scale_TotalNozzlesAndWidthMatch()
         {
             var layout = new NozzleLayout(Rows, nozzlesPerRow: 800 / Rows,
                                           InRowPitchUm, RowOffsetUm);

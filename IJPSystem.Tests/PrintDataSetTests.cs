@@ -46,8 +46,9 @@ namespace IJPSystem.Tests
 
         // ── POS.dat ──────────────────────────────────────────────────────
 
+        // 노즐위치는 개수와 값을 그대로 되읽는다
         [Fact]
-        public void 노즐위치는_개수와_값을_그대로_되읽는다()
+        public void NozzlePositions_CountAndValuesReadBack()
         {
             var xs = new[] { 0.0, 84.7, 169.4, 254.1 };
             PrintDataSet.WriteNozzlePos(P("POS.dat"), xs);
@@ -55,8 +56,9 @@ namespace IJPSystem.Tests
             Assert.Equal(xs, PrintDataSet.ReadNozzlePos(P("POS.dat")));
         }
 
+        // 노즐위치 파일은 빅엔디안이다
         [Fact]
-        public void 노즐위치_파일은_빅엔디안이다()
+        public void NozzlePositionFile_IsBigEndian()
         {
             // 1.0 의 IEEE754 비트는 0x3FF0000000000000 — 빅엔디안이면 0x3F 가 먼저 나온다.
             PrintDataSet.WriteNozzlePos(P("POS.dat"), new[] { 1.0 });
@@ -69,8 +71,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0x00, raw[11]);
         }
 
+        // 노즐이 없어도 빈 파일이 아니라 개수0 을 남긴다
         [Fact]
-        public void 노즐이_없어도_빈_파일이_아니라_개수0_을_남긴다()
+        public void NoNozzles_WritesZeroCount()
         {
             PrintDataSet.WriteNozzlePos(P("POS.dat"), Array.Empty<double>());
 
@@ -78,8 +81,9 @@ namespace IJPSystem.Tests
             Assert.Empty(PrintDataSet.ReadNozzlePos(P("POS.dat")));
         }
 
+        // 잘린 노즐위치 파일은 읽다가 막는다
         [Fact]
-        public void 잘린_노즐위치_파일은_읽다가_막는다()
+        public void TruncatedNozzlePositionFile_Throws()
         {
             PrintDataSet.WriteNozzlePos(P("POS.dat"), new[] { 1.0, 2.0, 3.0 });
             byte[] raw = File.ReadAllBytes(P("POS.dat"));
@@ -90,8 +94,9 @@ namespace IJPSystem.Tests
 
         // ── Print_Para.dat ───────────────────────────────────────────────
 
+        // 인쇄파라미터는 모든 필드를 그대로 되읽는다
         [Fact]
-        public void 인쇄파라미터는_모든_필드를_그대로_되읽는다()
+        public void PrintParameters_AllFieldsReadBack()
         {
             var p = new PrintDataSet.PrintPara
             {
@@ -120,8 +125,9 @@ namespace IJPSystem.Tests
             Assert.Equal(2, r.SubPixelY);
         }
 
+        // 인쇄파라미터 크기는 68바이트로 고정이다
         [Fact]
-        public void 인쇄파라미터_크기는_68바이트로_고정이다()
+        public void PrintParameters_Fixed68Bytes()
         {
             // 크기가 바뀌면 읽는 쪽(6_WIZ_Print)이 통째로 어긋난다. 필드를 늘렸다면
             // 이 검사가 먼저 깨져야지, 현장에서 이상한 치수로 인쇄되면 안 된다.
@@ -131,8 +137,9 @@ namespace IJPSystem.Tests
             Assert.Equal(68, PrintDataSet.PrintParaSize);
         }
 
+        // 인쇄파라미터 정수도 빅엔디안이다
         [Fact]
-        public void 인쇄파라미터_정수도_빅엔디안이다()
+        public void PrintParameterIntegers_AreBigEndian()
         {
             PrintDataSet.WritePrintPara(P("Print_Para.dat"), new PrintDataSet.PrintPara { WidthPx = 1 });
             byte[] raw = File.ReadAllBytes(P("Print_Para.dat"));
@@ -141,8 +148,9 @@ namespace IJPSystem.Tests
             Assert.Equal(new byte[] { 0x00, 0x00, 0x00, 0x01 }, raw[16..20]);
         }
 
+        // 크기가 다른 인쇄파라미터는 읽지 않는다
         [Fact]
-        public void 크기가_다른_인쇄파라미터는_읽지_않는다()
+        public void WrongSizePrintParameters_NotRead()
         {
             File.WriteAllBytes(P("Print_Para.dat"), new byte[60]);
 
@@ -151,8 +159,9 @@ namespace IJPSystem.Tests
 
         // ── 패턴 비트맵 ──────────────────────────────────────────────────
 
+        // 비트맵 헤더가 규격대로다
         [Fact]
-        public void 비트맵_헤더가_규격대로다()
+        public void BitmapHeader_MatchesSpec()
         {
             var pattern = MakePattern(3, 5, (s, c) => 0);
             PrintDataSet.WritePatternBmp(P("p.bmp"), pattern, dropLevels: 2, dpiX: 600, dpiY: 600);
@@ -171,8 +180,9 @@ namespace IJPSystem.Tests
             Assert.Equal(256, BitConverter.ToInt32(raw, 46));            // 팔레트 256
         }
 
+        // 행은 4바이트로 채워지고 스텝0이 맨 위다
         [Fact]
-        public void 행은_4바이트로_채워지고_스텝0이_맨_위다()
+        public void Rows_PaddedTo4Bytes_Step0OnTop()
         {
             // 노즐 5개 → 행 길이 8바이트(패딩 3). 스텝 0 만 전부 토출.
             var pattern = MakePattern(3, 5, (s, c) => (byte)(s == 0 ? 1 : 0));
@@ -190,8 +200,9 @@ namespace IJPSystem.Tests
             Assert.All(firstRow, b => Assert.Equal(255, b));
         }
 
+        // 토출은 검정 비토출은 흰색이다
         [Fact]
-        public void 토출은_검정_비토출은_흰색이다()
+        public void Fire_Black_NoFire_White()
         {
             var pattern = MakePattern(1, 2, (s, c) => (byte)c);   // 0, 1
             PrintDataSet.WritePatternBmp(P("p.bmp"), pattern, dropLevels: 2);
@@ -202,8 +213,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0, raw[off + 1]);     // 찍는다 → 검정
         }
 
+        // 방울 단계가 많으면 중간 회색이 나온다
         [Fact]
-        public void 방울_단계가_많으면_중간_회색이_나온다()
+        public void ManyDropLevels_ProduceGray()
         {
             var pattern = MakePattern(1, 3, (s, c) => (byte)c);   // 0, 1, 2
             PrintDataSet.WritePatternBmp(P("p.bmp"), pattern, dropLevels: 3);
@@ -215,8 +227,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0, raw[off + 2]);
         }
 
+        // 단계가 범위를 넘어도 비트맵은 깨지지 않는다
         [Fact]
-        public void 단계가_범위를_넘어도_비트맵은_깨지지_않는다()
+        public void LevelOutOfRange_BitmapStillValid()
         {
             // 하프톤이 어긋나 단계가 넘쳐도 파일은 나와야 한다 — 여기서 예외가 나면
             // 원인이 저장 쪽으로 보여 엉뚱한 데를 뒤지게 된다.
@@ -228,8 +241,9 @@ namespace IJPSystem.Tests
             Assert.Equal(0, raw[off + 1]);     // 최대 단계로 잘린다
         }
 
+        // 빈 패턴은 비트맵을 만들지 않는다
         [Fact]
-        public void 빈_패턴은_비트맵을_만들지_않는다()
+        public void EmptyPattern_NoBitmap()
         {
             var empty = new PrintPattern();
 
@@ -238,8 +252,9 @@ namespace IJPSystem.Tests
 
         // ── 세 파일 한 번에 ──────────────────────────────────────────────
 
+        // 저장하면 세 파일이 한 폴더에 생긴다
         [Fact]
-        public void 저장하면_세_파일이_한_폴더에_생긴다()
+        public void Save_WritesThreeFilesInOneFolder()
         {
             var pattern = MakePattern(4, 3, (s, c) => (byte)((s + c) % 2));
             var para = new PrintDataSet.PrintPara { DpiX = 600, DpiY = 600, WidthPx = 3, HeightPx = 4 };
@@ -254,8 +269,9 @@ namespace IJPSystem.Tests
             Assert.Equal(PrintDataSet.PrintParaFileName, Path.GetFileName(parp));
         }
 
+        // 저장된 노즐위치는 패턴의 컬럼과 같은 순서다
         [Fact]
-        public void 저장된_노즐위치는_패턴의_컬럼과_같은_순서다()
+        public void SavedNozzlePositions_MatchPatternColumnOrder()
         {
             // 순서가 어긋나면 그림이 가로로 뒤섞인다 — 파일만 봐서는 알 수 없는 종류의 사고다.
             var pattern = MakePattern(2, 4, (s, c) => 0);
@@ -267,8 +283,9 @@ namespace IJPSystem.Tests
                 Assert.Equal(pattern.Columns[c].XUm, xs[c], 6);
         }
 
+        // 폴더가 없으면 만들어서 저장한다
         [Fact]
-        public void 폴더가_없으면_만들어서_저장한다()
+        public void MissingFolder_CreatedOnSave()
         {
             string sub = Path.Combine(_dir, "IMG_TEMP", "260822_101500");
             var pattern = MakePattern(2, 2, (s, c) => 0);

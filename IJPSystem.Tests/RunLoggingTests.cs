@@ -13,8 +13,9 @@ namespace IJPSystem.Tests
     {
         // RunContext 는 정적이라 테스트끼리 섞이면 안 된다 — 이 클래스 안에서만 쓰고, 끝에는 반드시 비운다.
 
+        // 운전 중에만 줄 끝 표지가 붙는다
         [Fact]
-        public void 운전_중에만_줄_끝_표지가_붙는다()
+        public void RunTag_OnlyDuringRun()
         {
             string id = RunContext.Begin();
             try
@@ -29,8 +30,9 @@ namespace IJPSystem.Tests
             Assert.Equal("", RunContext.Suffix);
         }
 
+        // 같은 초에 두 번 시작해도 번호가 겹치지 않는다
         [Fact]
-        public void 같은_초에_두_번_시작해도_번호가_겹치지_않는다()
+        public void TwoStartsSameSecond_UniqueIds()
         {
             string a = RunContext.Begin();
             string b = RunContext.Begin();
@@ -42,8 +44,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>늦게 도착한 끝내기가 다음 운전의 번호를 지우면, 그 운전의 뒷줄이 전부 번호 없이 남는다.</summary>
+        // 끝내기는 자기 번호일 때만 지운다
         [Fact]
-        public void 끝내기는_자기_번호일_때만_지운다()
+        public void End_ClearsOnlyOwnId()
         {
             string first  = RunContext.Begin();
             string second = RunContext.Begin();
@@ -55,8 +58,9 @@ namespace IJPSystem.Tests
             finally { RunContext.End(second); }
         }
 
+        // 예외 요약에 종류와 안쪽 예외가 나온다
         [Fact]
-        public void 예외_요약에_종류와_안쪽_예외가_나온다()
+        public void ExceptionSummary_IncludesTypeAndInner()
         {
             var ex = new InvalidOperationException("바깥", new System.IO.IOException("안쪽"));
 
@@ -67,8 +71,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>await 에서 새는 AggregateException 은 메시지가 "One or more errors occurred." 뿐이다.</summary>
+        // 한 겹짜리 AggregateException 은 벗겨서 적는다
         [Fact]
-        public void 한_겹짜리_AggregateException_은_벗겨서_적는다()
+        public void SingleAggregateException_Unwrapped()
         {
             var ex = new AggregateException(new TimeoutException("축 X 정지 대기 초과"));
 
@@ -77,8 +82,9 @@ namespace IJPSystem.Tests
             Assert.StartsWith("TimeoutException: 축 X 정지 대기 초과", s);
         }
 
+        // 상세에는 스택이 들어간다
         [Fact]
-        public async Task 상세에는_스택이_들어간다()
+        public async Task Detail_IncludesStackTrace()
         {
             Exception? caught = null;
             try { await Throw(); }
@@ -96,8 +102,9 @@ namespace IJPSystem.Tests
             throw new NotSupportedException("시험");
         }
 
+        // 권한을 모르면 표시를 붙이지 않는다
         [Fact]
-        public void 권한을_모르면_표시를_붙이지_않는다()
+        public void UnknownRole_NoTag()
         {
             string before = SessionUser.Role;
             try

@@ -29,22 +29,25 @@ namespace IJPSystem.Tests
             FrequencyHz = hz,
         };
 
+        // 설정이 없으면 가상 헤드를 쓴다
         [Fact]
-        public void 설정이_없으면_가상_헤드를_쓴다()
+        public void NoConfig_UsesVirtualHead()
         {
             Assert.False(SpitService.IsRealHead);
             Assert.IsType<VirtualSpit>(SpitService.Current);
         }
 
+        // 어댑터는 한 번만 만들어진다
         [Fact]
-        public void 어댑터는_한_번만_만들어진다()
+        public void Adapter_CreatedOnce()
         {
             // 화면마다 새로 만들면 헤드가 여러 개인 것처럼 굴게 된다.
             Assert.Same(SpitService.Current, SpitService.Current);
         }
 
+        // 시작하면 상태가 공유된다
         [Fact]
-        public void 시작하면_상태가_공유된다()
+        public void Start_SharesState()
         {
             Assert.False(SpitService.IsSpitting);
 
@@ -56,8 +59,9 @@ namespace IJPSystem.Tests
             Assert.True(SpitService.Current.IsSpitting);
         }
 
+        // 정지하면 실제 idle 까지 확인한다
         [Fact]
-        public async Task 정지하면_실제_idle_까지_확인한다()
+        public async Task Stop_ConfirmsActualIdle()
         {
             SpitService.TryStart(Settings(), out _);
 
@@ -65,11 +69,12 @@ namespace IJPSystem.Tests
             Assert.False(SpitService.IsSpitting);
         }
 
+        // 잘못된 입력은 시작하지 않고 사유를 준다
         [Theory]
         [InlineData(0, 1000, "노즐")]      // 노즐 미선택
         [InlineData(3, 0,    "Frequency")] // 주파수 0
         [InlineData(3, -1,   "Frequency")]
-        public void 잘못된_입력은_시작하지_않고_사유를_준다(int nozzles, double hz, string expect)
+        public void InvalidInput_DoesNotStart_GivesReason(int nozzles, double hz, string expect)
         {
             Assert.False(SpitService.TryStart(Settings(nozzles, hz), out string? reason));
 
@@ -78,8 +83,9 @@ namespace IJPSystem.Tests
             Assert.False(SpitService.IsSpitting);   // 실패했는데 켜져 있으면 안 된다
         }
 
+        // 상태가 바뀌면 알린다
         [Fact]
-        public async Task 상태가_바뀌면_알린다()
+        public async Task StateChange_Notifies()
         {
             int count = 0;
             void Handler() => count++;
@@ -96,8 +102,9 @@ namespace IJPSystem.Tests
             finally { SpitService.StateChanged -= Handler; }
         }
 
+        // 범위 밖 노즐은 로그로 알린다
         [Fact]
-        public void 범위_밖_노즐은_로그로_알린다()
+        public void OutOfRangeNozzles_Logged()
         {
             var logs = new List<string>();
             void Handler(string m) => logs.Add(m);
@@ -116,8 +123,9 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>범위 밖 노즐은 인터페이스로 노출된다 — 화면이 구현 타입을 캐스팅하지 않아도 된다.</summary>
+        // 무시된 노즐은 ISpit 으로 읽는다
         [Fact]
-        public void 무시된_노즐은_ISpit_으로_읽는다()
+        public void IgnoredNozzles_ReadViaISpit()
         {
             ISpit spit = SpitService.Current;
             Assert.Empty(spit.IgnoredNozzles);
@@ -126,8 +134,9 @@ namespace IJPSystem.Tests
             Assert.Empty(spit.IgnoredNozzles);
         }
 
+        // Override 로 바꾼 뒤 Reset 하면 설정으로 돌아온다
         [Fact]
-        public void Override_로_바꾼_뒤_Reset_하면_설정으로_돌아온다()
+        public void OverrideThenReset_RestoresConfig()
         {
             var fake = new VirtualSpit();
             SpitService.Override(fake);
