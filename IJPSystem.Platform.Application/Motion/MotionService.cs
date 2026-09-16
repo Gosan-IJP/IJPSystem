@@ -360,6 +360,16 @@ namespace IJPSystem.Platform.Application.Motion
                      $"acc={profile.Acceleration}, dec={profile.Deceleration}) 적용. 레시피 모터 속도를 설정하세요.",
                      LogLevel.Warning);
 
+            // 속도 상한 검사 — 레시피 저장에서 한 번 거르지만, 옛 레시피·DB 직접 수정으로 들어온 값은
+            // 저장 경로를 타지 않는다. 명령을 내지 않으면 이어지는 InPosition 대기가 실패로 세운다.
+            var overSpeed = SpeedLimitCheck.Find(ax, kind, profile);
+            if (overSpeed.Count > 0)
+            {
+                _log($"[MOTION] {ax.Name} 이동 중단 — {string.Join(" / ", overSpeed)}. " +
+                     "레시피의 모터 속도를 고치거나 MotorConfig.json 의 SpeedLimit 을 확인하세요.", LogLevel.Error);
+                return;
+            }
+
             // 축 화면 진행률 — 목표를 절대 위치로 알린다.
             try
             {

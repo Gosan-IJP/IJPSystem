@@ -178,6 +178,26 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         /// <summary>액적과 배경의 최소 명암차(8bit 레벨). 0 이면 대비 검사 비활성.</summary>
         public double MinContrast { get; set; } = 20;
 
+        // ── 화면 운전값 (DROP WATCHER PARAMETER / DELAY SET) ──────────────────
+        // 분석에는 쓰지 않는다. 화면에만 들고 있으면 재시작마다 코드 기본값으로 돌아가,
+        // 현장에서 맞춘 지연을 매번 다시 넣어야 했다. 화면이 [Set Delay Time]·Spit 시작 때
+        // 이 키들만 파일에 적는다(교정값은 [교정값 저장]으로만 남는다).
+
+        /// <summary>Spit 토출 주파수[Hz].</summary>
+        public int SpitFrequencyHz { get; set; } = 1000;
+
+        /// <summary>Spit 자동 정지 시간[s]. 0 이하 또는 3600 이상이면 자동 정지하지 않는다.</summary>
+        public double SpitDurationSec { get; set; } = 300;
+
+        /// <summary>Delay Time 입력칸[us] — [Set Delay Time] 으로 Delay 1/2 에 들어가는 값.</summary>
+        public double DelayTimeUs { get; set; } = 890.0;
+
+        /// <summary>2점 측정 첫 촬영 지연[us].</summary>
+        public double Delay1Us { get; set; } = 890.0;
+
+        /// <summary>2점 측정 둘째 촬영 지연[us].</summary>
+        public double Delay2Us { get; set; } = 920.0;
+
         /// <summary>
         /// 이 클래스가 모르는 JSON 키를 그대로 담아 두었다가 저장할 때 되돌려 쓴다.
         /// <para>

@@ -310,6 +310,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
                     LogLevel.Warning);
             profile = usable;
 
+            // 상한 검사 — 저장하지 않은 편집값도 이 경로로 그대로 나간다(레시피 화면의 칸이 축이 들고
+            // 있는 설정 객체를 직접 물고 있다). 저장만 막으면 화면에서 친 값으로 축이 달린다.
+            if (!WithinSpeedLimit(profileKind, profile, "이동"))
+            {
+                IsMoveActive = false;
+                return;
+            }
+
             try
             {
                 if (IsAbsMode)
@@ -381,6 +389,22 @@ namespace IJPSystem.Platform.HMI.ViewModels
             return new Profile { Velocity = v, Acceleration = a, Deceleration = d };
         }
 
+        /// <summary>
+        /// 상한을 넘었으면 움직이지 않고 사유를 남긴다(값을 조용히 깎지 않는다 — 친 값과 실제 값이
+        /// 달라지면 그 뒤의 판단이 전부 틀어진다). 범위는 MotorConfig.json 의 축별 SpeedLimit.
+        /// </summary>
+        private bool WithinSpeedLimit(MotionProfileKind kind, Profile profile, string what)
+        {
+            var bad = SpeedLimitCheck.Find(Info, kind, profile);
+            if (bad.Count == 0) return true;
+
+            _mainViewModel.AddLog(
+                $"[MOTION] {Info.Name} {what} 중단 — {string.Join(" / ", bad)}. " +
+                "레시피의 모터 속도를 고치거나 MotorConfig.json 의 SpeedLimit 을 확인하세요.",
+                LogLevel.Error);
+            return false;
+        }
+
         // stepOverride : 화면이 정한 스텝(그 축의 논리단위, 0=연속). null 이면 축 자체의 JogUnit 을 쓴다(기존 화면들).
         //                위치 티칭 화면은 축이 아니라 화면이 스텝 모드를 들고 있어 이 인자로 넘긴다.
         public async Task JogMoveAsync(bool isForward, double speedScale = 1.0, double? stepOverride = null)
@@ -389,6 +413,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
             double vel  = profile.Velocity * Math.Max(0.01, speedScale);
             double step = stepOverride ?? JogUnit;
             string unit = string.IsNullOrWhiteSpace(Info.Unit) ? "mm" : Info.Unit;
+
+            // 배율(×2.0)까지 곱한 뒤의 속도로 본다 — 사람이 축 옆에서 누르는 조작이라 상한이 가장 중요하다.
+            if (!WithinSpeedLimit(MotionProfileKind.Jog,
+                                  new Profile { Velocity = vel, Acceleration = profile.Acceleration,
+                                                Deceleration = profile.Deceleration }, "조그"))
+                return;
 
             if (step <= 0)
             {

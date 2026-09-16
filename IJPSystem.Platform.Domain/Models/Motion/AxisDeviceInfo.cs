@@ -81,6 +81,11 @@ namespace IJPSystem.Platform.Domain.Models.Motion
         public string TeachLimitText =>
             TeachLimit == null ? "" : $"{TeachLimit.Min?.ToString("0.###") ?? "-∞"}~{TeachLimit.Max?.ToString("0.###") ?? "+∞"}{Unit}";
 
+        // 속도·가감속 상한. null 이면 SpeedLimitConfig.Fallback(예전 레시피 저장 검사에 박혀 있던 값).
+        //   ※ 저장(레시피)과 명령(이동·조그·인쇄) 양쪽에서 막는다 — SpeedLimitCheck 참고.
+        //   ※ 단위는 축 Unit 기준(mm/s, T축은 deg/s). 축마다 펄스 환산이 달라 공통 숫자를 쓰지 않는다.
+        public SpeedLimitConfig? SpeedLimit { get; set; }
+
         // 원점복귀 속도 패턴. null이면 드라이브 기본값 사용(현행 동작).
         // 설정하면 Connect 시 드라이브에 다운로드(ecmHomeCfg_SetSpeedPatt) → 콜드부팅 후 첫 실행에도 정상.
         // 속도 패턴은 늘 넣고, 모드(Mode)·방향(Direction)은 적힌 축만 넣는다. 오프셋은 넣지 않는다.

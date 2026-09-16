@@ -1221,36 +1221,16 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             if (string.IsNullOrEmpty(SelectedRecipeName)) return;
 
-            // 1. 유효성 검사 (Validation) - 저장 전 수치 확인
-            foreach (var axis in AxisList)
+            // 1. 속도·가감속 범위 검사 — 이동/조그/인쇄 아홉 칸을 한 규칙으로 본다.
+            //    예전에는 여기 숫자가 박혀 있었고(Move 2000 / Jog 5000 / 인쇄 5000·50000), Move 와 조그의
+            //    가감속은 아예 빠져 있어 자리수를 하나 더 쳐도 그대로 저장됐다. 범위는 이제
+            //    MotorConfig.json 의 축별 SpeedLimit 이 정한다(미설정 축은 같은 숫자를 기본값으로 쓴다).
+            var overSpeed = SpeedLimitCheck.Find(AxisList.Select(a => a.Info));
+            if (overSpeed.Count > 0)
             {
-                var config = axis.Info.MotionConfig;
-
-                // 범위를 벗어난 값이 있는지 확인 (예: 0 이하의 속도 등)
-                if (config.Move.Velocity < 0 || config.Move.Velocity > 2000 ||
-                    config.Jog.Velocity < 0 || config.Jog.Velocity > 5000)
-                {
-                    string warnMsg = CurrentLanguage switch
-                    {
-                        "EN" => $"[Axis: {axis.Info.Name}] Invalid value.\nMove speed: 1~2000, Jog speed: 0~5000.",
-                        _ => $"[{axis.Info.Name}] 설정값이 범위를 벗어났습니다.\nMove 속도: 1~2000, Jog 속도: 0~5000."
-                    };
-                    Dialogs.Show(warnMsg, "Validation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                if (config.Printing.Velocity < 0 || config.Printing.Velocity > 5000 ||
-                    config.Printing.Acceleration < 0 || config.Printing.Acceleration > 50000 ||
-                    config.Printing.Deceleration < 0 || config.Printing.Deceleration > 50000)
-                {
-                    string warnMsg = CurrentLanguage switch
-                    {
-                        "EN" => $"[Axis: {axis.Info.Name}] Print parameter out of range.\nVelocity: 0~5000, Acc/Dec: 0~50000.",
-                        _ => $"[{axis.Info.Name}] 인쇄 파라미터가 범위를 벗어났습니다.\n속도: 0~5000, 가속도/감속도: 0~50000."
-                    };
-                    Dialogs.Show(warnMsg, "Validation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
+                Dialogs.Show(SpeedLimitCheck.Message(overSpeed, CurrentLanguage == "EN"),
+                             "Validation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
 
             // 1-2. 티칭 좌표 범위 검사 (MotorConfig.json 의 축별 TeachLimit — 예: T축 0~30°).

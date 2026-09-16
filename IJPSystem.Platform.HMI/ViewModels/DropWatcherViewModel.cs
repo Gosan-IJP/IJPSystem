@@ -275,44 +275,83 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public string HeadFallbackReason => SpitService.FallbackReason ?? "";
 
         // ── Drop Watcher Parameter ────────────────────────────────────────────
-        private int _frequencyHz = 1000;
-        public int FrequencyHz { get => _frequencyHz; set => SetProperty(ref _frequencyHz, value); }
+        // 값은 _procCfg 에 둔다 — 재시작해도 마지막 값이 남도록 [Set Delay Time]·Spit 시작 때
+        // SaveRunValues 가 이 키들만 파일에 적는다.
+        public int FrequencyHz
+        {
+            get => _procCfg.SpitFrequencyHz;
+            set { if (_procCfg.SpitFrequencyHz == value) return; _procCfg.SpitFrequencyHz = value; OnPropertyChanged(); }
+        }
 
-        private double _delayTimeUs = 890.0;
-        public double DelayTimeUs { get => _delayTimeUs; set => SetProperty(ref _delayTimeUs, value); }
+        public double DelayTimeUs
+        {
+            get => _procCfg.DelayTimeUs;
+            set => SetCfg(v => _procCfg.DelayTimeUs = v, _procCfg.DelayTimeUs, value);
+        }
 
-        private double _durationSec = 1000000;
-        public double DurationSec { get => _durationSec; set => SetProperty(ref _durationSec, value); }
+        public double DurationSec
+        {
+            get => _procCfg.SpitDurationSec;
+            set => SetCfg(v => _procCfg.SpitDurationSec = v, _procCfg.SpitDurationSec, value);
+        }
 
-        // 적용된 Delay Time (읽기 전용 표시 — Set Delay Time 시 갱신)
-        private double _appliedDelayUs = 910.0;
-        public double AppliedDelayUs { get => _appliedDelayUs; private set => SetProperty(ref _appliedDelayUs, value); }
+        // 스트로브에 <b>실제로</b> 걸려 있는 지연. Measure Velocity 가 이 값으로 속도를 낸다.
+        // NaN = 아직 모름 — 예전에는 910 을 박아 두어, 기동 직후 스트로브가 다른 값인데도
+        // 910 으로 나눈 속도가 나왔다. 스트로브 연결·Set Delay·2점 측정 뒤에 리드백으로 채운다.
+        private double _appliedDelayUs = double.NaN;
+        public double AppliedDelayUs
+        {
+            get => _appliedDelayUs;
+            private set { if (SetProperty(ref _appliedDelayUs, value)) OnPropertyChanged(nameof(AppliedDelayText)); }
+        }
+        public string AppliedDelayText => double.IsNaN(AppliedDelayUs) ? "—" : AppliedDelayUs.ToString("F1");
 
-        private double _delay1Us = 890.0;
-        public double Delay1Us { get => _delay1Us; private set => SetProperty(ref _delay1Us, value); }
+        public double Delay1Us
+        {
+            get => _procCfg.Delay1Us;
+            private set => SetCfg(v => _procCfg.Delay1Us = v, _procCfg.Delay1Us, value);
+        }
 
-        private double _delay2Us = 920.0;
-        public double Delay2Us { get => _delay2Us; private set => SetProperty(ref _delay2Us, value); }
+        public double Delay2Us
+        {
+            get => _procCfg.Delay2Us;
+            private set => SetCfg(v => _procCfg.Delay2Us = v, _procCfg.Delay2Us, value);
+        }
 
         // ── Measure Parameter ─────────────────────────────────────────────────
         // 전부 <b>_procCfg 를 직접</b> 읽고 쓴다. 화면에 따로 값을 들고 있으면 config 를 고쳐도
         // 화면은 옛 기본값을 보여주고, 검출은 config 값을 쓰게 되어 둘이 갈라진다 — 실제로
         // MeasureAreaXUm 을 150 으로 바꿨는데 화면은 60 으로 떠서 분홍 창(88px)과 실제 측정창
         // (219px)이 달랐다(2026-08-07). [교정값 저장]을 누르면 그 60 이 파일에 덮어써진다.
+        //
+        // 세로 구간은 [ROI 이동 ↑↓]가 픽셀(MeasureTopPx/BottomPx)로 굳힌다. 픽셀이 서 있으면 검출은
+        // µm 값을 보지 않으므로, 여기서도 픽셀을 µm 로 되짚어 보여 준다 — 예전에는 칸에 옛 µm 가
+        // 그대로 떠 있고, 고쳐도 창이 안 움직였다. 칸을 고치면 픽셀 고정을 풀고 µm 로 돌아간다.
+        private bool BandFixedInPx => _procCfg.MeasureTopPx > 0 || _procCfg.MeasureBottomPx > 0;
+
         public double MeasureStartUm
         {
-            get => _procCfg.MeasureStartUm;
-            set { if (SetCfg(v => _procCfg.MeasureStartUm = v, _procCfg.MeasureStartUm, value)) RaiseGuideChanged(); }
+            get => BandFixedInPx ? (GuideTopPx - _procCfg.NozzleYPixel) * Upp : _procCfg.MeasureStartUm;
+            set { bool released = ReleaseBandPx(); if (SetCfg(v => _procCfg.MeasureStartUm = v, _procCfg.MeasureStartUm, value) | released) RaiseGuideChanged(); }
         }
 
         public double MeasureEndUm
         {
-            get => _procCfg.MeasureEndUm;
-            set { if (SetCfg(v => _procCfg.MeasureEndUm = v, _procCfg.MeasureEndUm, value)) RaiseGuideChanged(); }
+            get => BandFixedInPx ? (GuideBottomPx - _procCfg.NozzleYPixel) * Upp : _procCfg.MeasureEndUm;
+            set { bool released = ReleaseBandPx(); if (SetCfg(v => _procCfg.MeasureEndUm = v, _procCfg.MeasureEndUm, value) | released) RaiseGuideChanged(); }
         }
 
-        private double _timeIntervalUs = 5.0;
-        public double TimeIntervalUs { get => _timeIntervalUs; set => SetProperty(ref _timeIntervalUs, value); }
+        /// <summary>픽셀로 굳은 세로 구간을 지금 자리 그대로 µm 로 옮기고 픽셀 고정을 푼다.</summary>
+        private bool ReleaseBandPx()
+        {
+            if (!BandFixedInPx) return false;
+            double start = MeasureStartUm, end = MeasureEndUm;   // 풀기 전에 현재 자리를 µm 로 읽어 둔다
+            _procCfg.MeasureStartUm  = Math.Round(start, 1);
+            _procCfg.MeasureEndUm    = Math.Round(end, 1);
+            _procCfg.MeasureTopPx    = 0;
+            _procCfg.MeasureBottomPx = 0;
+            return true;
+        }
 
         public double MeasureAreaXUm
         {
@@ -381,6 +420,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
             OnPropertyChanged(nameof(GuideTopPx));
             OnPropertyChanged(nameof(GuideBottomPx));
             OnPropertyChanged(nameof(GuideSummary));
+            // 픽셀로 굳은 구간이면 µm 칸이 스케일·노즐면·↑↓ 에 따라 달라진다.
+            OnPropertyChanged(nameof(MeasureStartUm));
+            OnPropertyChanged(nameof(MeasureEndUm));
         }
 
         // ── ROI 미세 이동 ─────────────────────────────────────────────────────
@@ -493,6 +535,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 if (Math.Abs(_procCfg.NozzleYPixel - value) < 1e-9) return;
                 _procCfg.NozzleYPixel = value;
                 OnPropertyChanged();
+                RaiseGuideChanged();   // µm 로 잡힌 세로 구간은 노즐면 기준이다
             }
         }
 
@@ -645,8 +688,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             if (which == 1) Delay1Us = DelayTimeUs;
             else            Delay2Us = DelayTimeUs;
-            AppliedDelayUs = DelayTimeUs;
+            SaveRunValues();
 
+            // Applied Delay 는 스트로브에 실제로 쓴 뒤에만 바꾼다 — 미연결인데 바꾸면
+            // 스트로브는 옛 값으로 찍는데 속도는 새 값으로 나눈다.
             if (!EnsureStrobe())
             {
                 _mainVM.AddLog($"[VISION] DropWatcher: Delay {which} = {DelayTimeUs:F1}us (값만 저장 — 스트로브 미연결)",
@@ -657,6 +702,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             try
             {
                 _strobe.SetDelayMicroseconds(DelayTimeUs);
+                AppliedDelayUs = DelayTimeUs;   // 리드백이 되면 아래에서 그 값으로 덮는다
                 _mainVM.AddLog($"[VISION] DropWatcher: Delay {which} = {DelayTimeUs:F1}us 적용", LogLevel.Info);
 
                 // 커미셔닝 검증 — LabVIEW 원본처럼 쓰기 직후 리드백으로 통신/주소를 확인한다.
@@ -669,6 +715,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 if (echoed != null)
                 {
                     bool match = Math.Abs(echoed.Value - DelayTimeUs) <= 0.5;   // 부동소수 왕복 오차 여유
+                    // 어긋나면 리드백 해석(주소/스케일)을 믿을 수 없다 — 쓴 값을 그대로 둔다.
+                    if (match) AppliedDelayUs = echoed.Value;
                     _mainVM.AddLog(
                         $"[VISION] DropWatcher: 스트로브 리드백 {echoed.Value:F1}us (raw={raw}) " +
                         (match ? "— 일치" : $"— 쓴 값({DelayTimeUs:F1}us)과 다름. 주소/스케일 확인"),
@@ -772,6 +820,44 @@ namespace IJPSystem.Platform.HMI.ViewModels
                                LogLevel.Info);
         }
 
+        /// <summary>스트로브에서 지연을 되읽어 Applied Delay 를 맞춘다. 읽지 못하면 값을 건드리지 않는다.</summary>
+        private bool RefreshAppliedDelay()
+        {
+            try
+            {
+                if (_strobe.ReadDelayMicroseconds() is double us) { AppliedDelayUs = us; return true; }
+            }
+            catch (Exception ex)
+            {
+                _mainVM.AddLog($"[VISION] DropWatcher: 스트로브 지연 리드백 실패({ex.GetType().Name}): {ex.Message}",
+                               LogLevel.Warning);
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 화면 운전값(Frequency·Duration·Delay)만 파일에 적는다. 디스크의 설정을 새로 읽어 이 키들만
+        /// 바꿔 쓰므로, 아직 [교정값 저장]을 누르지 않은 교정 편집은 파일에 새지 않는다.
+        /// </summary>
+        private void SaveRunValues()
+        {
+            try
+            {
+                var loader = new ConfigLoader();
+                var disk = loader.LoadDropWatcherConfig(_cfgPath);
+                disk.SpitFrequencyHz = _procCfg.SpitFrequencyHz;
+                disk.SpitDurationSec = _procCfg.SpitDurationSec;
+                disk.DelayTimeUs     = _procCfg.DelayTimeUs;
+                disk.Delay1Us        = _procCfg.Delay1Us;
+                disk.Delay2Us        = _procCfg.Delay2Us;
+                loader.SaveDropWatcherConfig(_cfgPath, disk);
+            }
+            catch (Exception ex)
+            {
+                _mainVM.AddLog($"[VISION] DropWatcher: 운전값 저장 실패: {ex.Message}", LogLevel.Warning);
+            }
+        }
+
         // 스트로브 지연 컨트롤러 연결 보장. 실장 COM 포트가 없어도 화면은 떠야 하므로 지연 초기화 + 실패 허용.
         private bool EnsureStrobe()
         {
@@ -791,6 +877,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
                         : "";
                     _mainVM.AddLog($"[VISION] DropWatcher: 스트로브 연결됨(포트 열림){port} — 장비 응답은 Delay 적용/리드백으로 확인",
                                    LogLevel.Info);
+                    // 컨트롤러에 남아 있던 지연을 읽어 Applied Delay 로 보여 준다(없으면 "—" 유지).
+                    RefreshAppliedDelay();
                     // 연결과 동시에 Enable(true) 로 켰다. Pulse 면 여기서도 트리거가 없어 어두울 수 있으므로
                     // 토글과 똑같이 이유를 남긴다(첫 점등이 대개 이 경로다).
                     if (_strobe.ExpectedRunMode == 2) WarnIfPulseWithoutTrigger();
@@ -822,6 +910,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 _mainVM.AddLog($"[VISION] DropWatcher: Spit — {reason}", LogLevel.Warning);
                 return;
             }
+            SaveRunValues();   // 실제로 토출한 Frequency·Duration 을 다음 실행에도 남긴다
 
             // 토출이 돌기 시작해야 분주기가 셀 펄스가 생긴다 → 스핏 다음에 트리거 체인 기동.
             try
@@ -1039,7 +1128,16 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 }
 
                 var drops = await Task.Run(() => _proc.DetectDroplets(frame), cts.Token);
-                double delayUs = AppliedDelayUs > 0 ? AppliedDelayUs : DelayTimeUs;
+                if (double.IsNaN(AppliedDelayUs) && _strobeReady) RefreshAppliedDelay();
+                double delayUs = AppliedDelayUs;
+                if (double.IsNaN(delayUs))
+                {
+                    // 스트로브에 실제로 걸린 지연을 모른다 — 입력칸 값으로 계산하되 속도는 참고값이다.
+                    delayUs = DelayTimeUs;
+                    _mainVM.AddLog($"[VISION] DropWatcher: {action} — 스트로브 지연을 확인하지 못해 Delay Time " +
+                                   $"{DelayTimeUs:F1}us 로 속도를 계산합니다. [Set Delay Time] 을 먼저 누르면 정확합니다.",
+                                   LogLevel.Warning);
+                }
 
                 // 오버레이는 화면(ImageScaleRuler)이 벡터로 그린다 — 예전처럼 OpenCV 로 이미지에
                 // 구워 넣으면 그 PNG 위에 화면 가이드가 또 그려져 선이 두 겹으로 보인다(실장 2026-08-06).
@@ -1441,6 +1539,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
             finally
             {
+                // 2점 측정은 스트로브를 Delay 1 → Delay 2 로 바꿔 두고 끝난다. 되읽어 맞추지 않으면
+                // 이어서 누른 Measure Velocity 가 옛 Applied Delay 로 속도를 나눈다.
+                // 리드백을 못 하는 컨트롤러면 지금 값을 모른다고 표시한다("—").
+                if (_strobeReady && !RefreshAppliedDelay()) AppliedDelayUs = double.NaN;
                 IsBusy = false;
                 RaiseMeasureCanExecute();
             }

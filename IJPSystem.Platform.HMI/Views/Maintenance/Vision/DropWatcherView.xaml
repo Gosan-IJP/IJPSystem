@@ -434,7 +434,9 @@
                                 <Border Background="#0B1220" CornerRadius="6" Height="32" BorderBrush="#1F2937" BorderThickness="1">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="us" Style="{StaticResource DwUnit}"/>
-                                        <TextBlock Text="{Binding AppliedDelayUs, StringFormat={}{0:F1}}" Style="{StaticResource DwReadonlyBox}"/>
+                                        <!-- 스트로브에서 되읽은 실제 지연. 모르면 "—" -->
+                                        <TextBlock Text="{Binding AppliedDelayText}" Style="{StaticResource DwReadonlyBox}"
+                                                   ToolTip="스트로브에 실제로 걸려 있는 지연입니다. Measure Velocity 가 이 값으로 속도를 계산합니다. '—' 이면 아직 확인되지 않았습니다."/>
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
@@ -526,19 +528,11 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Time interval -->
-                            <StackPanel Grid.Row="2" Grid.Column="0">
-                                <TextBlock Text="Time interval" Style="{StaticResource DwFieldLabel}"/>
-                                <Border Background="#0F172A" CornerRadius="6" Height="32" BorderBrush="#334155" BorderThickness="1">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="us" Style="{StaticResource DwUnit}"/>
-                                        <TextBox Text="{Binding TimeIntervalUs, StringFormat={}{0:F1}, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DwTextBox}"/>
-                                    </DockPanel>
-                                </Border>
-                            </StackPanel>
+                            <!-- (Time interval 칸 삭제 — 어떤 측정에도 쓰이지 않았다.
+                                 2점 측정 간격은 DELAY SET 의 Delay 1 / Delay 2 차이다) -->
 
                             <!-- Measure Area X -->
-                            <StackPanel Grid.Row="2" Grid.Column="2">
+                            <StackPanel Grid.Row="2" Grid.Column="0">
                                 <TextBlock Text="Measure Area X" Style="{StaticResource DwFieldLabel}"/>
                                 <Border Background="#0F172A" CornerRadius="6" Height="32" BorderBrush="#334155" BorderThickness="1">
                                     <DockPanel>
