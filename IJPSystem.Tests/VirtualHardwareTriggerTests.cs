@@ -49,7 +49,10 @@ namespace IJPSystem.Tests
         [Fact]
         public async Task TriggerMode_FrameOnlyAfterTrigger()
         {
-            var d = Driver();
+            // 그랩 타임아웃을 넉넉히 둔다. 기본값(200ms)이면 빌드 머신이 잠깐 밀리는 것만으로
+            // 트리거를 보내기 전에 타임아웃이 나 "아직 안 끝났어야 한다" 가 깨진다(간헐 실패).
+            // 여기서 보려는 것은 '트리거 없이는 프레임이 없다' 이지 타임아웃 시간이 아니다.
+            var d = Driver(timeoutMs: 10_000);
             d.SetHardwareTrigger(Cam, true);
 
             var capture = d.CaptureAsync(Cam, saveToDisk: false);
