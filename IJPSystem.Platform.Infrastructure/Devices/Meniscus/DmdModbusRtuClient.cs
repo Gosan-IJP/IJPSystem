@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO.Ports;
 using NModbus;
 using NModbus.Serial;
@@ -38,15 +39,99 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
             var factory = new ModbusFactory();
             _master = factory.CreateRtuMaster(_port);
+
+            // ★재시도 횟수를 설정으로 끌어낸다. NModbus 기본값은 3회 재시도 + 250ms 대기라,
+            //   장비가 대답하지 않으면 한 번의 읽기가 (1000+250)×4 ≈ 5초를 잡아먹는다. 폴링은 200ms
+            //   주기인데 한 바퀴가 5초씩 걸리고, 종료할 때도 그 대기를 고스란히 기다리게 된다
+            //   (2026-09-16 10호기: DMD 무응답 상태에서 "종료 누르면 10초").
+            //   장비가 정상일 때는 재시도가 필요 없다 — 한 번에 대답한다.
+            _master.Transport.Retries = Math.Max(0, _cfg.Retries);
+            _master.Transport.WaitToRetryMilliseconds = Math.Max(0, _cfg.RetryWaitMs);
+            _master.Transport.ReadTimeout  = _cfg.TimeoutMs;
+            _master.Transport.WriteTimeout = _cfg.TimeoutMs;
         }
 
-        /// <summary>홀딩 레지스터 읽기 (FC03).</summary>
+        /// <summary>
+        /// 레지스터 읽기. 기본은 홀딩(FC03)이고, 장비가 "그 주소 없음"(Illegal Data Address)으로
+        /// 거절하면 입력 레지스터(FC04)로 한 번 더 두드려 본다.
+        ///
+        /// <para>전용 툴로는 읽히는데 우리만 못 읽는 흔한 이유가 <b>함수코드</b>다 — 같은 51번이라도
+        /// 기종에 따라 FC03 이 아니라 FC04 에만 있다. 두 번째 시도가 성공하면 그 뒤로는 FC04 를
+        /// 계속 쓰고, 설정에 적어 두라고 로그로 알린다(<see cref="DmdConfig.ReadInputRegisters"/>).</para>
+        /// </summary>
         public ushort[] ReadHolding(ushort address, ushort count)
         {
             lock (_io)
             {
                 EnsureConnected();
-                return _master!.ReadHoldingRegisters(_cfg.UnitId, address, count);
+                if (_cfg.ReadInputRegisters)
+                    return _master!.ReadInputRegisters(_cfg.UnitId, address, count);
+
+                try
+                {
+                    return _master!.ReadHoldingRegisters(_cfg.UnitId, address, count);
+                }
+                catch (Exception ex) when (_fc04Untried && IsFunctionCodeSuspect(ex))
+                {
+                    // FC03 이 거절당했거나(주소/기능 없음) 아예 대답이 없다. 기종에 따라 읽기가
+                    // 입력 레지스터(FC04)에만 있고, 모르는 함수코드에 예외 대신 <b>침묵</b>하는 장비도 있다
+                    // — 그래서 타임아웃도 여기로 받는다. 연결당 한 번만 시도한다(매 폴링마다 두 배로
+                    // 기다리면 화면이 멎는다).
+                    _fc04Untried = false;
+                    ushort[] r = _master!.ReadInputRegisters(_cfg.UnitId, address, count);
+                    _cfg.ReadInputRegisters = true;
+                    FunctionCodeSwitched?.Invoke(
+                        $"홀딩 레지스터(FC03) 읽기가 실패해({ex.GetType().Name}) 입력 레지스터(FC04) 주소 {address} 로 읽었습니다 — 성공. " +
+                        "MeniscusConfig.json 에 \"ReadInputRegisters\": true 를 넣어 두세요.");
+                    return r;
+                }
+            }
+        }
+
+        /// <summary>FC03 → FC04 로 갈아탔을 때 한 번 알린다(로그용).</summary>
+        public event Action<string>? FunctionCodeSwitched;
+
+        // FC04 재시도는 연결당 한 번. 없는 장치라면 두 번째 시도도 타임아웃이라 폴링이 두 배로 느려진다.
+        private bool _fc04Untried = true;
+
+        private static bool IsFunctionCodeSuspect(Exception ex) =>
+            ex is TimeoutException                                        // 모르는 함수코드에 침묵하는 장비
+            || (ex is SlaveException se && se.SlaveExceptionCode is 1 or 2);   // 1=기능 없음, 2=주소 없음
+
+        /// <summary>
+        /// 읽기가 안 될 때 "무엇이 살아 있는지" 를 한 줄로 만든다. 읽기 전용이고 짧은 타임아웃을 쓴다.
+        ///
+        /// <para>현장에서 되돌아오는 말은 늘 "안 읽힌다" 한 줄이라, 포트가 문제인지 주소·함수코드가
+        /// 문제인지 가릴 수가 없다. 세 주소(RUN·PV·SV)를 FC03/FC04 로 한 번씩 두드린 결과를 로그에
+        /// 남기면, 사람이 현장에 가지 않고도 다음 한 수를 정할 수 있다.</para>
+        /// </summary>
+        public string Probe(ushort[]? addresses = null, int timeoutMs = 300)
+        {
+            addresses ??= new[] { _cfg.RunStateAddress, _cfg.PressureReadAddress, _cfg.SetpointReadAddress };
+
+            lock (_io)
+            {
+                if (_master == null || _port == null) return "진단 불가 — 연결 안 됨";
+
+                int keep = _port.ReadTimeout;
+                _port.ReadTimeout = timeoutMs;
+                try
+                {
+                    var parts = new List<string>();
+                    foreach (ushort a in addresses)
+                        parts.Add($"{a}: FC03 {One(() => _master!.ReadHoldingRegisters(_cfg.UnitId, a, 1))} · " +
+                                  $"FC04 {One(() => _master!.ReadInputRegisters(_cfg.UnitId, a, 1))}");
+                    return string.Join(" / ", parts);
+                }
+                finally { _port.ReadTimeout = keep; }
+            }
+
+            static string One(Func<ushort[]> read)
+            {
+                try { return read()[0].ToString(); }
+                catch (SlaveException ex) { return $"예외{ex.SlaveExceptionCode}"; }
+                catch (TimeoutException)  { return "무응답"; }
+                catch (Exception ex)      { return ex.GetType().Name; }
             }
         }
 

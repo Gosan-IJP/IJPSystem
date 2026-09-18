@@ -936,8 +936,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 double kpa = MeniscusSetpoint / PaPerKpa;
                 var sm = _meniscus!;
-                System.Threading.Tasks.Task.Run(() => sm.SetPressure(kpa));
-                _mainVM.AddLog($"[MENISCUS] setpoint = {MeniscusSetpoint:F0} Pa ({kpa:F3} kPa) + RUN", LogLevel.Info);
+                // ★결과를 보고 적는다. 예전에는 명령을 던지자마자 성공한 것처럼 찍어, 쓰기가 통째로
+                //   실패한 로그에도 "setpoint = 10 Pa + RUN" 만 남았다(읽기 오류가 이미 한 번 찍힌 뒤라
+                //   뒤따른 실패는 폴링 스팸 방지에 걸려 사라졌다 — 2026-09-17 10호기).
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    bool ok = sm.SetPressure(kpa);
+                    _mainVM.AddLog(
+                        ok ? $"[MENISCUS] setpoint = {MeniscusSetpoint:F0} Pa ({kpa:F3} kPa) + RUN"
+                           : $"[MENISCUS] setpoint {MeniscusSetpoint:F0} Pa 적용 실패 — {sm.State.ErrorMessage}",
+                        ok ? LogLevel.Info : LogLevel.Warning);
+                });
                 // 현재값·램프는 상태머신 폴링(StateChanged)이 실물 값으로 갱신
             }
             else

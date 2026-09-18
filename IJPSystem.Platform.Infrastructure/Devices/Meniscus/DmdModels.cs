@@ -56,6 +56,15 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         public StopBits StopBits { get; set; } = StopBits.One;
         public int TimeoutMs { get; set; } = 1000;
 
+        /// <summary>
+        /// 한 트랜잭션의 재시도 횟수(0 = 재시도 없음). NModbus 기본값 3 을 그대로 쓰면 무응답일 때
+        /// 읽기 하나가 (TimeoutMs + RetryWaitMs) × 4 만큼 걸려 화면도 종료도 그만큼 늦어진다.
+        /// </summary>
+        public int Retries { get; set; } = 0;
+
+        /// <summary>재시도 사이 대기[ms].</summary>
+        public int RetryWaitMs { get; set; } = 50;
+
         /// <summary>Modbus 슬레이브(Unit) ID. (Write Unit ID.vi 대응)</summary>
         public byte UnitId { get; set; } = 1;
 
@@ -67,6 +76,12 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         //
         //   읽기(FC03/04)  50 = RUN/STOP 상태, 51 = PV 현재압력, 52 = SV 되읽기
         //   쓰기(FC06)      0 = RUN/STOP 명령,  1 = SV 목표압력
+
+        /// <summary>
+        /// true 면 읽기를 입력 레지스터(FC04)로 한다. false(기본)면 홀딩(FC03)으로 읽고,
+        /// 장비가 "주소 없음"으로 거절하면 FC04 로 한 번 더 시도한 뒤 성공하면 여기가 켜진다.
+        /// </summary>
+        public bool ReadInputRegisters { get; set; }
 
         /// <summary>현재 압력(PV) 읽기 주소. 읽기 전용.</summary>
         public ushort PressureReadAddress { get; set; } = 51;

@@ -15,6 +15,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         private readonly DmdConfig _cfg;
         private CancellationTokenSource? _cts;
         private Task? _readLoop;
+        private bool _probed;   // 읽기 실패 진단은 연결당 한 번만(폴링마다 훑으면 포트를 붙잡는다)
 
         public DmdState State { get; } = new DmdState();
 
@@ -23,6 +24,9 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
         /// <summary>압력 폴링 주기 [ms].</summary>
         public int PollIntervalMs { get; set; } = 200;
+
+        /// <summary>읽기가 실패하는 동안의 폴링 주기 [ms] — 무응답 포트를 계속 두드리지 않는다.</summary>
+        public int FaultPollIntervalMs { get; set; } = 2000;
 
         /// <summary>
         /// [Set Value] 뒤 RUN·SV 를 다시 읽어 볼 횟수와 간격. 장비가 STOP → RUN 으로 넘어가는
@@ -38,6 +42,9 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         {
             _cfg = cfg ?? throw new ArgumentNullException(nameof(cfg));
             _client = new DmdModbusRtuClient(_cfg);
+            // 함수코드를 갈아탄 사실은 반드시 남긴다 — 설정에 적어 두지 않으면 다음 기동에서
+            // 또 한 번 거절당하고, 그 사이의 읽기가 통째로 실패한 것처럼 보인다.
+            _client.FunctionCodeSwitched += msg => { State.ErrorMessage = msg; Notify(); };
         }
 
         /// <summary>DMD Init : 시리얼 Modbus 연결 + 상태 초기화.</summary>
@@ -77,8 +84,23 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                         State.HasError = false;
                         Notify();
                     }
-                    catch (Exception ex) { Fault("Read 실패: " + ex.Message); }
-                    try { await Task.Delay(PollIntervalMs, token); } catch { }
+                    // 사유를 주소까지 붙여 적는다 — 현장 로그 한 줄로 "통신이 안 되는 것"과
+                    // "주소가 없는 것"을 갈라야 원격에서 판단할 수 있다.
+                    // 첫 실패에는 세 주소를 FC03/FC04 로 두드린 결과까지 붙인다(연결당 한 번).
+                    catch (Exception ex)
+                    {
+                        string why = Explain("압력 읽기", _cfg.PressureReadAddress, ex);
+                        if (!_probed)
+                        {
+                            _probed = true;
+                            try { why += "  [진단] " + _client.Probe(); } catch { /* 진단 실패가 폴링을 막지 않는다 */ }
+                        }
+                        Fault(why);
+                    }
+                    // 실패가 이어지면 주기를 늦춘다. 대답 없는 포트를 200ms 마다 두드려 봐야
+                    // 타임아웃만 쌓이고, 그동안 포트 락을 쥐고 있어 쓰기·종료까지 느려진다.
+                    int wait = State.HasError ? FaultPollIntervalMs : PollIntervalMs;
+                    try { await Task.Delay(wait, token); } catch { }
                 }
             }, token);
         }
@@ -92,21 +114,23 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// (2026-09-08 11호기 · 2026-09-11 10호기 "RUN 명령은 나갔지만 장비는 STOP").
         /// [Toggle Meniscus] 는 DMD 가 아니라 밸브/신호 계통이다.</para>
         /// </summary>
-        public void SetPressure(double pressure)
+        /// <returns>쓰기가 실제로 나갔으면 true. 실패 사유는 <see cref="DmdState.ErrorMessage"/> 에 남는다.</returns>
+        public bool SetPressure(double pressure)
         {
-            if (!State.Connected) { Fault("연결 안 됨"); return; }
+            if (!State.Connected) { Fault("연결 안 됨"); return false; }
             SetWorkState(DmdWorkState.Set);
 
             try { _client.WritePressureSetpoint(pressure); }
-            catch (Exception ex) { Fault(Explain("압력 설정", _cfg.PressureSetAddress, ex)); return; }
+            catch (Exception ex) { Fault(Explain("압력 설정", _cfg.PressureSetAddress, ex)); return false; }
 
             try { _client.WriteControl(true); }
-            catch (Exception ex) { Fault(Explain("RUN", _cfg.ControlAddress, ex)); return; }
+            catch (Exception ex) { Fault(Explain("RUN", _cfg.ControlAddress, ex)); return false; }
 
             ConfirmApplied(pressure);
 
             // 설정 후 다시 Read 상태로 복귀(폴링 유지)
             if (_readLoop != null && !_readLoop.IsCompleted) SetWorkState(DmdWorkState.Read);
+            return true;
         }
 
         /// <summary>
@@ -214,6 +238,13 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             if (ex is NModbus.SlaveException se2)
                 return $"{what} 실패 — 장비가 거절했습니다(Modbus 예외 {se2.SlaveExceptionCode}, 주소 {address}).";
 
+            // 포트는 열렸는데 대답이 없다 = 그 포트에 이 장치가 없거나, 통신 규격(보레이트·UnitId·
+            // 배선 극성)이 다르다. '연결됨' 은 포트가 열렸다는 뜻뿐이라 여기서 짚어 준다.
+            if (ex is TimeoutException)
+                return $"{what} 실패 — 응답 없음(timeout, 주소 {address}). 포트는 열렸지만 장비가 대답하지 않습니다. " +
+                       "전용 툴로는 읽힌다면 그 툴의 COM·보레이트·UnitId 와 MeniscusConfig.json 을 대조하고, " +
+                       "두 프로그램이 같은 포트를 동시에 쓰고 있지 않은지 확인하세요(한 포트는 한 프로그램만 씁니다).";
+
             return $"{what} 실패({ex.GetType().Name}): {ex.Message}";
         }
 
@@ -222,7 +253,13 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// </summary>
         public void Shutdown()
         {
-            if (State.Connected)
+            // 폴링부터 세운다 — 진행 중인 읽기가 포트 락을 쥐고 있으면 아래 STOP 쓰기가 그만큼 더 기다린다.
+            try { _cts?.Cancel(); } catch { }
+
+            // 한 번도 대답하지 않은 장비에는 STOP 을 쓰지 않는다. 응답이 없는 포트에 쓰면 타임아웃을
+            // 고스란히 기다리게 되어 <b>앱 종료가 그만큼 늦어진다</b> — 2026-09-16 10호기에서 음압
+            // 시험 중 "종료 누르면 10초" 로 나타났다(DMD 무응답 상태로 쓰기·재시도 대기).
+            if (State.Connected && !State.HasError)
             {
                 try { _client.WriteControl(false); } catch { /* 종료 중 — 막지 않는다 */ }
             }
