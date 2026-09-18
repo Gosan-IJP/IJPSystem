@@ -124,8 +124,12 @@
         <StackPanel Grid.Row="3" Margin="0,10,0,0">
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource NzBtn}" Content="전체" Margin="0,0,6,0" Command="{Binding SelectAllCommand}"/>
-                <Button Style="{StaticResource NzBtn}" Content="홀수" Margin="0,0,6,0" Command="{Binding SelectOddCommand}"/>
-                <Button Style="{StaticResource NzBtn}" Content="짝수" Margin="0,0,6,0" Command="{Binding SelectEvenCommand}"/>
+                <!-- 번호를 반으로 가른다. [홀수]·[짝수] 였을 때는 A열·B열과 같은 것을 집어
+                     버튼만 둘로 늘어나 있었다(2026-09-18). -->
+                <Button Style="{StaticResource NzBtn}" Content="{Binding FirstHalfLabel}" Margin="0,0,6,0"
+                        Command="{Binding SelectFirstHalfCommand}" ToolTip="{Binding FirstHalfToolTip}"/>
+                <Button Style="{StaticResource NzBtn}" Content="{Binding SecondHalfLabel}" Margin="0,0,6,0"
+                        Command="{Binding SelectSecondHalfCommand}" ToolTip="{Binding SecondHalfToolTip}"/>
                 <Button Style="{StaticResource NzBtn}" Content="반전" Margin="0,0,6,0" Command="{Binding InvertCommand}"/>
                 <Button Style="{StaticResource NzBtn}" Content="해제" Command="{Binding ClearCommand}"
                         Background="#7F1D1D" BorderBrush="#B91C1C"/>

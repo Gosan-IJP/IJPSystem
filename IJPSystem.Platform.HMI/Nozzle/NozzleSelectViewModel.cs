@@ -38,8 +38,10 @@ namespace IJPSystem.Platform.HMI.Nozzle
         {
             ApplyCommand   = new RelayCommand(_ => ApplyInput());
             SelectAllCommand = new RelayCommand(_ => Replace(AllNozzles(), "전체"));
-            SelectOddCommand  = new RelayCommand(_ => Replace(AllNozzles().Where(n => n % 2 == 1), "홀수"));
-            SelectEvenCommand = new RelayCommand(_ => Replace(AllNozzles().Where(n => n % 2 == 0), "짝수"));
+            // 앞·뒤 절반 — 번호를 반으로 가른다. 열 단위가 아니라 <b>헤드를 가로로 반</b> 자르는 것이라
+            // [A열]·[B열] 과 겹치지 않는다. (예전의 [홀수]·[짝수] 는 A열·B열과 같은 것을 집었다.)
+            SelectFirstHalfCommand  = new RelayCommand(_ => Replace(FirstHalf(),  FirstHalfLabel));
+            SelectSecondHalfCommand = new RelayCommand(_ => Replace(SecondHalf(), SecondHalfLabel));
             InvertCommand  = new RelayCommand(_ => Replace(AllNozzles().Where(n => !_selected.Contains(n)), "반전"));
             ClearCommand   = new RelayCommand(_ => Replace(Array.Empty<int>(), "해제"));
 
@@ -199,10 +201,28 @@ namespace IJPSystem.Platform.HMI.Nozzle
 
         public ICommand ApplyCommand      { get; }
         public ICommand SelectAllCommand  { get; }
-        public ICommand SelectOddCommand  { get; }
-        public ICommand SelectEvenCommand { get; }
+        public ICommand SelectFirstHalfCommand  { get; }
+        public ICommand SelectSecondHalfCommand { get; }
         public ICommand InvertCommand     { get; }
         public ICommand ClearCommand      { get; }
+
+        // ── 앞·뒤 절반 ────────────────────────────────────────────────────────
+        // 라벨에 번호를 그대로 적는다 — "앞 절반" 이라고만 하면 어느 절반인지 또 물어야 한다.
+
+        private int HalfEnd => MinNozzle + TotalNozzles / 2 - 1;
+
+        private IEnumerable<int> FirstHalf()  => AllNozzles().Where(n => n <= HalfEnd);
+        private IEnumerable<int> SecondHalf() => AllNozzles().Where(n => n >  HalfEnd);
+
+        public string FirstHalfLabel  => $"{MinNozzle}~{HalfEnd}";
+        public string SecondHalfLabel => $"{HalfEnd + 1}~{MaxNozzle}";
+
+        /// <summary>
+        /// 절반 버튼이 무엇을 집는지. 열 단위가 아니라 헤드를 <b>가로로</b> 반 자르는 것이라,
+        /// A열·B열이 절반씩 섞여 노즐 간격은 실효 간격(A열만 쓸 때의 절반) 그대로다.
+        /// </summary>
+        public string FirstHalfToolTip  => $"노즐 {FirstHalfLabel} — 헤드 앞 절반 (A·B 열이 섞인다)";
+        public string SecondHalfToolTip => $"노즐 {SecondHalfLabel} — 헤드 뒤 절반 (A·B 열이 섞인다)";
 
         /// <summary>
         /// 막대 드래그 결과 반영. 번호 구간이 아니라 <b>칠해진 노즐 목록</b>을 받는다 —

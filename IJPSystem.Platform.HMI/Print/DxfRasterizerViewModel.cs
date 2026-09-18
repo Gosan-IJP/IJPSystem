@@ -442,14 +442,27 @@ namespace IJPSystem.Platform.HMI.Print
                                $"{Path.GetFileName(saved.NozzlePosPath)}\n" +
                                $"{Path.GetFileName(saved.PrintParaPath)}";
 
+                // ★이 세 벌은 <b>첫 스와스 한 장</b>이다. 도면이 헤드보다 넓으면 나머지 폭은
+                //   pattern.s1.bin … 에만 있고 여기엔 없다 — 모르고 외부 인쇄기에 넘기면
+                //   도면의 일부만 찍힌다(2026-09-18 101mm 도면 / 헤드 33.9mm).
+                var info = (_rip as DxfRasterizer)?.LastPrintInfo;
+                int swaths = info?.SwathCount ?? 1;
+                string swathNote = swaths > 1
+                    ? $"\n\n※ 이 세 벌은 {swaths}폭 중 <첫 폭>뿐입니다.\n" +
+                      $"   도면 {info!.SourceWidthMm:0.#} mm 를 헤드 {info.HeadSpanMm:0.#} mm 가 한 번에 못 덮습니다.\n" +
+                      $"   나머지 폭은 패턴 폴더의 pattern.s1.bin … 에 있고, 이 프로그램으로 인쇄하면 다 나갑니다."
+                    : "";
+
                 StatusText = $"저장 완료 — {saved.Steps}스텝 × {saved.Nozzles}노즐 · " +
-                             files.Replace("\n", " + ");
+                             files.Replace("\n", " + ") +
+                             (swaths > 1 ? $" · {swaths}폭 중 첫 폭만" : "");
 
                 Notify?.Invoke("Save",
                     $"인쇄 데이터를 저장했습니다.\n\n" +
                     $"패턴  {saved.Steps}스텝 × {saved.Nozzles}노즐\n\n" +
                     $"저장 위치\n{saved.Folder}\n\n" +
-                    $"파일\n{files}");
+                    $"파일\n{files}" +
+                    swathNote);
             }
             catch (Exception ex)
             {
@@ -511,11 +524,21 @@ namespace IJPSystem.Platform.HMI.Print
                 return;
             }
 
-            PrintWidthText = $"{info.SourceWidthMm:0.#} mm  (헤드 {info.HeadSpanMm:0.#} mm)";
+            // 헤드가 도면보다 좁으면 덮는 비율까지 적는다 — "101mm / 헤드 33.9mm" 만으로는
+            // 한 번에 3분의 1밖에 못 찍는다는 것이 바로 읽히지 않는다.
+            double cover = info.SourceWidthMm > 0
+                ? Math.Min(1.0, info.HeadSpanMm / info.SourceWidthMm) : 1.0;
+            PrintWidthText = info.SwathCount > 1
+                ? $"{info.SourceWidthMm:0.#} mm  (헤드 {info.HeadSpanMm:0.#} mm — 한 번에 {cover * 100:0}%)"
+                : $"{info.SourceWidthMm:0.#} mm  (헤드 {info.HeadSpanMm:0.#} mm)";
+
             PrintSwathText = info.SwathCount > 1
-                ? $"{info.SwathCount} 회  (폭간 {info.HeadSpanMm:0.#} mm)"
+                ? $"{info.SwathCount} 회  (폭간 {info.HeadSpanMm:0.#} mm) — 저장은 첫 폭만"
                 : "1 회";
-            PrintSwathWarn = false;
+
+            // ★스와스가 둘 이상이면 눈에 띄어야 한다. Save 가 내보내는 .bmp·POS.dat·Print_Para.dat
+            //   는 첫 폭 한 장뿐이라, 모르고 넘기면 도면의 일부만 찍힌다.
+            PrintSwathWarn = info.SwathCount > 1;
             OnPropertyChanged(nameof(PrintSwathWarn));
 
             // 위치는 티칭이 있어야 나온다 — 거리는 패턴이 정하지만, 어디서 시작해 어느 쪽으로
