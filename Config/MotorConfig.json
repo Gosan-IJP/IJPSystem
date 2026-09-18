@@ -11,6 +11,12 @@
       "Unit": "mm",
       "HwAxis": 4,
       "EncoderPulsePerUnit": 2000,
+      "SpeedLimit": {
+          "MaxVelocity": 300,                
+         "MaxJogVelocity": 100,     
+          "MaxPrintVelocity": 200,  
+          "MaxAcceleration": 3000        
+     },
       "Home": {
         "Mode": 114,
         "Velocity": 15,
@@ -26,6 +32,13 @@
       "Unit": "mm",
       "HwAxis": 1,
       "EncoderPulsePerUnit": 1000,
+       "SpeedLimit": {
+          "MaxVelocity": 300,                
+         "MaxJogVelocity": 100,     
+          "MaxPrintVelocity": 200,  
+          "MaxAcceleration": 3000        
+     },
+
       "Home": {
         "Mode": 114,
         "Velocity": 10,
@@ -41,6 +54,13 @@
       "Unit": "mm",
       "HwAxis": 5,
       "EncoderPulsePerUnit": 2000,
+      "SpeedLimit": {
+          "MaxVelocity": 300,                
+         "MaxJogVelocity": 100,     
+          "MaxPrintVelocity": 200,  
+          "MaxAcceleration": 3000        
+     },
+
       "Home": {
         "Mode": 114,
         "Velocity": 10,
@@ -59,6 +79,13 @@
       "InvertDirection": true,
       "_comment_T": "SwapLimitSensors 는 넣지 않는다 — 배선은 정상이고, 방향 반전에 따른 상/하한 표시 교체는 자동이다(넣으면 상쇄되어 다시 반대가 된다).",
       "TeachLimit": { "Min": -10, "Max": 10 },
+       "SpeedLimit": {
+          "MaxVelocity": 300,                
+         "MaxJogVelocity": 100,     
+          "MaxPrintVelocity": 200,  
+          "MaxAcceleration": 3000        
+     },
+
       "Home": {
         "Absolute": true,
         "Mode": 117,
@@ -76,6 +103,13 @@
       "HwAxis": 3,
       "_comment": "실측 2026-08-03: 1rev = 5mm, 16000 pulse/rev → 16000/5 = 3200 pulse/mm",
       "EncoderPulsePerUnit": 3200,
+	"SpeedLimit": {
+          "MaxVelocity": 300,                
+         "MaxJogVelocity": 100,     
+          "MaxPrintVelocity": 200,  
+          "MaxAcceleration": 3000        
+     },
+
       "Home": {
         "Mode": 114,
         "Velocity": 10,
@@ -92,6 +126,13 @@
       "HwAxis": 0,
       "_comment": "실측 2026-08-03: 1rev = 1mm, 16000 pulse/rev → 16000/1 = 16000 pulse/mm",
       "EncoderPulsePerUnit": 16000,
+      "SpeedLimit": {
+          "MaxVelocity": 300,                
+         "MaxJogVelocity": 100,     
+          "MaxPrintVelocity": 200,  
+          "MaxAcceleration": 3000        
+     },
+
       "Home": {
         "Mode": 114,
         "Velocity": 10,
