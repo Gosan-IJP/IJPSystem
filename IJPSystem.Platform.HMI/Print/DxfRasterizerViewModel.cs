@@ -114,7 +114,14 @@ namespace IJPSystem.Platform.HMI.Print
         // 4열 헤드로 바꾸자 한 줄이 200개가 되어 막대가 절반만 차고 401~800 은 아예 사라졌다.
         // 인스턴스 속성인 이유: WPF 바인딩은 DataContext 의 정적 속성을 찾지 못한다.
         /// <summary>막대를 몇 줄로 그릴지 = 헤드 열 수.</summary>
-        public int NozzleRows   => Platform.Infrastructure.Config.HeadSpec.Rows;
+        public int NozzleRows   => Platform.Infrastructure.Config.HeadSpec.SelectionRows;
+
+        /// <summary>막대가 그릴 줄 배치 — 노즐 선택 창과 같은 것을 봐야 두 화면이 어긋나지 않는다.</summary>
+        public IReadOnlyList<IReadOnlyList<int>> NozzleRowMap =>
+            Platform.Infrastructure.Print.NozzleGroups.Lines(
+                Platform.Infrastructure.Config.HeadSpec.AllPositions(),
+                Platform.Infrastructure.Config.HeadSpec.FirstNozzle,
+                Platform.Infrastructure.Config.HeadSpec.LastNozzle);
         public int FirstNozzle  => Platform.Infrastructure.Config.HeadSpec.FirstNozzle;
         public int TotalNozzles => Platform.Infrastructure.Config.HeadSpec.Count;
 
@@ -199,7 +206,22 @@ namespace IJPSystem.Platform.HMI.Print
         public string DxfPath { get => _dxfPath; set { _dxfPath = value; OnPropertyChanged(); } }
         public string BmpPath { get => _bmpPath; set { _bmpPath = value; OnPropertyChanged(); } }
         public string PatternPath { get => _patternPath; set { _patternPath = value; OnPropertyChanged(); } }
-        public string StatusText { get => _status; set { _status = value; OnPropertyChanged(); } }
+        public string StatusText { get => _status; set { _status = value; StatusIsError = false; OnPropertyChanged(); } }
+
+        /// <summary>
+        /// 지금 상태줄이 실패를 말하고 있는가 — 화면이 빨갛게 띄운다.
+        /// 회색 한 줄로 성공과 실패를 같이 적으면 실패를 못 보고 지나간다(2026-09-18 DXF 변환).
+        /// </summary>
+        private bool _statusIsError;
+        public bool StatusIsError { get => _statusIsError; private set { _statusIsError = value; OnPropertyChanged(); } }
+
+        /// <summary>실패 메시지 — 빨갛게 뜬다.</summary>
+        private void SetError(string message)
+        {
+            _status = message;
+            OnPropertyChanged(nameof(StatusText));
+            StatusIsError = true;
+        }
 
         private double _progress;
         public double LoadingProgress { get => _progress; set { _progress = value; OnPropertyChanged(); } }
@@ -255,8 +277,13 @@ namespace IJPSystem.Platform.HMI.Print
             }
             catch (Exception ex)
             {
+                // 못 읽었으면 예전 도면의 레이어를 남겨 두지 않는다 — 그대로 두면 Convert 가 살아 있어
+                // <b>직전에 열었던 다른 도면</b>이 변환된다.
+                _hasDxf = false;
+                Layers.Clear();
+                LoadingProgress = 0;
                 DxfPath = path;
-                StatusText = "DXF 로드 실패: " + ex.Message;
+                SetError("DXF 로드 실패: " + ex.Message);
             }
         }
 
@@ -318,7 +345,7 @@ namespace IJPSystem.Platform.HMI.Print
                     string? img = _lastResult?.BmpPath;
                     if (string.IsNullOrEmpty(img))
                     {
-                        StatusText = "변환할 것이 없습니다 — DXF 를 열거나 BMP 를 여세요.";
+                        SetError("변환할 것이 없습니다 — DXF 를 열거나 BMP 를 여세요.");
                         return;
                     }
                     _lastResult = _rip.ConvertImage(img!, BuildParams(), progress);
@@ -337,7 +364,7 @@ namespace IJPSystem.Platform.HMI.Print
                 _savedSinceConvert = false;
                 ApplyResult(msg + "  —  저장하려면 💾 Save 를 누르세요");
             }
-            catch (Exception ex) { StatusText = "변환 실패: " + ex.Message; }
+            catch (Exception ex) { SetError("변환 실패: " + ex.Message); }
         }
 
         /// <summary>DXF 를 열어 레이어를 고를 수 있는 상태인가.</summary>
@@ -370,7 +397,7 @@ namespace IJPSystem.Platform.HMI.Print
                 _lastResult = _rip.OpenBmp(drawn!);
                 ApplyResult("그림 반영: " + Path.GetFileName(drawn!) + " — Convert 하면 패턴이 만들어집니다");
             }
-            catch (Exception ex) { StatusText = "실패: " + ex.Message; }
+            catch (Exception ex) { SetError("실패: " + ex.Message); }
         }
 
         private void OpenBmp()
@@ -391,7 +418,7 @@ namespace IJPSystem.Platform.HMI.Print
                 _lastResult = _rip.OpenBmp(dlg.FileName);
                 ApplyResult("BMP 열기: " + Path.GetFileName(dlg.FileName));
             }
-            catch (Exception ex) { StatusText = "실패: " + ex.Message; }
+            catch (Exception ex) { SetError("실패: " + ex.Message); }
         }
 
         /// <summary>
@@ -403,7 +430,7 @@ namespace IJPSystem.Platform.HMI.Print
         /// </summary>
         private void Save()
         {
-            if (_lastResult == null) { StatusText = "저장할 것이 없습니다 — 먼저 Convert 하세요."; return; }
+            if (_lastResult == null) { SetError("저장할 것이 없습니다 — 먼저 Convert 하세요."); return; }
 
             try
             {
@@ -426,7 +453,7 @@ namespace IJPSystem.Platform.HMI.Print
             }
             catch (Exception ex)
             {
-                StatusText = "저장 실패: " + ex.Message;
+                SetError("저장 실패: " + ex.Message);
                 Notify?.Invoke("Save", "저장하지 못했습니다.\n\n" + ex.Message);
             }
         }

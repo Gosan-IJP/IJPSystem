@@ -52,10 +52,16 @@ namespace IJPSystem.Platform.HMI.Print
         {
             if (!File.Exists(dxfPath))
                 throw new FileNotFoundException("DXF 파일이 없습니다.", dxfPath);
+
+            // ★열리는지 먼저 본다. 예전에는 못 읽어도 기본 레이어("0")를 채워 넣어 로드가 성공한 것처럼
+            //   보였고, 변환을 눌러야 그때서야 실패했다(2026-09-18 circle.dxf).
+            if (DxfToBitmap.CheckReadable(dxfPath) is string why)
+                throw new InvalidOperationException(why);
+
             _dxfPath = dxfPath;
 
             var layers = DxfToBitmap.GetLayers(dxfPath);
-            // 레이어 정보가 없더라도(모두 기본 레이어) 변환은 가능해야 하므로 기본 레이어명을 넣는다.
+            // 파일은 열렸는데 레이어 이름이 없는 경우(모두 기본 레이어)만 기본 레이어명을 넣는다.
             return layers.Count > 0 ? layers : new[] { "0" };
         }
 
@@ -350,28 +356,11 @@ namespace IJPSystem.Platform.HMI.Print
         /// 헤드 노즐 배열. 수량·열 수는 <see cref="HeadSpec"/>(레시피의 노즐 정보)에서 오고,
         /// 간격은 장비 설정의 노즐 피치를 쓴다 — 화면마다 다른 숫자를 들고 있으면 안 된다.
         /// </summary>
-        private static NozzleLayout HeadLayout()
-        {
-            int rows    = Math.Max(1, HeadSpec.Rows);
-            int perRow  = Math.Max(1, HeadSpec.NozzlesPerRow);
-
-            // 장비 설정이 아직 안 열렸으면(도구·테스트 경로) 기본값으로 간다 — HeadSpec 과 같은 규칙.
-            // Current 를 그냥 부르면 예외가 나고, 그러면 "패턴 생성 실패"만 뜬 채 원인이 안 보인다.
-            double pitch = 0;
-            if (MachineSettings.IsReady)
-            {
-                try { pitch = MachineSettings.Current.GetDouble(MachineSettingsStore.Keys.NozzlePitchUm); }
-                catch { pitch = 0; }
-            }
-            if (pitch <= 0) pitch = DefaultInRowPitchUm;
-
-            // 열 간 오프셋 = 한 열 간격 ÷ 열 수. 열이 엇갈려 실효 간격을 그만큼 좁히는 배열이다.
-            return new NozzleLayout(rows, perRow, pitch, pitch / rows,
-                                    firstNozzleNumber: HeadSpec.FirstNozzle);
-        }
-
-        /// <summary>장비 설정에 노즐 피치가 없을 때 쓸 값 [µm]. S800 한 열 간격.</summary>
-        private const double DefaultInRowPitchUm = 254.1;
+        /// <summary>
+        /// 노즐 배치. 노즐 선택 화면과 <b>같은 것</b>을 쓴다 — 여기서 따로 만들면 화면에서 고른
+        /// [A열] 과 POS.dat 에 적히는 노즐이 갈린다(2026-09-18).
+        /// </summary>
+        private static NozzleLayout HeadLayout() => HeadSpec.PlainLayout;
 
         /// <summary>
         /// PNG/BMP → [y, x] 농담 배열. <b>값이 클수록 진하다</b>(잉크량 기준).

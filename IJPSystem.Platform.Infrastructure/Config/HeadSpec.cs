@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace IJPSystem.Platform.Infrastructure.Config
 {
@@ -40,6 +41,47 @@ namespace IJPSystem.Platform.Infrastructure.Config
 
         /// <summary>한 열의 노즐 수. 나누어떨어지지 않으면 올림 — 뒤쪽 노즐이 빠지지 않게.</summary>
         public static int NozzlesPerRow => (int)Math.Ceiling(Count / (double)Math.Max(1, Rows));
+
+        // ── 물리 배치 ─────────────────────────────────────────────────────────
+        // 화면(노즐 선택 막대·빠른 버튼)과 인쇄(패턴·POS.dat)가 <b>같은 배치</b>를 봐야 한다.
+        // 두 곳이 따로 계산하던 시절 [A열] 버튼은 1~400 을 집고 패턴 생성은 홀수를 A열로 읽어,
+        // A열만 쓴다고 하고도 노즐 간격 42.35µm 짜리 POS.dat 이 나왔다(2026-09-18).
+
+        /// <summary>
+        /// 한 열 안 노즐 간격 [µm]. 장비 설정에 값이 없을 때만 쓴다.
+        ///
+        /// <para>S800 = 84.7µm(300npi). 2열이 절반씩 엇갈려 <b>실효 42.35µm(600npi)</b> 가 되고,
+        /// 이것이 PCC 설정의 <c>Xdpi = 600</c> 과 맞는다. (예전 기본값 254.1 은 3열짜리 다른
+        /// 헤드 값이었다 — 설정을 못 읽는 PC 에서 노즐 간격이 3배로 벌어진 채 조용히 변환됐다.)</para>
+        /// </summary>
+        public const double DefaultInRowPitchUm = 84.7;
+
+        private static double? _inRowPitch;
+
+        /// <summary>한 열 안 노즐 간격 [µm]. 실효 간격은 이 값 ÷ <see cref="Rows"/> 다.</summary>
+        public static double InRowPitchUm =>
+            _inRowPitch ??= ReadDouble(MachineSettingsStore.Keys.NozzlePitchUm, DefaultInRowPitchUm);
+
+        private static Print.NozzleLayout? _plainLayout;
+
+        /// <summary>
+        /// 칩 없는 헤드(S800)의 노즐 배치. 번호는 <b>열을 번갈아</b> 센다 —
+        /// 홀수가 A열, 짝수가 B열이고, 번호가 1 늘면 X 로 실효 간격만큼 옆이다.
+        /// </summary>
+        public static Print.NozzleLayout PlainLayout =>
+            _plainLayout ??= new Print.NozzleLayout(
+                rows:              Rows,
+                nozzlesPerRow:     NozzlesPerRow,
+                inRowPitchUm:      InRowPitchUm,
+                rowOffsetUm:       InRowPitchUm / Math.Max(1, Rows),
+                firstNozzleNumber: FirstNozzle);
+
+        /// <summary>
+        /// 번호 순 전체 노즐 위치. 칩이 있든 없든 <b>여기 하나</b>를 보면 된다 —
+        /// 부르는 쪽이 <see cref="HasChips"/> 를 따져 배치를 직접 만들면 또 갈린다.
+        /// </summary>
+        public static IEnumerable<Print.NozzlePosition> AllPositions()
+            => HasChips ? ChipLayout!.All() : PlainLayout.All();
 
         // ── 칩이 엇갈린 헤드 (Epson S3200) ────────────────────────────────────
         // 칩 수가 1 이면 지금까지의 헤드(S800)와 완전히 같게 동작한다 — 설정을 넣지 않은
@@ -138,6 +180,7 @@ namespace IJPSystem.Platform.Infrastructure.Config
         {
             _count = null; _rows = null;
             _chipCount = null; _chipLayout = null; _nozzlesPerChipRow = null;
+            _inRowPitch = null; _plainLayout = null;
         }
 
         private static double ReadDouble(string key, double fallback)

@@ -22,7 +22,7 @@ namespace IJPSystem.Platform.HMI.Nozzle
             _vm = new NozzleSelectViewModel();
             DataContext = _vm;
 
-            Strip.RangeToggled += (_, e) => _vm.ToggleRange(e.From, e.To, e.Add);
+            Strip.RangeToggled += (_, e) => _vm.ToggleRange(e.Nozzles, e.Add);
             Strip.Hovered      += (_, n) => _vm.SetHover(n);
 
             FitHeightToRows(_vm.Rows);

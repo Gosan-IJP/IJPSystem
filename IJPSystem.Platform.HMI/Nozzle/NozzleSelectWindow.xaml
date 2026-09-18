@@ -97,9 +97,10 @@
                                 FirstNozzle="{Binding FirstNozzle}"
                                 TotalNozzles="{Binding TotalNozzles}"
                                 Rows="{Binding Rows}"
+                                RowNozzles="{Binding RowNozzles}"
                                 Selected="{Binding Selected}"
                                 PreviewSelection="{Binding PreviewSelection}"/>
-                <TextBlock Text="드래그로 선택 · 선택된 곳을 다시 드래그하면 해제 · 줄을 넘겨 끌면 그 사이 번호가 모두 잡힙니다"
+                <TextBlock Text="한 줄 = 헤드의 한 열 · 드래그로 선택 · 선택된 곳을 다시 드래그하면 해제 · 줄을 넘겨 끌면 그 사이가 모두 잡힙니다"
                            Foreground="#475569" FontSize="11" Margin="0,6,0,0"/>
             </StackPanel>
             </ScrollViewer>
@@ -145,7 +146,7 @@
                         <Button Style="{StaticResource NzBtn}" Content="{Binding Label}" MinWidth="64"
                                 Margin="0,0,6,0" Command="{Binding AddCommand}"
                                 Background="#1E3A5F" BorderBrush="#3B82F6"
-                                ToolTip="왼쪽 클릭 = 선택에 더함 / 오른쪽 클릭 = 뺌">
+                                ToolTip="{Binding ToolTip}">
                             <Button.InputBindings>
                                 <MouseBinding MouseAction="RightClick" Command="{Binding RemoveCommand}"/>
                             </Button.InputBindings>
@@ -163,7 +164,7 @@
                         <Button Style="{StaticResource NzBtn}" Content="{Binding Label}" MinWidth="64"
                                 Margin="0,0,6,0" Command="{Binding AddCommand}"
                                 Background="#312E81" BorderBrush="#6366F1"
-                                ToolTip="왼쪽 클릭 = 선택에 더함 / 오른쪽 클릭 = 뺌 (칩 전체에 걸친 그 열)">
+                                ToolTip="{Binding ToolTip}">
                             <Button.InputBindings>
                                 <MouseBinding MouseAction="RightClick" Command="{Binding RemoveCommand}"/>
                             </Button.InputBindings>

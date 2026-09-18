@@ -15,9 +15,14 @@ namespace IJPSystem.Platform.HMI.Nozzle
     /// 읽을 수 없다. "437번이 막혀 빼야 한다" 같은 실제 작업도 번호를 타이핑해야만 된다.
     /// </para>
     /// <para>
-    /// <b>여러 줄</b>: 헤드 열 수(<see cref="Rows"/>)만큼 나눠 그린다. 800개를 한 줄에 넣으면
-    /// 노즐 하나가 1픽셀도 안 돼 개별 조작이 불가능하다. 번호는 줄에 걸쳐 <b>연속</b>이다 —
-    /// 2열이면 위가 1~400, 아래가 401~800. 줄을 넘겨 드래그하면 그 사이 번호가 전부 잡힌다.
+    /// <b>여러 줄</b>: 헤드 열 수만큼 나눠 그린다. 800개를 한 줄에 넣으면 노즐 하나가 1픽셀도
+    /// 안 돼 개별 조작이 불가능하다.
+    /// </para>
+    /// <para>
+    /// <b>한 줄 = 헤드의 한 열</b>. 어느 번호가 어느 줄인지는 <see cref="RowNozzles"/> 로 받는다 —
+    /// S800 은 열을 번갈아 세므로 위(A열)가 홀수, 아래(B열)가 짝수다. 막대가 번호를 스스로
+    /// 잘라 그리면 화면은 1~400/401~800 인데 인쇄는 홀·짝으로 읽어 [A열] 을 골라도 헤드
+    /// 왼쪽 절반만 찍힌다(2026-09-18). 주지 않으면 예전처럼 번호를 줄에 연속으로 채운다.
     /// </para>
     /// <para>
     /// 텍스트는 WPF FormattedText(DirectWrite) — 제어 PC 글꼴 문제와 무관하다.
@@ -47,15 +52,22 @@ namespace IJPSystem.Platform.HMI.Nozzle
         private static Pen FrozenPen(byte r, byte g, byte b, double t)
         { var p = new Pen(Frozen(r, g, b), t); p.Freeze(); return p; }
 
-        private static DependencyProperty Reg<T>(string name, T def) =>
+        /// <param name="layout">
+        /// 줄 나눔에 영향을 주는 값인가. 그렇다면 바뀔 때 펼친 번호 표를 버린다 —
+        /// 안 버리면 헤드 설정을 고친 뒤에도 옛 줄 배치로 그린다.
+        /// </param>
+        private static DependencyProperty Reg<T>(string name, T def, bool layout = false) =>
             DependencyProperty.Register(name, typeof(T), typeof(NozzleStrip),
                 new FrameworkPropertyMetadata(def,
                     FrameworkPropertyMetadataOptions.AffectsRender |
-                    FrameworkPropertyMetadataOptions.AffectsMeasure));
+                    FrameworkPropertyMetadataOptions.AffectsMeasure,
+                    layout ? (d, _) => ((NozzleStrip)d)._flat = null : null));
 
-        public static readonly DependencyProperty FirstNozzleProperty = Reg(nameof(FirstNozzle), 1);
-        public static readonly DependencyProperty TotalNozzlesProperty = Reg(nameof(TotalNozzles), 800);
-        public static readonly DependencyProperty RowsProperty = Reg(nameof(Rows), 2);
+        public static readonly DependencyProperty FirstNozzleProperty = Reg(nameof(FirstNozzle), 1, layout: true);
+        public static readonly DependencyProperty TotalNozzlesProperty = Reg(nameof(TotalNozzles), 800, layout: true);
+        public static readonly DependencyProperty RowsProperty = Reg(nameof(Rows), 2, layout: true);
+        public static readonly DependencyProperty RowNozzlesProperty =
+            Reg<IReadOnlyList<IReadOnlyList<int>>?>(nameof(RowNozzles), null, layout: true);
         public static readonly DependencyProperty SelectedProperty = Reg<IReadOnlyCollection<int>?>(nameof(Selected), null);
         public static readonly DependencyProperty PreviewSelectionProperty = Reg<IReadOnlyCollection<int>?>(nameof(PreviewSelection), null);
 
@@ -102,11 +114,23 @@ namespace IJPSystem.Platform.HMI.Nozzle
             set => SetValue(TotalNozzlesProperty, value);
         }
 
-        /// <summary>몇 줄로 나눠 그릴지. 헤드 열 수와 맞추면 화면이 실제 배열과 같아진다.</summary>
+        /// <summary>
+        /// 몇 줄로 나눠 그릴지. <see cref="RowNozzles"/> 를 주면 그 줄 수가 이긴다.
+        /// </summary>
         public int Rows
         {
             get => (int)GetValue(RowsProperty);
             set => SetValue(RowsProperty, value);
+        }
+
+        /// <summary>
+        /// 줄마다 어느 노즐이 어느 순서로 놓이는가 — 헤드의 실제 배치. 줄 안은 X 순이다.
+        /// null 이면 번호를 줄에 연속으로 채운다(2열이면 위 1~400, 아래 401~800).
+        /// </summary>
+        public IReadOnlyList<IReadOnlyList<int>>? RowNozzles
+        {
+            get => (IReadOnlyList<IReadOnlyList<int>>?)GetValue(RowNozzlesProperty);
+            set => SetValue(RowNozzlesProperty, value);
         }
 
         /// <summary>현재 사용 노즐.</summary>
@@ -123,8 +147,13 @@ namespace IJPSystem.Platform.HMI.Nozzle
             set => SetValue(PreviewSelectionProperty, value);
         }
 
-        /// <summary>드래그로 구간을 칠했을 때. <paramref name="Add"/> 가 false 면 해제다.</summary>
-        public event EventHandler<(int From, int To, bool Add)>? RangeToggled;
+        /// <summary>
+        /// 드래그로 구간을 칠했을 때. <c>Add</c> 가 false 면 해제다.
+        ///
+        /// <para>번호 구간이 아니라 <b>칠해진 노즐 목록</b>을 넘긴다 — 줄이 홀·짝으로 갈린 헤드에서는
+        /// "1번부터 21번까지" 와 화면에서 끌어 칠한 자리가 다른 것을 가리킨다.</para>
+        /// </summary>
+        public event EventHandler<(IReadOnlyList<int> Nozzles, bool Add)>? RangeToggled;
 
         /// <summary>마우스가 가리키는 노즐 번호(없으면 null).</summary>
         public event EventHandler<int?>? Hovered;
@@ -133,13 +162,69 @@ namespace IJPSystem.Platform.HMI.Nozzle
 
         // 드래그 상태 — 시작 시점에 "칠할지 지울지"를 정하고 끝까지 유지한다.
         // 매 셀마다 토글하면 드래그가 지나간 자리가 깜빡이며 뒤집힌다.
+        // ★번호가 아니라 <b>그리는 순서</b>로 들고 있다. 줄이 홀·짝이면 번호 순과 다르다.
         private int _dragFrom = -1, _dragTo = -1;
         private bool _dragAdd;
 
-        private int RowCount => Math.Max(1, Rows);
+        // ── 펼친 번호 표 ──────────────────────────────────────────────────────
+        // 그리기·적중 판정·눈금이 모두 "몇 번째 칸에 몇 번 노즐" 하나만 보게 한다.
+        private int[]? _flat;        // 그리는 순서 → 노즐 번호
+        private int[]? _rowStart;    // 줄 → _flat 안 시작 위치 (끝에 전체 길이 하나 더)
 
-        /// <summary>한 줄에 들어가는 노즐 수. 나누어떨어지지 않으면 올림 — 뒤가 잘리지 않게.</summary>
-        private int PerRow => (int)Math.Ceiling(Math.Max(1, TotalNozzles) / (double)RowCount);
+        private void EnsureFlat()
+        {
+            if (_flat != null) return;
+
+            var map = RowNozzles;
+            if (map is { Count: > 0 })
+            {
+                var starts = new int[map.Count + 1];
+                for (int r = 0; r < map.Count; r++) starts[r + 1] = starts[r] + (map[r]?.Count ?? 0);
+
+                var flat = new int[starts[^1]];
+                for (int r = 0; r < map.Count; r++)
+                {
+                    var line = map[r];
+                    for (int k = 0; k < (line?.Count ?? 0); k++) flat[starts[r] + k] = line![k];
+                }
+                _rowStart = starts;
+                _flat = flat;
+                return;
+            }
+
+            // 배치를 안 주면 예전처럼 번호를 줄에 연속으로 채운다.
+            int rows  = Math.Max(1, Rows);
+            int total = Math.Max(0, TotalNozzles);
+            int per   = (int)Math.Ceiling(Math.Max(1, total) / (double)rows);
+
+            var s = new int[rows + 1];
+            for (int r = 0; r < rows; r++) s[r + 1] = Math.Min(total, s[r] + per);
+
+            var f = new int[total];
+            for (int i = 0; i < total; i++) f[i] = FirstNozzle + i;
+            _rowStart = s;
+            _flat = f;
+        }
+
+        private int RowCount { get { EnsureFlat(); return Math.Max(1, _rowStart!.Length - 1); } }
+
+        /// <summary>가장 긴 줄의 칸 수 — 모든 줄이 같은 칸 너비를 쓰게 한다(열끼리 자리가 맞아야 한다).</summary>
+        private int PerRow
+        {
+            get
+            {
+                EnsureFlat();
+                int max = 1;
+                for (int r = 0; r + 1 < _rowStart!.Length; r++)
+                    max = Math.Max(max, _rowStart[r + 1] - _rowStart[r]);
+                return max;
+            }
+        }
+
+        private int RowLen(int r) { EnsureFlat(); return Math.Max(0, _rowStart![r + 1] - _rowStart[r]); }
+
+        /// <summary>그리는 순서 <paramref name="index"/> 의 노즐 번호.</summary>
+        private int NozzleOf(int index) { EnsureFlat(); return _flat![index]; }
 
         private double RowPitch => RulerHeight + BarHeight + RowGap;
 
@@ -147,11 +232,11 @@ namespace IJPSystem.Platform.HMI.Nozzle
         private Rect BarRect(int r) =>
             new(0, r * RowPitch + RulerHeight, Math.Max(1, ActualWidth), BarHeight);
 
-        /// <summary>화면 좌표 → 노즐 번호. 막대 밖이면 null.</summary>
-        private int? NozzleAt(Point p)
+        /// <summary>화면 좌표 → 그리는 순서 위치. 막대 밖이면 null.</summary>
+        private int? IndexAt(Point p)
         {
-            int total = TotalNozzles, perRow = PerRow;
-            if (total <= 0 || ActualWidth <= 0) return null;
+            EnsureFlat();
+            if (_flat!.Length == 0 || ActualWidth <= 0) return null;
 
             // 줄 사이 여백을 눌러도 가까운 줄로 붙인다 — 800개 막대에서 8px 틈을 정확히
             // 피해 누르라고 요구할 수 없다.
@@ -161,18 +246,20 @@ namespace IJPSystem.Platform.HMI.Nozzle
             var bar = BarRect(r);
             if (p.X < bar.Left || p.X > bar.Right) return null;
 
-            int idxInRow = (int)((p.X - bar.Left) / bar.Width * perRow);
-            idxInRow = Math.Clamp(idxInRow, 0, perRow - 1);
+            int len = RowLen(r);
+            if (len <= 0) return null;
 
-            int idx = r * perRow + idxInRow;
-            if (idx >= total) return null;              // 마지막 줄이 덜 찼을 때
-            return FirstNozzle + idx;
+            int k = (int)((p.X - bar.Left) / bar.Width * PerRow);
+            if (k >= len) return null;                  // 그 줄이 덜 찼을 때 오른쪽 빈자리
+            k = Math.Clamp(k, 0, len - 1);
+
+            return _rowStart![r] + k;
         }
 
         protected override void OnRender(DrawingContext dc)
         {
-            int total = TotalNozzles;
-            if (ActualWidth <= 0 || total <= 0) return;
+            EnsureFlat();
+            if (ActualWidth <= 0 || _flat!.Length == 0) return;
 
             var sel = AsSet(Selected);
             var pre = AsSet(PreviewSelection);
@@ -181,9 +268,9 @@ namespace IJPSystem.Platform.HMI.Nozzle
 
             for (int r = 0; r < RowCount; r++)
             {
-                int rowFirst = r * perRow;
-                int rowCount = Math.Min(perRow, total - rowFirst);
-                if (rowCount <= 0) break;
+                int rowFirst = _rowStart![r];
+                int rowCount = RowLen(r);
+                if (rowCount <= 0) continue;
 
                 var bar = BarRect(r);
                 dc.DrawRectangle(OffBrush, null, bar);
@@ -194,9 +281,9 @@ namespace IJPSystem.Platform.HMI.Nozzle
                 int i = 0;
                 while (i < rowCount)
                 {
-                    var brush = BrushFor(FirstNozzle + rowFirst + i, sel, pre);
+                    var brush = BrushFor(rowFirst + i, sel, pre);
                     int j = i + 1;
-                    while (j < rowCount && ReferenceEquals(BrushFor(FirstNozzle + rowFirst + j, sel, pre), brush))
+                    while (j < rowCount && ReferenceEquals(BrushFor(rowFirst + j, sel, pre), brush))
                         j++;
 
                     if (brush != null)
@@ -231,13 +318,16 @@ namespace IJPSystem.Platform.HMI.Nozzle
         private static ISet<int>? AsSet(IReadOnlyCollection<int>? c) =>
             c == null ? null : c as ISet<int> ?? new HashSet<int>(c);
 
-        /// <summary>그 노즐을 어떤 색으로 칠할지. null 이면 안 칠함(꺼짐 배경 그대로).</summary>
-        private Brush? BrushFor(int nozzle, ISet<int>? sel, ISet<int>? pre)
+        /// <summary>그 칸을 어떤 색으로 칠할지. null 이면 안 칠함(꺼짐 배경 그대로).</summary>
+        private Brush? BrushFor(int index, ISet<int>? sel, ISet<int>? pre)
         {
+            // 드래그 중에는 결과를 미리 보여 준다. 판정은 <b>칠한 자리</b>(그리는 순서)로 —
+            // 번호로 재면 홀·짝으로 갈린 줄에서 끌지 않은 옆 줄까지 칠해진다.
             if (_dragFrom >= 0 &&
-                nozzle >= Math.Min(_dragFrom, _dragTo) && nozzle <= Math.Max(_dragFrom, _dragTo))
-                return _dragAdd ? OnBrush : null;       // 드래그 중에는 결과를 미리 보여 준다
+                index >= Math.Min(_dragFrom, _dragTo) && index <= Math.Max(_dragFrom, _dragTo))
+                return _dragAdd ? OnBrush : null;
 
+            int nozzle = NozzleOf(index);
             if (pre != null) return pre.Contains(nozzle) ? Preview : null;
             return sel != null && sel.Contains(nozzle) ? OnBrush : null;
         }
@@ -250,14 +340,14 @@ namespace IJPSystem.Platform.HMI.Nozzle
 
             // 줄의 마지막 번호를 오른쪽 끝에 — 이 줄이 어디까지인지 한눈에 보이게.
             // 먼저 그려 자리를 확보한다: 눈금 숫자가 여기까지 밀려오면 "391400" 처럼 붙어 버린다.
-            var last = Text((FirstNozzle + rowFirst + rowCount - 1).ToString(CultureInfo.InvariantCulture), RowLabel);
+            var last = Text(NozzleOf(rowFirst + rowCount - 1).ToString(CultureInfo.InvariantCulture), RowLabel);
             dc.DrawText(last, new Point(Math.Max(0, bar.Right - last.Width), y));
             double tickLimit = bar.Right - last.Width - 6;
 
             // 줄의 첫 번호는 눈금이 어디서 시작하는지 알려 주므로 항상 적는다.
             for (int k = 0; k < rowCount; k += step)
             {
-                int v = FirstNozzle + rowFirst + k;
+                int v = NozzleOf(rowFirst + k);
                 double x = bar.Left + k / (double)perRow * bar.Width;
                 dc.DrawLine(tick, new Point(x, bar.Top - 3), new Point(x, bar.Top));
 
@@ -285,13 +375,13 @@ namespace IJPSystem.Platform.HMI.Nozzle
             base.OnMouseLeftButtonDown(e);
             if (IsReadOnly) return;
 
-            var at = NozzleAt(e.GetPosition(this));
+            var at = IndexAt(e.GetPosition(this));
             if (at == null) return;
 
             // 시작점이 이미 선택돼 있으면 이 드래그는 "해제" — 같은 곳을 다시 긁으면 지워지는
             // 것이 손에 맞는다(별도 모드 전환 없이).
             var sel = Selected;
-            _dragAdd  = !(sel != null && sel.Contains(at.Value));
+            _dragAdd  = !(sel != null && sel.Contains(NozzleOf(at.Value)));
             _dragFrom = _dragTo = at.Value;
             CaptureMouse();
             InvalidateVisual();
@@ -301,8 +391,8 @@ namespace IJPSystem.Platform.HMI.Nozzle
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            var at = NozzleAt(e.GetPosition(this));
-            Hovered?.Invoke(this, at);
+            var at = IndexAt(e.GetPosition(this));
+            Hovered?.Invoke(this, at == null ? null : NozzleOf(at.Value));
 
             if (_dragFrom < 0 || at == null || at.Value == _dragTo) return;
             _dragTo = at.Value;
@@ -319,7 +409,11 @@ namespace IJPSystem.Platform.HMI.Nozzle
             _dragFrom = _dragTo = -1;
             if (IsMouseCaptured) ReleaseMouseCapture();
 
-            RangeToggled?.Invoke(this, (from, to, add));
+            // 칠한 칸을 그대로 번호로 옮긴다 — 화면에 초록으로 보인 것과 선택된 것이 같아야 한다.
+            var picked = new int[to - from + 1];
+            for (int i = 0; i < picked.Length; i++) picked[i] = NozzleOf(from + i);
+
+            RangeToggled?.Invoke(this, (picked, add));
             InvalidateVisual();
         }
 

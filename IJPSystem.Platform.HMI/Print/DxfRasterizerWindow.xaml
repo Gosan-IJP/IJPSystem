@@ -355,6 +355,7 @@
                                 FirstNozzle="{Binding FirstNozzle, Mode=OneTime}"
                                 TotalNozzles="{Binding TotalNozzles, Mode=OneTime}"
                                 Rows="{Binding NozzleRows, Mode=OneTime}"
+                                RowNozzles="{Binding NozzleRowMap, Mode=OneTime}"
                                 Selected="{Binding UsingNozzleSet}"
                                 OffBrush="#1E293B" OnBrush="#22A341"
                                 TextBrush="#64748B" OutlineBrush="#334155"/>
@@ -527,8 +528,21 @@
 
                     <!-- 💾 Save 는 헤더 우측 상단으로 옮겼다(2026-09-09) — 이 카드 안에서
                          Print Info 와 높이를 다투다가 번갈아 잘렸다. -->
-                    <TextBlock Grid.Row="11" Text="{Binding StatusText}" Foreground="#64748B" FontSize="11"
-                               TextWrapping="Wrap" Margin="2,6,0,0" VerticalAlignment="Bottom"/>
+                    <!-- 실패는 회색 한 줄에 묻히면 안 된다 — 같은 자리에서 색으로 가른다(2026-09-18). -->
+                    <TextBlock Grid.Row="11" Text="{Binding StatusText}" FontSize="11"
+                               TextWrapping="Wrap" Margin="2,6,0,0" VerticalAlignment="Bottom">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#64748B"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusIsError}" Value="True">
+                                        <Setter Property="Foreground" Value="#F87171"/>
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </Grid>
             </Border>
         </Grid>

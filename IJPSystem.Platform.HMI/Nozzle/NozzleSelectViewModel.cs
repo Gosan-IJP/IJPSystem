@@ -68,15 +68,19 @@ namespace IJPSystem.Platform.HMI.Nozzle
         /// 막대를 몇 줄로 나눌지 — <b>칩 수 × 열 수</b>. S800 = 1×2 = 2줄, S3200 = 4×2 = 8줄.
         /// 화면이 헤드 생김새와 같아야 "칩3 A열만 끄기" 같은 조작이 눈으로 된다.
         /// </summary>
-        public int Rows => HeadSpec.SelectionRows;
+        public int Rows => RowNozzles.Count > 0 ? RowNozzles.Count : HeadSpec.SelectionRows;
+
+        /// <summary>
+        /// 줄마다 어느 노즐이 어느 순서로 놓이는가 — 헤드의 실제 배치 그대로.
+        /// S800 은 위 줄(A열)이 홀수, 아래 줄(B열)이 짝수다.
+        /// </summary>
+        public IReadOnlyList<IReadOnlyList<int>> RowNozzles { get; private set; }
+            = Array.Empty<IReadOnlyList<int>>();
 
         /// <summary>칩 수. 1 이면 칩 단위 버튼을 감춘다(칩이 없는 헤드에서 의미 없는 줄이 생긴다).</summary>
         public int ChipCount => HeadSpec.ChipCount;
 
         public bool HasChips => ChipCount > 1;
-
-        /// <summary>한 칩의 노즐 수(A+B 합).</summary>
-        private int NozzlesPerChip => HeadSpec.Rows * HeadSpec.NozzlesPerChipRow;
 
         /// <summary>
         /// 칩·열 단위 빠른 선택 버튼. 헤드 구조가 바뀌면 버튼도 따라 바뀐다 —
@@ -88,13 +92,21 @@ namespace IJPSystem.Platform.HMI.Nozzle
         /// <summary>빠른 선택 버튼 하나 — 칩 또는 열 한 덩어리를 켜고 끈다.</summary>
         public sealed class GroupButton
         {
-            public GroupButton(string label, IReadOnlyList<int> nozzles, ICommand add, ICommand remove)
+            public GroupButton(string label, IReadOnlyList<int> nozzles, string hint,
+                               ICommand add, ICommand remove)
             {
-                Label = label; Nozzles = nozzles; AddCommand = add; RemoveCommand = remove;
+                Label = label; Nozzles = nozzles; Hint = hint;
+                AddCommand = add; RemoveCommand = remove;
             }
 
             public string Label { get; }
             public IReadOnlyList<int> Nozzles { get; }
+
+            /// <summary>이 버튼이 실제로 집는 번호. 툴팁에 그대로 띄운다.</summary>
+            public string Hint { get; }
+
+            /// <summary>툴팁 한 줄 — 무엇을 집는지 먼저, 조작법은 그 다음.</summary>
+            public string ToolTip => $"{Label} = {Hint}\n왼쪽 클릭 = 선택에 더함 / 오른쪽 클릭 = 뺌";
             /// <summary>왼쪽 클릭 = 이 덩어리를 선택에 <b>더한다</b>.</summary>
             public ICommand AddCommand { get; }
             /// <summary>오른쪽 클릭 = <b>뺀다</b>. 한 칩만 빼는 조작이 잦다.</summary>
@@ -102,24 +114,20 @@ namespace IJPSystem.Platform.HMI.Nozzle
         }
 
         /// <summary>
-        /// 칩·열 버튼을 만든다. 노즐 번호를 어떻게 나누느냐는 <b>번호 규약</b>에 달렸는데,
-        /// 아직 확정 전이라 지금은 <c>ChipRowBlock</c>(칩1 A 전부 → 칩1 B 전부 → 칩2 A …)을 따른다.
-        /// 규약이 정해지면 여기 한 곳만 고치면 된다.
+        /// 칩·열 버튼과 막대 줄 배치를 만든다. 셋 다 <b>헤드 배치 하나</b>(<see cref="HeadSpec.AllPositions"/>)
+        /// 에서 나오므로, [A열] 버튼이 집는 노즐과 막대 위 줄과 인쇄가 어긋날 수 없다.
         /// </summary>
         private void BuildGroupButtons()
         {
-            int chips      = HeadSpec.ChipCount;
-            int rows       = HeadSpec.Rows;
-            int perChipRow = HeadSpec.NozzlesPerChipRow;
+            var positions = HeadSpec.AllPositions().ToList();
 
-            ChipButtons = NozzleGroups.ByChip(chips, rows, perChipRow, MinNozzle, MaxNozzle)
-                                      .Select(ToButton).ToList();
-            RowButtons  = NozzleGroups.ByRow (chips, rows, perChipRow, MinNozzle, MaxNozzle)
-                                      .Select(ToButton).ToList();
+            ChipButtons = NozzleGroups.ByChip(positions, MinNozzle, MaxNozzle).Select(ToButton).ToList();
+            RowButtons  = NozzleGroups.ByRow (positions, MinNozzle, MaxNozzle).Select(ToButton).ToList();
+            RowNozzles  = NozzleGroups.Lines (positions, MinNozzle, MaxNozzle);
         }
 
         private GroupButton ToButton(NozzleGroups.Group g)
-            => new(g.Label, g.Nozzles,
+            => new(g.Label, g.Nozzles, g.Hint,
                    new RelayCommand(_ => AddNozzles(g.Nozzles, g.Label)),
                    new RelayCommand(_ => RemoveNozzles(g.Nozzles, g.Label)));
 
@@ -196,17 +204,26 @@ namespace IJPSystem.Platform.HMI.Nozzle
         public ICommand InvertCommand     { get; }
         public ICommand ClearCommand      { get; }
 
-        /// <summary>막대 드래그 결과 반영.</summary>
-        public void ToggleRange(int from, int to, bool add)
+        /// <summary>
+        /// 막대 드래그 결과 반영. 번호 구간이 아니라 <b>칠해진 노즐 목록</b>을 받는다 —
+        /// 줄이 홀·짝으로 갈린 헤드에서 "1~21" 로 받으면 화면에 칠해지지 않은 짝수까지 잡힌다.
+        /// </summary>
+        public void ToggleRange(IReadOnlyList<int> nozzles, bool add)
         {
-            from = Math.Max(MinNozzle, from);
-            to   = Math.Min(MaxNozzle, to);
-            if (to < from) return;
+            if (nozzles == null || nozzles.Count == 0) return;
 
-            for (int n = from; n <= to; n++)
+            int hit = 0;
+            foreach (int n in nozzles)
+            {
+                if (n < MinNozzle || n > MaxNozzle) continue;
                 if (add) _selected.Add(n); else _selected.Remove(n);
+                hit++;
+            }
+            if (hit == 0) return;
 
-            string what = from == to ? $"{from}번" : $"{from}~{to}";
+            string what = nozzles.Count == 1
+                ? $"{nozzles[0]}번"
+                : $"{nozzles[0]}~{nozzles[^1]} {hit}개";
             RefreshSelection($"{what} {(add ? "선택" : "해제")} — 사용 {_selected.Count}개");
         }
 
