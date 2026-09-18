@@ -164,6 +164,39 @@ namespace IJPSystem.Platform.Application.Printing
         private sealed class Elip     : Shape { public double Cx, Cy, Rx, Ry; }
         private struct PointF2 { public double X, Y; public PointF2(double x, double y){X=x;Y=y;} }
 
+        /// <summary>
+        /// 이 파일을 읽을 수 있는가. 읽히면 null, 못 읽으면 <b>사람이 다음에 할 일</b>이 담긴 사유.
+        ///
+        /// <para>
+        /// <see cref="GetLayers"/> 는 못 읽어도 빈 목록을 돌려준다. 그래서 화면은 "레이어 없음" 과
+        /// "파일을 못 읽음" 을 구분하지 못했고, 기본 레이어("0")를 채워 넣는 폴백까지 겹쳐
+        /// <b>로드가 성공한 것처럼</b> 보였다 — 변환을 눌러야 비로소 실패했다
+        /// (2026-09-18: 손으로 만든 circle.dxf 에 $ACADVER 가 없어 netDxf 가 거부).
+        /// </para>
+        /// </summary>
+        public static string? CheckReadable(string dxfPath)
+        {
+            if (string.IsNullOrEmpty(dxfPath) || !File.Exists(dxfPath))
+                return $"DXF 파일을 찾을 수 없습니다: {dxfPath}";
+            try
+            {
+                var doc = DxfDocument.Load(dxfPath);
+                return doc == null ? "DXF 를 읽을 수 없습니다(형식 오류)." : null;
+            }
+            catch (Exception ex)
+            {
+                // 가장 흔한 거부 사유 — 헤더에 버전($ACADVER)이 없는 파일. 손으로 만들었거나
+                // 아주 오래된 도구가 낸 DXF 다. CAD 에서 다시 저장하면 그대로 열린다.
+                if (ex.GetType().Name.Contains("VersionNotSupported") ||
+                    ex.Message.Contains("version not supported", StringComparison.OrdinalIgnoreCase))
+                    return "DXF 버전 정보가 없거나 지원하지 않는 형식입니다. " +
+                           "CAD 에서 'AutoCAD 2000(AC1015) 이상 DXF' 로 다시 저장해 주세요. " +
+                           $"({ex.Message})";
+
+                return $"DXF 로드 실패: {ex.Message}";
+            }
+        }
+
         /// <summary>DXF 안에서 지원 기하가 있는 레이어 이름 목록(변환 대상 후보).</summary>
         public static IReadOnlyList<string> GetLayers(string dxfPath)
         {

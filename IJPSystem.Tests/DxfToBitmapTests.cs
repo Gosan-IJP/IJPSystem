@@ -164,5 +164,53 @@ namespace IJPSystem.Tests
             Assert.Equal(3, r.EntityCount);
             Assert.True(File.Exists(r.OutputPath));
         }
+
+        // ── 읽을 수 있는 파일인가 ────────────────────────────────────────────
+        // 손으로 만든 DXF 는 헤더에 버전($ACADVER)이 없어 netDxf 가 거부한다. 화면은 이것을
+        // "레이어 없음" 과 구분하지 못해 로드가 성공한 것처럼 보였다(2026-09-18 circle.dxf).
+
+        /// <summary>버전 헤더가 없는, 손으로 적은 최소 DXF — 원(circle) 하나.</summary>
+        private string MakeHeaderlessDxf()
+        {
+            string path = Path.Combine(_dir, "headerless.dxf");
+            File.WriteAllText(path, string.Join("\n",
+                "0", "SECTION", "2", "ENTITIES",
+                "0", "CIRCLE", "8", "0", "10", "0.0", "20", "0.0", "30", "0.0", "40", "50.0",
+                "0", "ENDSEC", "0", "EOF", ""));
+            return path;
+        }
+
+        // 버전 없는 DXF 는 "다시 저장하라" 고 사유를 말한다
+        [Fact]
+        public void HeaderlessDxf_CheckReadable_ExplainsHowToFix()
+        {
+            string? why = DxfToBitmap.CheckReadable(MakeHeaderlessDxf());
+
+            Assert.NotNull(why);
+            Assert.Contains("DXF", why!);
+            Assert.Contains("다시 저장", why!);
+        }
+
+        // 읽히는 파일은 null — "괜찮다" 는 것도 분명해야 한다
+        [Fact]
+        public void ValidDxf_CheckReadable_ReturnsNull()
+        {
+            Assert.Null(DxfToBitmap.CheckReadable(MakeSquareDxf(10)));
+        }
+
+        [Fact]
+        public void MissingFile_CheckReadable_SaysNotFound()
+        {
+            string? why = DxfToBitmap.CheckReadable(Path.Combine(_dir, "없는파일.dxf"));
+            Assert.NotNull(why);
+            Assert.Contains("찾을 수 없습니다", why!);
+        }
+
+        // 못 읽는 파일은 레이어도 없다 — 화면이 이 둘을 같이 봐야 폴백("0")을 넣지 않는다
+        [Fact]
+        public void HeaderlessDxf_GetLayers_IsEmpty()
+        {
+            Assert.Empty(DxfToBitmap.GetLayers(MakeHeaderlessDxf()));
+        }
     }
 }
