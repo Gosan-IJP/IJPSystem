@@ -347,7 +347,15 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
         }
 
-        // Head 길이(mm) — 기타정보 화면 텍스트박스에 바인딩
+        /// <summary>
+        /// Head 길이[mm] — 사양서 치수. <b>화면에서는 뺐다(2026-09-20).</b>
+        ///
+        /// <para>어디에서도 읽지 않는데 입력칸으로 있으면 인쇄에 쓰이는 값으로 읽힌다. 스와스 간격은
+        /// 이 값이 아니라 노즐 피치 × 열당 노즐 수 × 칩 수로 낸다 — <see cref="ActiveSwathPitchMm"/>.</para>
+        ///
+        /// <para>속성과 DB 컬럼은 남겨 둔다. 지우면 기존 레시피에 적혀 있던 값이 다음 저장에서
+        /// 함께 사라진다. 지금은 읽고 그대로 다시 쓰기만 한다.</para>
+        /// </summary>
         private double _headLength;
         public double HeadLength
         {
@@ -434,9 +442,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         private double _headWidthMm;
         /// <summary>
-        /// 헤드 폭[mm] — 스캔 방향 치수. 0=미입력.
-        /// <para>길이(<see cref="HeadLength"/>)가 노즐이 늘어선 방향이고, 폭은 그 직각이다.
-        /// S3200 은 칩이 스캔 방향으로 15.24mm 엇갈려 있어 폭이 그만큼 필요하다.</para>
+        /// 헤드 폭[mm] — 스캔 방향 치수. <b>화면에서는 뺐다(2026-09-20)</b> — <see cref="HeadLength"/> 와 같은 이유.
+        /// <para>칩이 엇갈린 헤드(S3200)의 스캔 방향 어긋남은 이 값이 아니라 장비 설정의
+        /// <c>Head.ChipGapUm</c> / <c>Head.RowGapUm</c> 이 정한다.</para>
         /// </summary>
         public double HeadWidthMm
         {
@@ -606,7 +614,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// <summary>[열당 노즐 수] 옆에 붙는 안내 — 이 값이 정하는 스와스 간격.</summary>
         public string SwathHint => SwathPitchMm > 0
             ? $"칩 하나의 한 열 · 스와스 {SwathPitchMm:F3} mm"
-            : "칩 하나의 한 열 (S3200 = 400)";
+            : "칩 하나의 한 열 (S800 = 400)";
 
         /// <summary>
         /// 레시피에서 읽은 헤드 사양을 화면에 채운다. 레시피에 값이 없으면(옛 레시피)
