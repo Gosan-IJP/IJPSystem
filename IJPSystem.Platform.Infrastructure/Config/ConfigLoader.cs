@@ -11,9 +11,21 @@ namespace IJPSystem.Platform.Infrastructure.Config
 {
     public class ConfigLoader
     {
-        private readonly JsonSerializerOptions _options = new JsonSerializerOptions
+        private readonly JsonSerializerOptions _options = new()
         {
             PropertyNameCaseInsensitive = true // 대소문자 구분 없이 매핑 (매우 중요)
+        };
+
+        /// <summary>
+        /// 저장용 — 모든 Save 가 이것 하나를 쓴다.
+        /// <para>기본 인코더는 비ASCII 를 \uXXXX 로 escape 한다 — 저장 한 번에 설정 파일의 한글 주석이
+        /// 읽을 수 없는 문자열로 변해 손으로 열어볼 수 없게 된다. 예전에는 Save 마다 옵션을 따로 만들었고,
+        /// AppConfig 저장만 이 인코더가 빠져 있었다.</para>
+        /// </summary>
+        private readonly JsonSerializerOptions _writeOptions = new()
+        {
+            WriteIndented = true,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
         public AppSettings LoadAppSettings(string path)
         {
@@ -33,8 +45,7 @@ namespace IJPSystem.Platform.Infrastructure.Config
 
         public void SaveAppSettings(string path, AppSettings settings)
         {
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            File.WriteAllText(path, JsonSerializer.Serialize(settings, options));
+            File.WriteAllText(path, JsonSerializer.Serialize(settings, _writeOptions));
         }
         // --- IO 설정 로드는 기존과 동일하게 유지 ---
         public IOConfig LoadIOConfig(string filePath)
@@ -69,14 +80,7 @@ namespace IJPSystem.Platform.Infrastructure.Config
         {
             var dir = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            // 기본 인코더는 비ASCII 를 \uXXXX 로 escape 한다 — 저장 한 번에 설정 파일의 한글 주석이
-            // 읽을 수 없는 문자열로 변해 손으로 열어볼 수 없게 된다.
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            };
-            File.WriteAllText(filePath, JsonSerializer.Serialize(cfg, options));
+            File.WriteAllText(filePath, JsonSerializer.Serialize(cfg, _writeOptions));
         }
 
         /// <summary>
@@ -108,14 +112,7 @@ namespace IJPSystem.Platform.Infrastructure.Config
         {
             var dir = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            // 기본 인코더는 비ASCII 를 \uXXXX 로 escape 한다 — 저장 한 번에 설정 파일의 한글 주석이
-            // 읽을 수 없는 문자열로 변해 손으로 열어볼 수 없게 된다.
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            };
-            File.WriteAllText(filePath, JsonSerializer.Serialize(cfg, options));
+            File.WriteAllText(filePath, JsonSerializer.Serialize(cfg, _writeOptions));
         }
 
         /// <summary>드랍와쳐 하드웨어 트리거 체인 설정 로드. 파일 없으면 기본값.</summary>
@@ -131,14 +128,7 @@ namespace IJPSystem.Platform.Infrastructure.Config
         {
             var dir = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            // 기본 인코더는 비ASCII 를 \uXXXX 로 escape 한다 — 저장 한 번에 설정 파일의 한글 주석이
-            // 읽을 수 없는 문자열로 변해 손으로 열어볼 수 없게 된다.
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            };
-            File.WriteAllText(filePath, JsonSerializer.Serialize(cfg, options));
+            File.WriteAllText(filePath, JsonSerializer.Serialize(cfg, _writeOptions));
         }
 
         public MotionAxisRoot LoadMotionConfig(string filePath)

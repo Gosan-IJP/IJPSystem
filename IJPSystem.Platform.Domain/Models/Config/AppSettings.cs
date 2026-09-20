@@ -84,11 +84,23 @@ namespace IJPSystem.Platform.Domain.Models.Config
         public byte   MeniscusUnitId   { get; set; } = 1;
 
         /// <summary>옛 메니스커스 키가 AppConfig 에 남아 있는가 — 폴백 경고를 낼지 판단한다.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasLegacyMeniscusKeys => MeniscusEnabled;
 
         // ── 드라이버 선택 (디바이스별) ──────────────────────────────
         // 시뮬레이션은 "Virtual", 실장비는 벤더명. 값이 인식되지 않으면 Virtual 로 동작.
         public DriverModeSettings DriverMode { get; set; } = new();
+
+        /// <summary>
+        /// 이 클래스가 모르는 JSON 키를 그대로 담아 두었다가 저장할 때 되돌려 쓴다.
+        /// <para>
+        /// 레시피 화면의 [도어 사용] 을 바꾸면 이 객체를 통째로 직렬화해 AppConfig.json 을 덮어쓴다.
+        /// 이게 없으면 파일에 적어 둔 <c>_comment</c> 설명(DriverMode 의미, 호기 적는 법, 로그 보존
+        /// 규칙 등)이 토글 한 번에 전부 사라진다(DropWatcherConfig 와 같은 방식).
+        /// </para>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public Dictionary<string, System.Text.Json.JsonElement>? ExtraKeys { get; set; }
     }
 
     /// <summary>
