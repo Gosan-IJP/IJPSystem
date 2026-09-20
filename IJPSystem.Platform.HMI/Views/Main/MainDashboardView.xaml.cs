@@ -511,7 +511,11 @@ namespace IJPSystem.Platform.HMI.Views
             bool afterAllPasses = _currentStepNo >= headUpStep;  // 모든 패스 종료(헤드업~복귀)
 
             // ── 인쇄 진행률 t (0..1) — 스캔축(Y) 모터 위치 기준. 패스 방향(정/역)은 t가 0↔1로 자연 반영 ──
-            double liveScanMm = _vm?.GetLiveScanMm() ?? 0.0;
+            // 그리는 값은 프레임 시각으로 보간한 것을 쓴다 — 실측은 25Hz 라 그대로 그리면
+            // 2~3프레임마다 한 번씩 튀어 인쇄 이송이 계단처럼 끊겨 보인다(2026-09-20).
+            // 판정(마크1 도달)과 진단은 보간하지 않은 실측값으로 한다.
+            double rawScanMm  = _vm?.GetLiveScanMm() ?? 0.0;
+            double liveScanMm = _vm?.GetSmoothScanMm() ?? rawScanMm;
 
             // 정렬 한 판이 시작될 때마다 "마크1 에 닿았다"를 내린다 — 지난 판의 이력이 남아 있으면
             // 이번 판의 반입이 왕복으로 그려진다.
@@ -703,8 +707,9 @@ namespace IJPSystem.Platform.HMI.Views
                     // 마크1 에 닿았는가 — 한 번 켜지면 이 판이 끝날 때까지 유지된다.
                     // t2 <= 0 은 마크2 반대쪽, 곧 마크1 을 지나쳤다는 뜻이라 같이 인정한다.
                     // (화면 버튼 경로는 마크1 이동 없이 그 자리에서 시작하므로 첫 프레임에 켜진다)
+                    double t2Raw = Math.Abs(span) < 1e-6 ? 0.0 : (rawScanMm - home) / span;
                     if (!_alignSeatedMark1 &&
-                        (Math.Abs(liveScanMm - home) <= AlignSeatTolMm || t2 <= 0.0))
+                        (Math.Abs(rawScanMm - home) <= AlignSeatTolMm || t2Raw <= 0.0))
                         _alignSeatedMark1 = true;
 
                     // 레디 티칭이 없으면 반입을 그릴 눈금이 없다 — 왕복만 그린다.
@@ -737,14 +742,15 @@ namespace IJPSystem.Platform.HMI.Views
             // [진단] 스캔축 점프 감지
             if (DiagEnabled && !double.IsNaN(_lastScanMm))
             {
-                double motorDelta = Math.Abs(liveScanMm - _lastScanMm);
+                double motorDelta = Math.Abs(rawScanMm - _lastScanMm);
                 if (motorDelta > MotorJumpMm)
-                    Debug.WriteLine($"[DASH] SCAN JUMP  {_lastScanMm:F2}→{liveScanMm:F2} (Δ{motorDelta:F2}mm)  step={_currentStepNo} t={t:F2}");
+                    Debug.WriteLine($"[DASH] SCAN JUMP  {_lastScanMm:F2}→{rawScanMm:F2} (Δ{motorDelta:F2}mm)  step={_currentStepNo} t={t:F2}");
             }
-            _lastScanMm = liveScanMm;
+            _lastScanMm = rawScanMm;
 
-            // 하단 표시는 스캔축(이송축) 실제 모터 mm — bottom MOTOR POSITION Y와 일치
-            UpdateScanDisplayMm(liveScanMm);
+            // 하단 표시는 스캔축(이송축) 실제 모터 mm — bottom MOTOR POSITION Y와 일치.
+            // 숫자는 보간하지 않는다 — 모터 화면과 다른 값이 뜨면 어느 쪽이 맞는지 알 수 없다.
+            UpdateScanDisplayMm(rawScanMm);
 
             // ── 인쇄 영역 채움 + 스캔선(고정 헤드 바로 아래) ──
             // 상수 정합상 스캔선 화면X = 132 + t·PrintAreaMaxW + glassX = 고정 헤드 토출점(t 무관).

@@ -471,7 +471,9 @@
       "Bash(powershell.exe -NoProfile -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; dotnet build IJPSystem.Platform.Infrastructure/IJPSystem.Platform.Infrastructure.csproj -nologo -v q 2>&1 | Select-Object -Last 5 | Out-String -Width 200\")",
       "Bash(powershell.exe -NoProfile -Command 'try { Get-Content '\\\\''Config\\\\MotorConfig.json'\\\\'' -Raw | ConvertFrom-Json | Out-Null; '\\\\''JSON OK'\\\\'' } catch { '\\\\''JSON 오류: '\\\\'' + $_.Exception.Message }')",
       "Bash(powershell.exe -NoProfile -Command \"dotnet build IJPSystem.Platform.HMI/IJPSystem.Platform.HMI.csproj -v q --nologo -p:BaseOutputPath='C:\\\\Users\\\\bluey\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\d--IJP-IJPSystem\\\\f76b0c49-fb92-4e5b-9cc1-484f42c4a7e2\\\\scratchpad\\\\hmibuild\\\\\\\\'\")",
-      "Bash(powershell.exe -NoProfile -Command \"dotnet run --project probe.csproj\")"
+      "Bash(powershell.exe -NoProfile -Command \"dotnet run --project probe.csproj\")",
+      "Bash(grep -v \"^.*//\")",
+      "Bash(powershell.exe -NoProfile -Command \"dotnet test IJPSystem.Tests/IJPSystem.Tests.csproj -v q --nologo\")"
     ],
     "additionalDirectories": [
       "d:\\tmp",

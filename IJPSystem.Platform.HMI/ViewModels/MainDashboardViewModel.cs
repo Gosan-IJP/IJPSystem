@@ -145,6 +145,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         private static readonly string[] SlowAxes = { StepAxis, LiftAxis };
 
+        // 스캔축 직전 샘플 — 샘플 사이를 속도로 메우는 데 쓴다(GetSmoothScanMm).
+        private double _scanPrevMm = double.NaN;
+        private long   _scanPrevTick;
+
         private void RefreshLivePositions()
         {
             var motion = _machine.Motion;
@@ -153,6 +157,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             if (now - _scanReadTick >= LiveScanThrottleMs || _scanReadTick == 0)
             {
+                if (_livePos.TryGetValue(ScanAxis, out var last))
+                {
+                    _scanPrevMm   = last;
+                    _scanPrevTick = _scanReadTick;
+                }
                 _scanReadTick = now;
                 _livePos[ScanAxis] = motion.GetActualPosition(ScanAxis);
             }
@@ -172,6 +181,33 @@ namespace IJPSystem.Platform.HMI.ViewModels
         }
 
         public double GetLiveScanMm()   => GetLiveAxisPos(ScanAxis);
+
+        /// <summary>
+        /// 스캔축 위치를 <b>지금 이 프레임 시각</b>으로 맞춘 값[mm] — 그림 전용.
+        ///
+        /// <para>실측은 25Hz(40ms)인데 화면은 60fps 다. 실측값을 그대로 그리면 같은 자리에서
+        /// 2~3프레임 멈췄다 한 번에 튀어, 인쇄 이송(Y)이 계단처럼 끊겨 보인다. 읽기를 60Hz 로
+        /// 올리면 스캔 중 EtherCAT 버스 경합이 늘어 더 끊기므로(위 주석), 읽는 횟수는 두고
+        /// <b>직전 두 샘플의 속도로 사이를 메운다</b>.</para>
+        ///
+        /// <para>앞질러 그리는 양은 한 샘플 주기로 제한한다. 축이 갑자기 서면 그만큼만 넘어갔다가
+        /// 다음 샘플에서 제자리로 돌아온다 — 등속 구간(인쇄 이송)에서는 어긋남이 없다.
+        /// 판정(마크1 도달 등)은 이 값이 아니라 실측값으로 해야 한다.</para>
+        /// </summary>
+        public double GetSmoothScanMm()
+        {
+            double last = GetLiveScanMm();
+            if (double.IsNaN(_scanPrevMm)) return last;
+
+            long dtSample = _scanReadTick - _scanPrevTick;
+            if (dtSample <= 0) return last;
+
+            double mmPerMs = (last - _scanPrevMm) / dtSample;
+            if (Math.Abs(mmPerMs) < 1e-9) return last;             // 정지 — 메울 것이 없다
+
+            long ahead = Math.Clamp(Environment.TickCount64 - _scanReadTick, 0, LiveScanThrottleMs);
+            return last + mmPerMs * ahead;
+        }
         public double GetLiveStepMm()   => GetLiveAxisPos(StepAxis);
         public double GetLiveLiftMm()   => GetLiveAxisPos(LiftAxis);
 
