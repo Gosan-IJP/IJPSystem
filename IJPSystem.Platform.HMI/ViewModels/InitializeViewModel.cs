@@ -180,6 +180,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             Progress = 0;
             CurrentStepName = "STARTING";
             _machine.SetSystemStatus(MachineState.Running);
+            _mainVM.SetInitializing(true);   // 화면 상태 표시도 실물 경광등과 같이 RUNNING
             AddExecLog($"[INITIALIZE] 시작 ({Steps.Count} 단계)");
             _mainVM.AddLog("[SEQ] Initialize — 시작", LogLevel.Info);
 
@@ -259,6 +260,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             finally
             {
                 IsRunning = false;
+                // 성공이면 STANDBY 로, 실패면 이미 올라간 알람이 ALARM 을 지킨다(알람이 우선).
+                _mainVM.SetInitializing(false);
                 _cts?.Dispose();
                 _cts = null;
             }

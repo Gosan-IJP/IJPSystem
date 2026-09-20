@@ -475,6 +475,25 @@
                     </Ellipse>
                     <TextBlock Text="GVC" Foreground="#94A3B8" FontSize="10" FontFamily="Consolas"
                                Margin="0,0,8,0" ToolTip="Glass View 카메라"/>
+                    <!-- DMD (메니스커스 음압, Modbus RTU) — 카메라와 같은 3색.
+                         초록은 "포트 열림" 이 아니라 "읽기 성공 중" 이다. 툴팁에 압력·RUN/STOP 또는 끊긴 사유. -->
+                    <Ellipse Width="7" Height="7" Margin="0,0,3,0" ToolTip="{Binding DmdStatusText}">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#64748B"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DmdPresent}" Value="True">
+                                        <Setter Property="Fill" Value="#EF4444"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding DmdConnected}" Value="True">
+                                        <Setter Property="Fill" Value="#22C55E"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="DMD" Foreground="#94A3B8" FontSize="10" FontFamily="Consolas"
+                               Margin="0,0,8,0" ToolTip="{Binding DmdStatusText}"/>
                     <!-- HEAD (Meteor PCC) — 미연결/미구성=회색, PCC 부착 시 초록. 툴팁에 상세 상태 -->
                     <Ellipse Width="7" Height="7" Margin="0,0,3,0" ToolTip="{Binding HeadStatusText}">
                         <Ellipse.Style>

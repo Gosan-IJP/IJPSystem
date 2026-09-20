@@ -986,6 +986,25 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// </summary>
         private bool IsMeniscusDevice => _meniscus?.State.Connected == true;
 
+        /// <summary>
+        /// DMD 상태 — 상태바 DMD 점이 본다. 아직 연결을 시작하지 않았으면(인쇄 화면을 열기 전) null.
+        /// 읽기 전용으로만 쓸 것 — 상태머신 자체를 넘기면 화면 두 곳이 포트를 건드리게 된다.
+        /// </summary>
+        public IJPSystem.Platform.Infrastructure.Devices.Meniscus.DmdState? MeniscusState => _meniscus?.State;
+
+        /// <summary>
+        /// 설정상 DMD 실물을 붙이는가 — 로그 없이 판정만. <see cref="MeniscusEnabled"/> 와 같은 규칙이고,
+        /// 상태바가 인쇄 화면을 열기 전에도 "설정에 있음" 을 알아야 해서 따로 둔다.
+        /// </summary>
+        public static bool IsMeniscusConfigured(IJPSystem.Platform.Domain.Models.Config.AppSettings? cfg)
+        {
+            if (cfg == null) return false;
+            string mode = cfg.DriverMode?.Meniscus ?? "";
+            return !string.IsNullOrWhiteSpace(mode)
+                ? mode.Trim().Equals("Dmd", StringComparison.OrdinalIgnoreCase)
+                : cfg.MeniscusEnabled;
+        }
+
         /// <summary>앱 종료 — 랩뷰 "DMD Stop" 처럼 압력 제어를 멈추고 포트를 닫는다.</summary>
         public void ShutdownMeniscus()
         {
@@ -1047,14 +1066,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             if (cfg == null) return false;
 
-            string mode = cfg.DriverMode?.Meniscus ?? "";
-            if (!string.IsNullOrWhiteSpace(mode))
-                return mode.Trim().Equals("Dmd", StringComparison.OrdinalIgnoreCase);
-
-            if (cfg.HasLegacyMeniscusKeys)
+            if (string.IsNullOrWhiteSpace(cfg.DriverMode?.Meniscus) && cfg.HasLegacyMeniscusKeys)
                 _mainVM.AddLog("[MENISCUS] DriverMode.Meniscus 가 없어 옛 AppConfig 의 MeniscusEnabled 를 씁니다 — " +
                                "AppConfig 에 \"Meniscus\": \"Dmd\" 를 넣으세요.", LogLevel.Warning);
-            return cfg.MeniscusEnabled;
+            return IsMeniscusConfigured(cfg);
         }
 
         /// <summary>

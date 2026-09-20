@@ -507,6 +507,51 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public bool GvcPresent   { get => _gvcPresent;   private set => SetProperty(ref _gvcPresent, value); }
         public bool GvcConnected { get => _gvcConnected; private set => SetProperty(ref _gvcConnected, value); }
 
+        // ── DMD(메니스커스 음압) 링크 상태 ─────────────────────────────────
+        // 카메라 점과 같은 규칙 — 회색=설정에 없음(또는 아직 연결 전) / 빨강=끊김·무응답 / 초록=통신 중.
+        //
+        // ★초록은 "포트가 열렸다" 가 아니라 "읽기가 성공하고 있다" 여야 한다. DmdState.Connected 는
+        //   COM 포트를 연 것만 뜻해서, DMD 가 대답하지 않아도 true 다(2026-09-17 현장:
+        //   "연결은 되는데 읽지를 못한다"). 그 상태를 초록으로 띄우면 점이 거짓말을 한다.
+        private bool _dmdPresent, _dmdConnected;
+        private string _dmdStatusText = "DMD(음압) — 설정에 없음";
+
+        public bool   DmdPresent    { get => _dmdPresent;    private set => SetProperty(ref _dmdPresent, value); }
+        public bool   DmdConnected  { get => _dmdConnected;  private set => SetProperty(ref _dmdConnected, value); }
+        public string DmdStatusText { get => _dmdStatusText; private set => SetProperty(ref _dmdStatusText, value); }
+
+        /// <summary>
+        /// 상태바 DMD 점 갱신. 연결은 기동 때 백그라운드로 시작하므로, 그 사이 잠깐은 설정에 있어도
+        /// 회색이다(끊긴 것이 아니라 아직 붙는 중 — 빨강으로 띄우면 고장으로 읽힌다).
+        /// </summary>
+        private void UpdateDmdLink()
+        {
+            bool configured = PatternPrintViewModel.IsMeniscusConfigured(AppSettingsService.Current);
+            var st = _patternPrintVM?.MeniscusState;
+
+            if (!configured)
+            {
+                DmdPresent = DmdConnected = false;
+                DmdStatusText = "DMD(음압) — 설정에 없음 (AppConfig DriverMode.Meniscus)";
+                return;
+            }
+            if (st == null)
+            {
+                // 기동 때 연결을 시작하므로 여기 머무는 것은 잠깐(백그라운드 연결 중)이거나,
+                // 기동 준비가 실패한 경우뿐이다 — 후자는 [MENISCUS] 로그에 사유가 있다.
+                DmdPresent = DmdConnected = false;
+                DmdStatusText = "DMD(음압) — 연결 준비 중 (계속 회색이면 [MENISCUS] 로그 확인)";
+                return;
+            }
+
+            DmdPresent   = true;
+            DmdConnected = st.Connected && !st.HasError;
+            DmdStatusText =
+                DmdConnected   ? $"DMD(음압) 통신 중 — {st.Pressure:F3} kPa · {(st.Running ? "RUN" : "STOP")}"
+              : !st.Connected  ? $"DMD(음압) 연결 안 됨 — {st.ErrorMessage}"
+              :                  $"DMD(음압) 응답 없음 — {st.ErrorMessage}";
+        }
+
         // ── 헤드(Meteor PCC) 연결 상태 ─────────────────────────────────────
         // 상태바 4번째 점(HEAD). MeteorSpit 배선 전엔 데이터 소스가 없어 회색(미연결).
         // 배선 후 SetHeadConnection()으로 PCC 부착 상태를 반영하면 초록으로 켜진다.
@@ -821,6 +866,35 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             // 드라이버 실제 로드 상태를 화면 로그에 표시(실장/가상·연결여부 즉시 확인용)
             LogDriverStatus();
+
+            ConnectMeniscusAtStartup();
+        }
+
+        /// <summary>
+        /// DMD(음압)를 기동 때 붙인다.
+        ///
+        /// <para>DMD 연결은 인쇄 화면(PatternPrintViewModel)이 맡는다 — COM 포트 주인은 하나여야 하고,
+        /// 그 화면의 압력 제어·VV 패널·종료 처리가 모두 거기 묶여 있다. 예전에는 그 화면을 처음 열 때
+        /// 만들어져, 인쇄 화면을 열기 전까지 DMD 가 아예 연결되지 않았다(상태바 DMD 점도 회색).
+        /// 그래서 화면 객체만 기동 때 미리 만든다. 이 화면은 원래 한 번 만들면 앱 끝까지 쓰는
+        /// 단일 인스턴스라 달라지는 것은 만드는 시점뿐이다.</para>
+        ///
+        /// <para>DMD 가 설정에 없으면 만들지 않는다 — 지금까지와 똑같이 화면을 열 때 만든다.
+        /// 여기서 실패해도 기동은 막지 않는다(인쇄 화면을 열면 그때 다시 만든다).</para>
+        /// </summary>
+        private void ConnectMeniscusAtStartup()
+        {
+            if (!PatternPrintViewModel.IsMeniscusConfigured(AppSettingsService.Current)) return;
+            try
+            {
+                _patternPrintVM ??= new PatternPrintViewModel(this);   // 연결·폴링은 생성자가 백그라운드로 시작
+            }
+            catch (Exception ex)
+            {
+                _patternPrintVM = null;
+                AddLog($"[MENISCUS] 기동 연결 준비 실패 — 인쇄 화면을 열면 다시 시도합니다: {ex.Message}",
+                       LogLevel.Warning);
+            }
         }
 
         /// <summary>
@@ -1102,6 +1176,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             VisionConnected = machine.Vision?.IsConnected ?? false;
 
             UpdateCameraLinks(machine.Vision);
+            // DMD 는 끊김/복구 로그를 따로 남기지 않는다 — [MENISCUS] 가 사유까지 붙여 이미 적는다.
+            UpdateDmdLink();
 
             LogLinkChange("IO",     IOConnected,     ref _lastIoConnected);
             LogLinkChange("Motion", MotionConnected, ref _lastMotionConnected);
@@ -1687,9 +1763,23 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 SyncSystemStatusWithDashboard();
         }
 
+        // 초기화(INITIALIZE)가 도는 중인가 — 대시보드 자동 인쇄 말고도 축이 스스로 움직이는 운전이다.
+        private bool _isInitializing;
+
+        /// <summary>
+        /// 초기화 시작/끝을 알린다. 상태바·상단 경광등 그림이 실물 경광등과 같이 RUNNING(초록)이 된다.
+        /// <para>예전에는 초기화가 실물 경광등만 초록으로 켜고 화면은 STANDBY(파랑) 그대로여서,
+        /// 원점 복귀로 축이 움직이는 동안 화면이 "대기" 라고 말했다(2026-09-19).</para>
+        /// </summary>
+        public void SetInitializing(bool active)
+        {
+            _isInitializing = active;
+            SyncSystemStatusWithDashboard();
+        }
+
         private void SyncSystemStatusWithDashboard()
         {
-            this.IsRunning = _mainDashboardVM.IsRunning;
+            this.IsRunning = _mainDashboardVM.IsRunning || _isInitializing;
 
             if (this.IsRunning)
             {
