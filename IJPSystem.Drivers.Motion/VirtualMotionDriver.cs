@@ -62,14 +62,27 @@ namespace IJPSystem.Drivers.Motion
 
         }
 
+        // 마지막 시뮬레이션 갱신 시각. 걸음 크기를 <b>실제 흐른 시간</b>으로 잡고, 읽는 쪽이
+        // 걸음 사이를 메울 수 있게 한다.
+        private long _simStamp;
+
+        private static double SecondsSince(long stamp) =>
+            stamp == 0 ? 0 : (System.Diagnostics.Stopwatch.GetTimestamp() - stamp)
+                             / (double)System.Diagnostics.Stopwatch.Frequency;
+
         private void UpdateSimulation()
         {
+            // 타이머가 정확히 50ms 마다 오지 않는다(윈도우 타이머 분해능은 ~15.6ms). 50ms 를
+            // 가정하고 더하면 걸음이 들쭉날쭉해져, 화면에서 이송이 끊겨 보인다.
+            double dt = _simStamp == 0 ? 0.05 : SecondsSince(_simStamp);
+            _simStamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            dt = Math.Clamp(dt, 0.0, 0.25);      // 앱이 멈췄다 깨어난 경우 한 번에 날아가지 않게
+
             foreach (var state in _axisStates.Values.ToList())
             {
                 if (state.IsMoving && state.IsServoOn)
                 {
-                    // [시뮬레이션 로직] CurrentVel(속도)에 따라 이동 거리 계산 (50ms 기준)
-                    double step = state.CurrentVel * 0.05;
+                    double step = state.CurrentVel * dt;
                     double distance = state.TargetPos - state.CurrentPos;
 
                     if (Math.Abs(distance) <= step || step <= 0)
@@ -97,7 +110,29 @@ namespace IJPSystem.Drivers.Motion
             return _axisStates.Values.OrderBy(x => x.AxisNo).ToList();
         }
 
-        public double GetActualPosition(string axisNo) => GetStatus(axisNo).CurrentPos;
+        /// <summary>
+        /// 축 위치[mm 또는 deg]. <b>이동 중에는 걸음 사이를 시간으로 메워</b> 돌려준다.
+        ///
+        /// <para>시뮬레이션은 50ms 마다 한 걸음씩 위치를 옮긴다. 60fps 화면이 이 값을 그대로 그리면
+        /// 같은 자리에 3프레임 머물다 한 번에 튀어 이송이 계단처럼 끊겨 보인다(2026-09-20).
+        /// 실장비의 위치는 연속이므로, 가상에서만 나는 이 계단은 시뮬레이션의 한계이지
+        /// 화면의 문제가 아니다 — 여기서 메워 실장비와 같은 모양으로 보이게 한다.</para>
+        ///
+        /// <para>메우는 양은 목표를 넘지 않고, 한 걸음(0.1초)까지만이다. 멈춘 축과 완료 위치는
+        /// 손대지 않으므로 <c>IsInPosition</c> 판정·시퀀스 동작은 그대로다.</para>
+        /// </summary>
+        public double GetActualPosition(string axisNo)
+        {
+            var s = GetStatus(axisNo);
+            if (!s.IsMoving || !s.IsServoOn || s.CurrentVel <= 0) return s.CurrentPos;
+
+            double distance = s.TargetPos - s.CurrentPos;
+            if (Math.Abs(distance) < 1e-9) return s.CurrentPos;
+
+            double ahead = Math.Clamp(SecondsSince(_simStamp), 0.0, 0.1);
+            double moved = Math.Min(Math.Abs(distance), s.CurrentVel * ahead);
+            return s.CurrentPos + Math.Sign(distance) * moved;
+        }
 
         public Task<bool> ServoOn(string axisNo, bool isOn)
         {

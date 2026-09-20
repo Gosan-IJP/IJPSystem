@@ -138,22 +138,28 @@ namespace IJPSystem.Platform.HMI.ViewModels
         //   · X/Z/T     : 200ms(5Hz)  — 스텝오버·승강·정렬은 이산적이고 느려 5Hz 로 충분
         // 결과: 초당 읽기 25 → 40 회. 예전(25)보다 늘지만 4배(100)는 피한다.
         private readonly Dictionary<string, double> _livePos = new();
-        private long _scanReadTick;
-        private long _slowReadTick;
-        private const long LiveScanThrottleMs = 40;    // 스캔축 ≈25Hz
-        private const long SlowAxisThrottleMs = 200;   // 그 외 축 5Hz
+        private double _scanReadTick;
+        private double _slowReadTick;
+        private const double LiveScanThrottleMs = 40;    // 스캔축 ≈25Hz
+        private const double SlowAxisThrottleMs = 200;   // 그 외 축 5Hz
 
         private static readonly string[] SlowAxes = { StepAxis, LiftAxis };
 
+        // 시각은 Stopwatch 로 잰다. Environment.TickCount64 는 분해능이 ~15.6ms 라
+        // 스로틀 간격도 보간량도 15.6ms 단위로만 변해, 애써 메워 넣은 위치가 다시
+        // 계단이 된다(초당 60프레임 중 실제로는 3~4가지 위치만 나옴).
+        private static double NowMs() => System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0
+                                         / System.Diagnostics.Stopwatch.Frequency;
+
         // 스캔축 직전 샘플 — 샘플 사이를 속도로 메우는 데 쓴다(GetSmoothScanMm).
         private double _scanPrevMm = double.NaN;
-        private long   _scanPrevTick;
+        private double _scanPrevTick;
 
         private void RefreshLivePositions()
         {
             var motion = _machine.Motion;
             if (motion == null) return;
-            long now = Environment.TickCount64;
+            double now = NowMs();
 
             if (now - _scanReadTick >= LiveScanThrottleMs || _scanReadTick == 0)
             {
@@ -199,13 +205,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
             double last = GetLiveScanMm();
             if (double.IsNaN(_scanPrevMm)) return last;
 
-            long dtSample = _scanReadTick - _scanPrevTick;
+            double dtSample = _scanReadTick - _scanPrevTick;
             if (dtSample <= 0) return last;
 
             double mmPerMs = (last - _scanPrevMm) / dtSample;
             if (Math.Abs(mmPerMs) < 1e-9) return last;             // 정지 — 메울 것이 없다
 
-            long ahead = Math.Clamp(Environment.TickCount64 - _scanReadTick, 0, LiveScanThrottleMs);
+            // 메우는 한도는 '실제 샘플 간격'이다. 상수(40ms)로 묶으면 스로틀이 프레임 경계에
+            // 걸려 간격이 50ms 로 벌어질 때 남는 10ms 동안 그림이 멈췄다 다음 샘플에서 튄다.
+            // 프레임이 한 번 크게 밀린 경우까지 따라가지는 않도록 위쪽은 막아 둔다.
+            double limit = Math.Min(dtSample, LiveScanThrottleMs * 3);
+            double ahead = Math.Clamp(NowMs() - _scanReadTick, 0.0, limit);
             return last + mmPerMs * ahead;
         }
         public double GetLiveStepMm()   => GetLiveAxisPos(StepAxis);

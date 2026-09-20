@@ -473,7 +473,8 @@
       "Bash(powershell.exe -NoProfile -Command \"dotnet build IJPSystem.Platform.HMI/IJPSystem.Platform.HMI.csproj -v q --nologo -p:BaseOutputPath='C:\\\\Users\\\\bluey\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\d--IJP-IJPSystem\\\\f76b0c49-fb92-4e5b-9cc1-484f42c4a7e2\\\\scratchpad\\\\hmibuild\\\\\\\\'\")",
       "Bash(powershell.exe -NoProfile -Command \"dotnet run --project probe.csproj\")",
       "Bash(grep -v \"^.*//\")",
-      "Bash(powershell.exe -NoProfile -Command \"dotnet test IJPSystem.Tests/IJPSystem.Tests.csproj -v q --nologo\")"
+      "Bash(powershell.exe -NoProfile -Command \"dotnet test IJPSystem.Tests/IJPSystem.Tests.csproj -v q --nologo\")",
+      "Bash(powershell.exe -NoProfile -Command \"dotnet build IJPSystem.Platform.HMI/IJPSystem.Platform.HMI.csproj -p:BaseOutputPath='C:\\\\Users\\\\bluey\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\d--IJP-IJPSystem\\\\f76b0c49-fb92-4e5b-9cc1-484f42c4a7e2\\\\scratchpad\\\\hmibuild\\\\' -v:m 2>&1 | Select-Object -Last 12\")"
     ],
     "additionalDirectories": [
       "d:\\tmp",
