@@ -46,10 +46,14 @@ namespace IJPSystem.Drivers.Motion.Comizoa
         ///
         /// <para>★끊는다고 호출이 멈추지는 않는다 — 백그라운드 스레드에 남아 제풀에 끝난다.
         /// 그래서 끊은 뒤에는 이 세션에서 라이브러리를 더 건드리지 않는다(드라이버는 미연결).
-        /// 컨트롤러가 느린 현장에서 정상 연결까지 20초가 넘는다면 ini 에
+        /// 컨트롤러가 느린 현장에서 정상 연결까지 이 시간이 넘는다면 ini 에
         /// <c>LOADDEVICE_TIMEOUT_MS</c> 를 키워 두면 된다.</para>
+        ///
+        /// <para>처음엔 20초로 뒀다가 10초로 줄였다(2026-09-22). 모터를 뗀 채로 시험할 일이 잦고,
+        /// 붙어 있을 때는 <b>초 단위</b>로 끝나 이 시간과 경합하지 않는다 — 실측에서 컨트롤러가
+        /// 없을 때만 35초를 붙잡고 있었다.</para>
         /// </summary>
-        public int LoadDeviceTimeoutMs { get; set; } = 20000;
+        public int LoadDeviceTimeoutMs { get; set; } = 10000;
 
         /// <summary>ini 파일에서 로드(간단 파싱). 파일이 없으면 기본값 반환.</summary>
         public static ComiEcatConfig Load(string iniPath)

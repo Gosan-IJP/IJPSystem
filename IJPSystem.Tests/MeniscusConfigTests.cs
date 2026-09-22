@@ -203,17 +203,50 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>
-        /// 수십 Pa 로 시험하다 막혔다 — 기본 메니스커스는 1,600Pa 이고 조정 단위가 100Pa 라,
-        /// 목표가 하한 미만이었을 수 있다. 그 가능성을 문구가 먼저 알려야 한다.
+        /// 남은 갈래를 <b>둘 다</b> 적어야 한다. 한쪽만 적으면 그쪽만 뒤지게 된다 —
+        /// 실제로 "장비 조건" 만 짚다가, 쓰기 주소가 확인된 적 없다는 사실을 놓치고 있었다
+        /// (2026-09-22 10호기: PV 는 정상인데 RUN 만 안 걸렸다).
         /// </summary>
         [Fact]
-        public void DescribeStop_SuggestsTargetRange()
+        public void DescribeStop_NamesBothRemainingBranches()
         {
             var cfg = new DmdConfig();
             string msg = MeniscusStateMachine.DescribeStop(-0.05, cfg.ToRaw(-0.05), 0, 0, cfg);
 
-            Assert.Contains("1,600Pa", msg);
-            Assert.Contains("하한", msg);
+            Assert.Contains("인터록", msg);                       // ① 장비 조건
+            Assert.Contains($"{cfg.ControlAddress}번이", msg);    // ② 쓰기 주소 자체
+            Assert.Contains("FC06 은 주소가 틀려도", msg);        // 응답 ≠ 확인
+        }
+
+        /// <summary>
+        /// 쓰기 검증으로 갈래가 지워졌으면 <b>지워진 갈래를 다시 말하면 안 된다</b>.
+        /// 그대로 두면 현장에서 이미 배제된 쪽(주소)을 또 뒤진다(2026-09-22 10호기).
+        /// </summary>
+        [Fact]
+        public void DescribeStop_WhenWriteVerified_DropsAddressBranch()
+        {
+            var cfg = new DmdConfig();
+            string msg = MeniscusStateMachine.DescribeStop(
+                -0.04, cfg.ToRaw(-0.04), 0, 0, cfg,
+                writeVerified: true, probeNote: "없는 주소 512 에 0 쓰기 → 거절(예외2)");
+
+            Assert.Contains("명령은 장비에 닿고 있습니다", msg);
+            Assert.Contains("진공원", msg);                   // 이제 봐야 할 곳
+            Assert.DoesNotContain("남은 갈래는 둘", msg);     // 지워진 갈래를 다시 말하지 않는다
+            Assert.Contains("512", msg);                      // 근거를 같이 남긴다
+        }
+
+        /// <summary>반대로 아무 주소나 받는 장비면, 응답이 증거가 아님을 분명히 해야 한다.</summary>
+        [Fact]
+        public void DescribeStop_WhenWriteNotVerified_PointsAtAddress()
+        {
+            var cfg = new DmdConfig();
+            string msg = MeniscusStateMachine.DescribeStop(
+                -0.04, cfg.ToRaw(-0.04), 0, 0, cfg, writeVerified: false);
+
+            Assert.Contains("없는 주소에도 정상 응답", msg);
+            Assert.Contains("정말 RUN 인지", msg);
+            Assert.DoesNotContain("남은 갈래는 둘", msg);
         }
 
         /// <summary>

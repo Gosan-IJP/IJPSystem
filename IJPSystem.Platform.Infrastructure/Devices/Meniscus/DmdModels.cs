@@ -52,6 +52,12 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// <b>여기서 기억한다</b>. 재연결·장비 전원 재투입 뒤에는 이 값을 다시 써야 한다.
         /// </summary>
         public double? LastSetpoint { get; set; }
+
+        /// <summary>
+        /// PV 의 원시 레지스터 값. 스케일이 확정될 때까지는 이것이 유일하게 믿을 수 있는 숫자다 —
+        /// 표시가 0.0Pa 여도 원시값이 0 인지, 스케일이 작아 0 으로 보이는지는 여기서만 갈린다.
+        /// </summary>
+        public ushort RawPressure { get; set; }
     }
 
     /// <summary>
@@ -76,6 +82,29 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
         /// <summary>재시도 사이 대기[ms].</summary>
         public int RetryWaitMs { get; set; } = 50;
+
+        /// <summary>
+        /// SV 를 쓰고 RUN 을 보내기까지의 간격[ms].
+        ///
+        /// <para>랩뷰(Data Acquisition Server.vi)는 이 둘을 <b>서로 다른 루프 반복</b>에서 내보내
+        /// 자연히 수십~수백 ms 가 벌어진다. 우리는 연달아 쏘느라 간격이 사실상 0 이었다.
+        /// SV 를 래치하기 전에 RUN 이 들어오면 무시하는 장비가 있어 간격을 둔다
+        /// (10호기가 RUN·에러 어느 쪽도 세우지 않는 상태였다, 2026-09-22).</para>
+        /// </summary>
+        public int WriteGapMs { get; set; } = 100;
+
+        /// <summary>
+        /// 쓰기 검증 probe 주소. <b>0 이면 하지 않는다(기본).</b>
+        ///
+        /// <para>RUN 이 안 걸릴 때 딱 한 번, 이 주소에 <b>0 을 써 본다</b>. 장비가 거절하면
+        /// 주소를 검사하는 장비라는 뜻이고, 그러면 0번(RUN)이 받아들여졌다는 사실이 비로소
+        /// 증거가 된다. 받아들이면 FC06 응답은 아무 증거도 아니다.</para>
+        ///
+        /// <para>★반드시 <b>읽기 스캔에서 없는 것으로 확인된 주소</b>를 적을 것. 10호기는
+        /// SerialScan 에서 0x200(512)이 Illegal Data Address 였다(2026-09-21). 모르는 주소를
+        /// 적으면 엉뚱한 레지스터에 0 을 쓰게 된다.</para>
+        /// </summary>
+        public ushort WriteProbeAddress { get; set; }
 
         /// <summary>Modbus 슬레이브(Unit) ID. (Write Unit ID.vi 대응)</summary>
         public byte UnitId { get; set; } = 1;

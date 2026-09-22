@@ -1120,7 +1120,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 double pa = st.Pressure * PaPerKpa;
                 bool running = st.Running;
-                LogMeniscusTrend(pa, st.Value * PaPerKpa, running);
+                LogMeniscusTrend(pa, st.Value * PaPerKpa, running, st.RawPressure);
                 System.Windows.Application.Current?.Dispatcher.Invoke(() =>
                 {
                     MeniscusCurrent = pa;
@@ -1136,7 +1136,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// 폴링 스레드에서 불린다(파일·DB 기록뿐이라 화면 스레드를 거치지 않는다).
         /// </summary>
         /// <param name="svPa">설정값 — 목표압력을 넣을 때 장비가 되돌려 준 값이다(폴링마다 다시 읽지는 않는다).</param>
-        private void LogMeniscusTrend(double pvPa, double svPa, bool running)
+        /// <param name="rawPv">
+        /// PV 원시 레지스터 값. 스케일이 확정될 때까지 같이 남긴다 — 표시가 0.0Pa 일 때
+        /// 장비가 0 을 주는 것인지 스케일이 작아 0 으로 보이는 것인지 이것으로만 갈린다.
+        /// </param>
+        private void LogMeniscusTrend(double pvPa, double svPa, bool running, ushort rawPv)
         {
             var now = DateTime.Now;
             bool runChanged = _trendLoggedRun != running;
@@ -1148,7 +1152,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             string why = runChanged ? "RUN 변화" : jumped ? "급변" : "주기";
             _mainVM.AddLogQuiet(
-                $"[MENISCUS] 추이 — 현재 {pvPa:F1}Pa · 설정 {svPa:F1}Pa · {(running ? "RUN" : "STOP")} ({why})");
+                $"[MENISCUS] 추이 — 현재 {pvPa:F1}Pa · 설정 {svPa:F1}Pa · {(running ? "RUN" : "STOP")} ({why}) [raw PV={rawPv}]");
 
             _trendLoggedAt  = now;
             _trendLoggedPa  = pvPa;

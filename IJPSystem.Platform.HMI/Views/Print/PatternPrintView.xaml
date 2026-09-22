@@ -659,9 +659,12 @@
                             <TextBlock Text="Meniscus" Style="{StaticResource SectionTitle}" FontSize="12"
                                        HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <!-- 현재값(읽기 전용) -->
+                            <!-- ★소수 한 자리로 보여 준다. 장비 분해능이 0.1Pa 인데 F0 으로 두면
+                                 그 자리를 버려, 실제로는 이어서 차오르는 압력이 2 → 3 → 5 처럼
+                                 툭툭 튀어 "안 올라간다"로 보인다(2026-09-22 10호기). -->
                             <Border Style="{StaticResource PosBox}" Margin="0,0,0,5">
                                 <TextBlock Style="{StaticResource PosText}"
-                                           Text="{Binding MeniscusCurrent, StringFormat={}{0:F0} Pa}"/>
+                                           Text="{Binding MeniscusCurrent, StringFormat={}{0:F1} Pa}"/>
                             </Border>
                             <!-- 셋팅값(입력 + 증감) -->
                             <Grid Margin="0,0,0,8">

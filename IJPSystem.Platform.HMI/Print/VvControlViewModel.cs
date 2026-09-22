@@ -80,8 +80,36 @@ namespace IJPSystem.Platform.HMI.Print
                 _ => !PumpControlOn
             };
 
+            // ★출력이 <b>실제로 나갔을 때만</b> 버튼을 켜고 로그를 남긴다.
+            //
+            //   예전에는 SetOutput 을 한 번 호출하고 결과와 무관하게 초록으로 바꾸고
+            //   "[VV] … ON" 을 찍었다. 그런데 ComizoaIODriver.SetOutput 은 하드웨어가 없으면
+            //   <b>예외 없이 그냥 반환</b>한다(_hwUsable=false). 그래서 EtherCAT 마스터가 안 올라온
+            //   상태에서도 밸브가 열린 것처럼 초록불이 켜지고 로그까지 남았다 —
+            //   실제로는 아무것도 움직이지 않았다(2026-09-22 10호기: 모터 분리 상태에서 시험 중
+            //   Final VV·Switching Pressure 를 눌러도 코일에 닿지 않았다).
+            //   스플래시 ✓ 와 같은 종류의 거짓말이라 같은 방식으로 막는다.
             int ch = VvSignalMap.OutputChannel(o);
-            try { if (ch >= 0) _io()?.SetOutput(ch, next); } catch { /* IO 미연결 무시 */ }
+            var io = _io();
+
+            string? blocked =
+                ch < 0            ? "DO 채널이 지정되지 않았습니다(VvSignalMap)"
+              : io == null        ? "IO 드라이버가 없습니다"
+              : !io.IsConnected   ? "IO 미연결 — EtherCAT 마스터가 올라오지 않았습니다"
+              :                     null;
+
+            if (blocked == null)
+            {
+                try { io!.SetOutput(ch, next); }
+                catch (Exception ex) { blocked = $"{ex.GetType().Name}: {ex.Message}"; }
+            }
+
+            if (blocked != null)
+            {
+                _log?.Invoke($"[VV] {OutputLabel(o)} (DO ch{ch}) {(next ? "ON" : "OFF")} 실패 — {blocked}. " +
+                             "밸브는 움직이지 않았습니다.");
+                return;
+            }
 
             switch (o)
             {

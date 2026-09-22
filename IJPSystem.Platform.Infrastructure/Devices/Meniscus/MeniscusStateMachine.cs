@@ -15,7 +15,10 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         private readonly DmdConfig _cfg;
         private CancellationTokenSource? _cts;
         private Task? _readLoop;
-        private bool _probed;   // 읽기 실패 진단은 연결당 한 번만(폴링마다 훑으면 포트를 붙잡는다)
+        private bool _probed;        // 읽기 실패 진단은 연결당 한 번만(폴링마다 훑으면 포트를 붙잡는다)
+        private bool  _writeProbed;          // 쓰기 검증도 연결당 한 번만 — 쓰기이므로 더더욱
+        private bool? _writeAddrVerified;    // null=안 해봄 / true=주소를 검사하는 장비 / false=아무 주소나 받음
+        private string _writeProbeNote = ""; // 검증에 쓴 방법과 결과(로그에 근거를 남긴다)
 
         public DmdState State { get; } = new DmdState();
 
@@ -77,7 +80,8 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                 {
                     try
                     {
-                        State.Pressure = _client.ReadPressure();
+                        State.Pressure    = _client.ReadPressure();
+                        State.RawPressure = _client.LastRawPressure;
                         // RUN 상태도 같이 읽는다(주소 50). 화면 램프가 명령이 아니라 실물을
                         // 비추게 하려면 폴링이 이 값을 들고 와야 한다.
                         try { State.Running = _client.ReadRunning(); } catch { /* 압력 읽기는 살린다 */ }
@@ -133,6 +137,9 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
             try { _client.WritePressureSetpoint(pressure); }
             catch (Exception ex) { Fault(Explain("압력 설정", _cfg.PressureSetAddress, ex)); return false; }
+
+            // SV 를 래치할 틈을 준다 — 랩뷰는 두 쓰기가 다른 루프 반복이라 자연히 벌어져 있다.
+            if (_cfg.WriteGapMs > 0) Thread.Sleep(_cfg.WriteGapMs);
 
             try { _client.WriteControl(true); }
             catch (Exception ex) { Fault(Explain("RUN", _cfg.ControlAddress, ex)); return false; }
@@ -196,7 +203,23 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
             if (!running)
             {
-                Fault(DescribeStop(pressure, _cfg.ToRaw(pressure), rawRun, rawErr, _cfg));
+                // 쓰기 주소를 믿어도 되는 장비인지 <b>연결당 한 번</b> 가리고, 그 결과를 기억한다.
+                // 기억하지 않으면 두 번째 실패부터 다시 "갈래가 둘" 이라고 말해, 이미 지워진
+                // 갈래를 현장에서 또 뒤지게 된다(2026-09-22).
+                if (_cfg.WriteProbeAddress != 0 && !_writeProbed)
+                {
+                    _writeProbed = true;
+                    try
+                    {
+                        string r = _client.ProbeWriteValidation(_cfg.WriteProbeAddress);
+                        _writeAddrVerified = r.StartsWith("거절");
+                        _writeProbeNote    = $"없는 주소 {_cfg.WriteProbeAddress} 에 0 쓰기 → {r}";
+                    }
+                    catch { /* 진단 실패가 판정을 막지 않는다 */ }
+                }
+
+                Fault(DescribeStop(pressure, _cfg.ToRaw(pressure), rawRun, rawErr, _cfg,
+                                   _writeAddrVerified, _writeProbeNote));
                 return;
             }
 
@@ -256,20 +279,44 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// <para>그래서 단정하지 않고, 에러가 아닌 채로 STOP 인 경우에 실제로 남는 원인만 적는다.
         /// 원시값을 같이 남긴다 — 원격으로 로그만 받아 볼 때 판단 근거가 이것뿐이다.</para>
         /// </summary>
+        /// <param name="writeVerified">
+        /// 쓰기 주소를 믿어도 되는 장비인가. null 이면 아직 안 가렸다는 뜻이고, 그때만 갈래를 둘 다 적는다.
+        /// 가려진 뒤에도 둘 다 적으면 이미 지워진 갈래를 현장에서 또 뒤진다.
+        /// </param>
         public static string DescribeStop(double wroteKpa, ushort rawWrote, ushort rawRun,
-                                          ushort rawErr, DmdConfig cfg)
+                                          ushort rawErr, DmdConfig cfg,
+                                          bool? writeVerified = null, string probeNote = "")
         {
             string wrote = $"{wroteKpa * 1000:F1}Pa";
             string raw   = $"[쓰기 {cfg.PressureSetAddress}번={rawWrote}, {cfg.ControlAddress}번=1 · " +
                            $"되읽기 {cfg.RunStateAddress}번={rawRun}(RUN상태), {cfg.ErrorStateAddress}번={rawErr}(에러)]";
 
-            return $"목표압력 {wrote} 과 RUN 을 보냈지만 장비는 STOP 입니다(에러도 아닙니다). {raw} " +
-                   "통신·주소는 정상입니다. 확인할 것은 셋입니다 — " +
-                   "① 목표값이 장비 설정 범위 안입니까(기본 메니스커스는 1,600Pa 이고 조정 단위는 100Pa 입니다. " +
-                   "수십 Pa 는 하한 미만일 수 있습니다) " +
-                   "② 진공원·에어 공급이 들어와 있습니까 " +
-                   "③ 장비 전면에 인터록·알람 표시가 있습니까. " +
-                   "SV 는 write-only 라 들어갔는지 되읽어 확인할 수 없습니다.";
+            string head = $"목표압력 {wrote} 과 RUN 을 보냈지만 장비는 STOP 입니다(에러도 아닙니다). {raw} " +
+                          "읽기는 정상입니다 — PV 가 움직인다면 51번 주소와 스케일은 맞는 것입니다. ";
+            string note = string.IsNullOrEmpty(probeNote) ? "" : $" [쓰기검증] {probeNote}.";
+
+            // 쓰기 주소가 실재함이 확인됐다 — 명령은 닿고 있으므로 장비가 거부하는 것이다.
+            if (writeVerified == true)
+                return head +
+                       "쓰기 주소도 검증됐습니다: 이 장비는 없는 주소를 거절하므로, " +
+                       $"{cfg.ControlAddress}번·{cfg.PressureSetAddress}번이 받아들여졌다는 것은 그 둘이 실재한다는 뜻입니다. " +
+                       "★통신·주소는 전부 정상이고 명령은 장비에 닿고 있습니다 — 장비가 RUN 을 거부하는 조건을 보세요: " +
+                       "진공원·펌프가 돌고 있습니까(레귤레이터는 조절할 공급이 없으면 RUN 을 안 받습니다), " +
+                       "전면에 인터록·알람이 있습니까, 목표값이 허용 범위 안입니까." + note;
+
+            // 아무 주소나 받는 장비다 — 응답은 증거가 못 된다.
+            if (writeVerified == false)
+                return head +
+                       "★이 장비는 <b>없는 주소에도 정상 응답</b>합니다 — FC06 응답은 아무 증거도 아닙니다. " +
+                       $"{cfg.ControlAddress}번이 정말 RUN 인지부터 다시 확인해야 합니다(랩뷰 쓰기 블록의 주소 상수 또는 장비 매뉴얼)." + note;
+
+            return head +
+                   "남은 갈래는 둘입니다 — " +
+                   "① 장비가 RUN 을 받을 조건이 아니다: 전면 인터록·알람, 공급 압력, 허용 범위 밖의 목표값. " +
+                   $"② 쓰기 주소 {cfg.ControlAddress}번이 이 장비의 RUN 이 아니다. " +
+                   "★쓰기 쪽은 응답만으로 확인되지 않습니다 — SV도 RUN도 write-only 라 되읽을 수 없고, " +
+                   "FC06 은 주소가 틀려도 정상 응답할 수 있습니다. " +
+                   "MeniscusConfig.json 의 WriteProbeAddress 에 '없는 것으로 확인된 주소'를 적으면 이 갈래를 가릅니다.";
         }
 
         /// <summary>

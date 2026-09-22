@@ -135,6 +135,30 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             }
         }
 
+        /// <summary>
+        /// <b>쓰기 응답을 믿어도 되는 장비인지</b>를 가린다. 없는 주소에 0 을 한 번 써 보고
+        /// 장비가 거절하는지 본다.
+        ///
+        /// <para>왜 필요한가: 우리는 RUN(0번)·SV(1번)이 write-only 라 되읽을 수 없어,
+        /// "FC06 이 정상 응답했다" 만으로 "명령이 들어갔다" 고 믿어 왔다. 그런데 <b>없는 주소에
+        /// 써도 정상 응답하는 장비가 있다</b>. 그러면 그 믿음은 근거가 없다.
+        /// 10호기가 정확히 그 상태였다 — 읽기는 전부 검증됐는데(PV 가 움직인다) RUN 만 안 걸리고,
+        /// 쓰기가 실제로 닿았는지 확인할 길이 없었다(2026-09-22).</para>
+        ///
+        /// <para>거절하면(Illegal Data Address) 이 장비는 주소를 검사하는 장비이므로,
+        /// 0번이 받아들여졌다는 사실이 <b>0번이 실재하는 쓰기 레지스터</b>라는 증거가 된다
+        /// → 원인은 장비 조건 쪽. 받아들이면 0번이 RUN 이라는 증거가 없는 것이다.</para>
+        ///
+        /// <para>★쓰는 값은 0 이고, 대상은 <b>읽기 스캔에서 없는 것으로 확인된 주소</b>여야 한다.
+        /// 설정(<c>WriteProbeAddress</c>)이 0 이면 하지 않는다 — 기본값은 하지 않는 것이다.</para>
+        /// </summary>
+        public string ProbeWriteValidation(ushort probeAddress)
+        {
+            try { WriteSingle(probeAddress, 0); return "받아들임"; }
+            catch (SlaveException se)  { return $"거절(예외{se.SlaveExceptionCode})"; }
+            catch (Exception ex)       { return ex.GetType().Name; }
+        }
+
         /// <summary>단일 레지스터 쓰기 (FC06).</summary>
         public void WriteSingle(ushort address, ushort value)
         {
@@ -145,10 +169,20 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             }
         }
 
+        /// <summary>
+        /// 마지막으로 읽은 PV 의 <b>원시 레지스터 값</b>.
+        ///
+        /// <para>스케일을 거친 표시값만으로는 "장비가 0 을 주는 것"과 "스케일이 작아 0 으로 보이는 것"을
+        /// 가를 수 없다. 10호기에서 PV 가 계속 0.0Pa 이었는데 그게 어느 쪽인지 알 길이 없었다
+        /// (2026-09-22). 스케일이 미확정인 동안에는 원시값이 유일하게 믿을 수 있는 숫자다.</para>
+        /// </summary>
+        public ushort LastRawPressure { get; private set; }
+
         /// <summary>메니스커스 압력 읽기 → 스케일 적용(kPa 등).</summary>
         public double ReadPressure()
         {
             ushort[] regs = ReadHolding(_cfg.PressureReadAddress, 1);
+            LastRawPressure = regs[0];
             return _cfg.ToPressure(regs[0]);
         }
 
