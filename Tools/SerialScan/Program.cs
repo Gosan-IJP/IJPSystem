@@ -55,6 +55,10 @@ if (Has("--help") || Has("-h"))
         찾은 장치에서 '살아 있는 주소'를 훑으려면 (포트·보레이트·UnitId 를 하나로 고정):
           SerialScan --ports COM10 --bauds 115200 --units 3 --sweep 0-1000
 
+        그 주소가 '무슨 뜻인지' 알아내려면 — 지켜보다가 바뀌는 것만 찍는다.
+        장비에서 압력을 걸거나 전면에서 값을 올리면 그 주소가 드러난다:
+          SerialScan --ports COM8 --bauds 115200 --units 3 --watch 0-200
+
         조합 하나에 timeout 만큼 걸린다. 포트 3개 × 보레이트 4개 × UnitId 4개 = 48회 ≈ 15초.
         범위를 좁힐수록 빠르다.
         """);
@@ -90,6 +94,18 @@ if (ports.Length == 0)
 // 장치가 붙어 있으면 없는 주소도 즉시 예외로 대답하므로(타임아웃 대기 없음) 수백 개를
 // 몇 초에 훑는다. 2026-09-07 11호기 DMD: COM10/115200/UnitId3 은 확정됐는데
 // PressureReadAddress 가 placeholder(0) 라 Illegal Data Address 로 막혀 있었다.
+// ── 값이 바뀌는 주소 지켜보기 ───────────────────────────────────────────
+// 훑기는 "어느 주소가 살아 있나"까지만 답한다. 그 주소가 <b>무슨 뜻인지</b>는 말해 주지 않는다.
+// 장비 쪽에서 무언가를 바꿨을 때(압력이 걸린다, RUN 이 돈다, 전면에서 값을 올린다) 어느 주소가
+// 따라 움직이는지 보면 그때 확정된다. 10호기 DMD 가 FC06 을 받아 놓고 아무것도 반영하지 않아
+// 맵 자체를 의심해야 했다(2026-09-21) — 그때 필요한 것이 이것이었다.
+string? watch = Arg("--watch");
+if (watch != null)
+{
+    RunWatch(ports.FirstOrDefault() ?? "", bauds.FirstOrDefault(), units.FirstOrDefault(), watch, timeout);
+    return;
+}
+
 string? sweep = Arg("--sweep");
 if (sweep != null)
 {
@@ -328,6 +344,118 @@ static void RunSweep(string port, int baud, byte unit, string range, int timeout
     Console.WriteLine(new string('─', 72));
     Console.WriteLine("값이 나온 주소를 Config 의 PressureReadAddress 등에 적으세요.");
     Console.WriteLine("어느 주소가 '압력'인지는 실제 압력계와 비교해서 정합니다.");
+}
+
+/// <summary>
+/// 읽을 수 있는 주소를 한 번 훑어 기준값을 잡고, 그 뒤 <b>값이 바뀐 것만</b> 찍는다.
+/// 쓰기는 하지 않는다.
+///
+/// <para>훑기(--sweep)는 "어느 주소가 살아 있나"까지만 답한다. 그 주소가 무슨 뜻인지는
+/// 장비 쪽에서 무언가 바꿨을 때 무엇이 따라 움직이는지 봐야 안다.</para>
+/// </summary>
+static void RunWatch(string port, int baud, byte unit, string range, int timeout)
+{
+    if (port.Length == 0 || baud <= 0 || unit == 0)
+    {
+        Console.WriteLine("--watch 는 포트·보레이트·UnitId 를 하나씩 정해야 합니다.");
+        Console.WriteLine("  예: SerialScan --ports COM8 --bauds 115200 --units 3 --watch 0-200");
+        return;
+    }
+
+    int lo, hi;
+    int dash = range.IndexOf('-');
+    if (dash > 0)
+    {
+        if (!TryParseAddr(range[..dash], out lo)
+            || !TryParseAddr(range[(dash + 1)..], out hi) || hi < lo)
+        {
+            Console.WriteLine($"--watch 값 '{range}' 을 읽지 못했습니다. 예: --watch 0-200");
+            return;
+        }
+    }
+    else if (TryParseAddr(range, out lo)) { hi = lo + 200; }
+    else
+    {
+        Console.WriteLine($"--watch 값 '{range}' 을 읽지 못했습니다. 예: --watch 0-200");
+        return;
+    }
+
+    SerialPort sp;
+    try
+    {
+        sp = new SerialPort(port, baud, Parity.None, 8, StopBits.One)
+        {
+            ReadTimeout = timeout,
+            WriteTimeout = timeout,
+        };
+        sp.Open();
+    }
+    catch (UnauthorizedAccessException)
+    {
+        Console.WriteLine($"{port} 점유 중 — IJPSystem 앱을 닫고 다시 실행하세요.");
+        return;
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"{port} 열기 실패: {ex.GetType().Name}: {ex.Message}");
+        return;
+    }
+
+    bool stop = false;
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
+
+    using (sp)
+    {
+        var master = new ModbusFactory().CreateRtuMaster(sp);
+
+        Console.WriteLine($"지켜보기 : {port} @ {baud} · UnitId {unit} · 0x{lo:X}~0x{hi:X}");
+        Console.WriteLine("읽기 전용입니다. 아무것도 쓰지 않습니다.");
+        Console.WriteLine(new string('─', 72));
+
+        // ① 기준 잡기 — 대답하는 주소만 추린다. 없는 주소까지 계속 두드리면 한 바퀴가 느려져
+        //    정작 "바뀌는 순간"을 놓친다.
+        var last = new Dictionary<int, ushort>();
+        for (int a = lo; a <= hi; a++)
+        {
+            try { last[a] = master.ReadHoldingRegisters(unit, (ushort)a, 1)[0]; }
+            catch (SlaveException) { }
+            catch (Exception) { }
+        }
+
+        if (last.Count == 0)
+        {
+            Console.WriteLine("읽을 수 있는 주소가 없습니다 — 포트·UnitId 를 먼저 확인하세요.");
+            return;
+        }
+
+        Console.WriteLine($"기준값 ({last.Count}개):");
+        foreach (var kv in last.OrderBy(k => k.Key))
+            Console.WriteLine($"  0x{kv.Key:X4} ({kv.Key,5}) = {kv.Value}");
+
+        Console.WriteLine(new string('─', 72));
+        Console.WriteLine("이제 장비 쪽에서 값을 바꿔 보세요 (압력 인가 · 전면 조작 · RUN).");
+        Console.WriteLine("바뀐 주소만 찍힙니다. Ctrl+C 로 종료.");
+        Console.WriteLine();
+
+        var keys = last.Keys.OrderBy(k => k).ToArray();
+        while (!stop)
+        {
+            foreach (int a in keys)
+            {
+                if (stop) break;
+                ushort v;
+                try { v = master.ReadHoldingRegisters(unit, (ushort)a, 1)[0]; }
+                catch (Exception) { continue; }
+
+                if (v == last[a]) continue;
+                Console.WriteLine($"  {DateTime.Now:HH:mm:ss.fff}  0x{a:X4} ({a,5})  {last[a],6} → {v,-6}");
+                last[a] = v;
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("종료했습니다.");
+    }
 }
 
 static bool TryParseAddr(string s, out int value)

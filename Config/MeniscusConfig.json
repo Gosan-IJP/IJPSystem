@@ -2,18 +2,22 @@
   "_comment1": "메니스커스 압력 컨트롤러(DMD) — Modbus RTU / RS-485(Non-Echo). 패턴 인쇄 화면의 압력 표시·설정과 VV 패널의 MPC AL 램프가 이 값을 쓴다.",
   "_comment2": "★붙일지 말지는 여기가 아니라 AppConfig.json 의 DriverMode.Meniscus 가 정한다 (Virtual | Dmd). 이 파일은 '어떻게 붙을지'만 담는다.",
 
-  "_map1": "★레지스터 맵 — 랩뷰 'DMD Control and State.vi' 에서 확인(2026-09-08). 그전까지는 전부 placeholder 추측이었다.",
-  "_map2": "읽기 (FC03/04, read-only)   50 = RUN/STOP 상태(1/0) · 51 = PV 현재압력 · 52 = SV 되읽기",
+  "_map1": "★레지스터 맵 — 0호기 랩뷰(Mizar Operation SW) 분석으로 확정(2026-09-21). 그전 11호기 'DMD Control and State.vi' 판독(2026-09-08)에서 52번의 의미가 틀려 있었다.",
+  "_map2": "읽기 (FC03/04, read-only)   50 = RUN/STOP 상태(1/0) · 51 = PV 현재압력 · 52 = <b>에러 상태</b>(에러=1/정상=0)",
   "_map3": "쓰기 (FC06, write-only)      0 = RUN/STOP 명령(1/0) · 1 = SV 목표압력",
   "_map4": "★★읽기 주소와 쓰기 주소가 다르고, <b>쓰기 주소 0·1 은 write-only</b> 다. 읽으면 Illegal Data Address 가 난다. 그래서 2026-09-07 에 0~1000 을 전부 훑고도 50·51·52 만 나왔다 — 읽기로 훑는 스캐너에는 write-only 레지스터가 <b>원리적으로 안 보인다</b>. 스윕 결과가 비었다고 '주소가 없다' 고 결론내면 안 되는 이유다.",
-  "_map5": "★쓴 값의 확인은 52번(SV 되읽기)으로만 가능하다. 쓰기 주소 1 을 되읽으면 예외가 난다. 마찬가지로 'RUN 명령을 넣었다'와 '실제로 돌고 있다'는 다른 이야기라, 상태는 50번을 봐야 한다.",
+  "_map5": "★★52번은 <b>SV 되읽기가 아니다</b>. 2026-09-08 에 그렇게 적고 [Set Value] 의 확인 근거로 삼았는데, 0호기 분석에서 에러 상태로 확인됐다. 'SV 영역은 Write-Only — 장비에서 현재 SV 를 읽어올 수 없다'. 그래서 10호기에서 52=0(에러 없음)을 'SV 가 안 들어갔다' 로 읽고 LOCAL/REMOTE 를 뒤졌다(2026-09-21). <b>쓴 SV 는 확인할 길이 없으니 SW 가 기억한다</b> — 장비 전원 재투입 뒤에도 다시 써야 한다. 'RUN 명령을 넣었다'와 '실제로 돌고 있다'가 다른 것은 그대로라, 상태는 50번을 본다.",
+  "_map6": "★에러 조건 — SV 를 넣고 RUN 인 상태에서 <b>15초 안에 목표에 도달하지 못하면</b> 장비가 에러(52=1)를 세우고 운전을 멈춘다. 해제는 <b>RUN 재전송</b>, 즉 [Set Value] 를 다시 누르는 것이다. 앱은 12초에 먼저 경고한다.",
 
   "_scale1": "★장비 레지스터는 0.1Pa 단위다(PV 는 실제값의 10배로 오고, SV 도 10배로 써 넣는다). 클라이언트 바깥 규약이 kPa 이므로 PressureScale 은 0.1Pa→kPa 인 <b>0.0001</b> 이다.",
   "_scale2": "예전 값 0.1 은 결과를 1000배로 부풀렸다 — raw 138(=13.8Pa)이 화면에 13,800Pa 로 떴다(2026-09-08 11호기). 화면 Pa = raw × PressureScale × 1000 이라는 것을 기억할 것(클라이언트가 kPa 를 돌려주고 화면이 Pa 로 바꾼다).",
+  "_scale3": "★★미해결 — 0호기 랩뷰 분석은 <b>음압 모델 1Pa/LSB</b>(양압일 때만 ×10)라고 적는다. 그 말이 맞으면 스케일은 0.001 이고 지금 값은 <b>10배 틀린 것</b>이다. 위 0.0001 은 11호기 실측(raw 138 = 13.8Pa)에서 나온 값이라, 호기·모델에 따라 다를 가능성이 크다. <b>10호기에서는 아직 실측하지 않았다</b>(2026-09-21 기준 PV 가 계속 0 이라 대조할 값이 없었다).",
+  "_scale4": "★확인 방법 — 잉크를 채우고 실제 압력계와 PV 표시를 대조한다. 그 전에 큰 값을 쓰지 말 것: 기본 메니스커스 1,600Pa 를 넣을 때 스케일이 10배 틀리면 raw 16000(=16,000Pa)이 나가고, 과도한 음압은 잉크 충전부터 다시 해야 한다. <b>작은 값부터</b> 올릴 것(raw 100 이면 어느 해석이든 10~100Pa 라 안전하다).",
 
   "_seq": "사용 순서 (랩뷰와 동일) — ① 연결 ② SV 목표압력 쓰기(주소 1) + RUN(주소 0 = 1) ③ PV 주기 폴링(주소 51)으로 감시 ④ 종료 시 STOP(주소 0 = 0).",
 
-  "_comment4": "★COM 포트와 UnitId 는 호기마다 다르다 — 옮겨 적지 말고 반드시 확인할 것. 아래 값은 <b>10호기 실측</b>(2026-09-11 SerialScan: COM8 · 115200 · UnitId 1). 11호기는 COM10 · UnitId 3 이라 MeniscusConfig_11호기.json 사본에 따로 둔다. 11호기 값을 10호기에 그대로 쓰면 'Could not find file COM10' 또는 'Read 실패: timed out' 이 난다(2026-09-11).",
+  "_comment4": "★COM 포트와 UnitId 는 호기마다 다르다 — 옮겨 적지 말고 반드시 확인할 것. 아래 값은 <b>10호기 실측</b>(2026-09-21 SerialScan: COM8 · 115200 · UnitId <b>3</b>). 11호기는 COM10 · UnitId 3 이라 MeniscusConfig_11호기.json 사본에 따로 둔다. 11호기 값을 10호기에 그대로 쓰면 'Could not find file COM10' 또는 'Read 실패: timed out' 이 난다(2026-09-11).",
+  "_comment4d": "★UnitId 는 2026-09-11 에 1 로 적었으나 <b>틀렸다</b> — 그날 기록을 옮기며 포트만 확인하고 UnitId 는 넘겨짚은 것으로 보인다. 2026-09-21 재스캔에서 COM8 은 UnitId <b>3</b> 에서만 대답했고 1·2 는 침묵했다. 그 사이 로그에는 '압력 읽기 실패 — 응답 없음(timeout)' 만 찍혔다. 무응답(timeout)은 회선/UnitId 문제이고 주소 문제라면 '예외2' 가 난다 — 둘을 섞지 말 것. 참고로 UnitId 1·2 가 둘 다 대답하는 포트는 iCore 조명이다(10호기 iCore = COM7).",
   "_comment4a": "★★두 호기 모두 COM6 은 'Intel(R) Active Management Technology - SOL' — 메인보드가 만드는 가상 포트다. 포트가 열리므로 로그에 'DMD 연결됨' 이 찍히고 바로 'Read 실패: timed out' 이 난다. 옛 기록의 '9호기 랩뷰=COM6' 은 틀렸다. 배선/레지스터를 의심하기 전에 장치 관리자에서 그 COM 이 무엇인지부터 볼 것.",
   "_comment4c": "★'DMD 연결됨' 은 포트가 열렸다는 뜻뿐이다 — 장치가 대답한다는 증거가 아니다. 추측으로 포트·UnitId 를 바꿔 가며 재시작하지 말고 SerialScan 을 한 번 돌릴 것. DMD 는 주소 0 이 쓰기 전용이라 스캔 결과가 'Modbus 예외: 2' 로 나오는 것이 정상이다. 같은 USB 시리얼 중 UnitId 1·2 가 둘 다 대답하는 포트는 iCore 조명이다.",
   "_comment4b": "★포트 찾기: Tools\\SerialScan (self-contained, .NET 설치 불필요). 앱을 닫고 'SerialScan.exe --ports COM8,COM9,COM10'. 'Modbus 예외' 로 나와도 성공이다 — 장치는 있고 주소만 다르다는 뜻이다.",
@@ -28,14 +32,14 @@
   "StopBits": 1,
   "TimeoutMs": 1000,
 
-  "UnitId": 1,
+  "UnitId": 3,
 
   "PressureReadAddress": 51,
   "PressureSetAddress": 1,
   "ControlAddress": 0,
 
   "RunStateAddress": 50,
-  "SetpointReadAddress": 52,
+  "ErrorStateAddress": 52,
 
   "PressureScale": 0.0001,
   "PressureOffset": 0.0

@@ -40,6 +40,18 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// (2026-09-08 11호기에서 실제로 RUN 명령이 먹지 않았다).</para>
         /// </summary>
         public bool Running { get; set; }
+
+        /// <summary>
+        /// 장비가 세운 에러(주소 52). 통신 실패(<see cref="HasError"/>)와 <b>다른 것</b>이다 —
+        /// 통신은 멀쩡한데 장비가 압력을 못 만든 상태다. 해제는 RUN 재전송([Set Value]).
+        /// </summary>
+        public bool DeviceAlarm { get; set; }
+
+        /// <summary>
+        /// 마지막으로 쓴 목표압력[kPa]. SV 는 write-only 라 장비에서 되읽을 수 없어
+        /// <b>여기서 기억한다</b>. 재연결·장비 전원 재투입 뒤에는 이 값을 다시 써야 한다.
+        /// </summary>
+        public double? LastSetpoint { get; set; }
     }
 
     /// <summary>
@@ -68,14 +80,22 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// <summary>Modbus 슬레이브(Unit) ID. (Write Unit ID.vi 대응)</summary>
         public byte UnitId { get; set; } = 1;
 
-        // --- 레지스터 맵 (랩뷰 DMD Control and State.vi 에서 확인, 2026-09-08) ---
+        // --- 레지스터 맵 ---
         //
         // ★읽기와 쓰기가 <b>다른 주소</b>다. 그리고 쓰기 주소 0·1 은 <b>write-only</b> 라
         //   읽으면 Illegal Data Address 가 난다 — 읽기로 훑는 스캐너에는 아예 안 보인다.
         //   0~1000 을 다 훑고도 50·51·52 만 나왔던 이유가 이것이다(2026-09-07).
         //
-        //   읽기(FC03/04)  50 = RUN/STOP 상태, 51 = PV 현재압력, 52 = SV 되읽기
+        //   읽기(FC03/04)  50 = RUN/STOP 상태, 51 = PV 현재압력, 52 = <b>에러 상태</b>
         //   쓰기(FC06)      0 = RUN/STOP 명령,  1 = SV 목표압력
+        //
+        // ★★52 는 <b>SV 되읽기가 아니다</b>. 2026-09-08 에 그렇게 적어 두고 [Set Value] 의
+        //   확인 근거로 삼았는데, 0호기 랩뷰(Mizar Operation SW) 분석에서 <b>에러 상태</b>
+        //   (에러=1/정상=0)로 확인됐다(2026-09-21). 그 문서는 "SV 영역은 Write-Only —
+        //   장비에서 현재 SV 를 읽어올 수 없다" 고 못을 박는다.
+        //   그동안 10호기에서 52=0 을 "SV 가 안 들어갔다" 로 읽어 LOCAL/REMOTE 를 뒤졌지만,
+        //   52=0 은 <b>에러 없음</b>이라는 뜻이었다. 되읽기는 원리적으로 불가능하므로
+        //   마지막으로 쓴 SV 는 <b>SW 가 기억해야 한다</b>(장비 전원 재투입 뒤에도 다시 써야 한다).
 
         /// <summary>
         /// true 면 읽기를 입력 레지스터(FC04)로 한다. false(기본)면 홀딩(FC03)으로 읽고,
@@ -85,15 +105,33 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
         /// <summary>현재 압력(PV) 읽기 주소. 읽기 전용.</summary>
         public ushort PressureReadAddress { get; set; } = 51;
-        /// <summary>목표 압력(SV) 쓰기 주소. <b>쓰기 전용</b> — 되읽으려면 <see cref="SetpointReadAddress"/>.</summary>
+        /// <summary>목표 압력(SV) 쓰기 주소. <b>쓰기 전용 — 되읽을 수 없다.</b></summary>
         public ushort PressureSetAddress { get; set; } = 1;
         /// <summary>RUN/STOP 명령 주소(1=RUN, 0=STOP). <b>쓰기 전용</b>.</summary>
         public ushort ControlAddress { get; set; } = 0;
 
         /// <summary>RUN/STOP <b>상태</b> 읽기 주소(1=RUN, 0=STOP). 명령을 넣었다고 도는 것은 아니다.</summary>
         public ushort RunStateAddress { get; set; } = 50;
-        /// <summary>SV 되읽기 주소. 쓴 목표값이 실제로 들어갔는지 확인하는 유일한 길이다.</summary>
-        public ushort SetpointReadAddress { get; set; } = 52;
+
+        /// <summary>
+        /// 에러 상태 읽기 주소(에러=1, 정상=0).
+        ///
+        /// <para>장비는 RUN 중 <b>15초 안에 SV 에 도달하지 못하면</b> 에러를 세우고 운전을 멈춘다.
+        /// 해제는 <b>RUN 을 다시 보내는 것</b>이다(0호기 랩뷰 분석, 2026-09-21).</para>
+        /// </summary>
+        public ushort ErrorStateAddress { get; set; } = 52;
+
+        /// <summary>
+        /// 옛 이름. 현장 <c>MeniscusConfig.json</c> 에 <c>SetpointReadAddress</c> 로 적혀 있어
+        /// 그대로 읽히게 둔다 — 주소값(52)은 같고 <b>의미만</b> 바뀌었다.
+        /// 새 파일에는 <see cref="ErrorStateAddress"/> 로 적을 것.
+        /// </summary>
+        [Obsolete("52 는 SV 되읽기가 아니라 에러 상태다. ErrorStateAddress 를 쓸 것.")]
+        public ushort SetpointReadAddress
+        {
+            get => ErrorStateAddress;
+            set => ErrorStateAddress = value;
+        }
 
         /// <summary>
         /// 레지스터 정수 → 압력[kPa]. 클라이언트 바깥 규약이 kPa 이므로 여기서 kPa 로 맞춘다.

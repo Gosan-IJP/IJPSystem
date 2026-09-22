@@ -121,17 +121,32 @@ namespace IJPSystem.Platform.HMI
                     $"DriverMode IO={appSettings.DriverMode.IO}, Motion={appSettings.DriverMode.Motion}, " +
                     $"Vision={appSettings.DriverMode.Vision}, Head={appSettings.DriverMode.Head}");
 
-                var ioDriver = await splashVM.RunStepAsync(
-                    "I/O Driver", $"{appSettings.DriverMode.IO} I/O 드라이버 연결",
-                    InitializeIODriver);
-
+                // ── 드라이버 연결 ─────────────────────────────────────────────
+                // ★각 단계가 <b>실제로 Connect() 까지</b> 한다. 예전에는 여기서 객체만 만들고
+                //   연결은 뒤의 Machine Setup 이 몰아서 했다. 그래서 모터가 아예 분리돼 있어도
+                //   "Motion Driver ✓" 가 먼저 찍히고 6초 뒤 Machine Setup 에서 멈췄다 —
+                //   화면의 초록은 "연결됐다"로 읽히는데 사실이 아니었다(2026-09-21 10호기).
+                //   이제 초록 ✓ 는 연결됨, 노랑 ! 는 미연결이며, 어디서 막혔는지 화면만 봐도 된다.
+                //
+                // ★순서 제약: Motion → IO. 코미조아 등 공유 EtherCAT 구성에서는 모션이 먼저
+                //   마스터를 enumerate 해야 IO 가 그 위에 붙는다. 그래서 표시 순서도 모션이 먼저다
+                //   (예전 화면은 I/O 가 위였지만 그때는 여기서 연결을 안 했으므로 순서가 무의미했다).
                 var motionDriver = await splashVM.RunStepAsync(
                     "Motion Driver", $"{appSettings.DriverMode.Motion} Motion 드라이버 연결",
-                    InitializeMotionDriver);
+                    () => { var d = InitializeMotionDriver(); d.Connect(); return d; },
+                    report: d => LinkStep(d.IsConnected, appSettings.DriverMode.Motion, "모션 컨트롤러"));
 
+                var ioDriver = await splashVM.RunStepAsync(
+                    "I/O Driver", $"{appSettings.DriverMode.IO} I/O 드라이버 연결",
+                    () => { var d = InitializeIODriver(); d.Connect(); return d; },
+                    report: d => LinkStep(d.IsConnected, appSettings.DriverMode.IO, "I/O 보드"));
+
+                // 비전은 카메라가 여러 대라 "붙었다/안 붙었다"가 아니라 <b>몇 대 중 몇 대</b>다.
+                // 실제로 GV 는 붙고 DW 만 실패했는데도 초록이었다 — 대수를 같이 보여준다.
                 var visionDriver = await splashVM.RunStepAsync(
                     "Vision Driver", $"{appSettings.DriverMode.Vision} Vision 드라이버 연결",
-                    InitializeVisionDriver);
+                    () => { var d = InitializeVisionDriver(); d.Connect(); return d; },
+                    report: d => CameraStep(d, appSettings.DriverMode.Vision));
 
                 // ★헤드(Print Head)는 스플래시 단계가 아니다 — 여기서 물어봐야 답이 정해져 있다.
                 //
@@ -146,7 +161,7 @@ namespace IJPSystem.Platform.HMI
                 //   위의 [Config] 부팅 로그에 이미 남으므로 가상 여부도 로그로 따라갈 수 있다.
 
                 _machine = await splashVM.RunStepAsync(
-                    "Machine Setup", "PulseMachine 초기화 + Motor Config 로드",
+                    "Machine Setup", "PulseMachine 구성 + Motor Config 로드",
                     () => appSettings.MachineType.ToUpper() switch
                     {
                         "PULSE" => CreatePulse(loader, ioDriver, motionDriver, visionDriver),
@@ -198,19 +213,31 @@ namespace IJPSystem.Platform.HMI
             base.OnExit(e);
         }
 
-        private IMachine CreateMachine()
-        {
-            var loader = new ConfigLoader();
-            var appSettings = loader.LoadAppSettings(GetConfigPath("AppConfig.json"));
-            var ioDriver     = InitializeIODriver();
-            var motionDriver = InitializeMotionDriver();
-            var visionDriver = InitializeVisionDriver();
+        /// <summary>
+        /// 드라이버 연결 단계의 표시 상태. 붙었으면 ✓, 못 붙었으면 <b>노랑 !</b> 다.
+        ///
+        /// <para>✗(Failed)로 두지 않는 이유: 기동을 막지 않기 때문이다. 모터를 떼고 비전만
+        /// 시험하는 식으로 일부만 붙인 채 쓰는 일이 실제로 있다. 다만 "안 붙었다"는 사실은
+        /// 반드시 화면에 남아야 한다 — 초록으로 덮으면 뒤에서 멈췄을 때 원인을 못 찾는다.</para>
+        /// </summary>
+        private static (InitStepStatus Status, string Description) LinkStep(bool connected, string mode, string what)
+            => connected
+                ? (InitStepStatus.Done,    $"{mode} — {what} 연결됨")
+                : (InitStepStatus.Warning, $"{mode} — {what} 미연결 (C:\\Logs 확인)");
 
-            return appSettings.MachineType.ToUpper() switch
-            {
-                "PULSE" => CreatePulse(loader, ioDriver, motionDriver, visionDriver),
-                _ => throw new NotSupportedException($"Unsupported: {appSettings.MachineType}")
-            };
+        /// <summary>비전 단계의 표시 상태 — 카메라는 여러 대라 대수로 말한다.</summary>
+        private static (InitStepStatus Status, string Description) CameraStep(IVisionDriver vision, string mode)
+        {
+            var cams = vision.GetAllStatus();
+            if (cams.Count == 0)
+                return (InitStepStatus.Skipped, $"{mode} — 구성된 카메라 없음");
+
+            int ok = cams.Count(c => c.IsConnected);
+            if (ok == cams.Count)
+                return (InitStepStatus.Done, $"{mode} — 카메라 {ok}/{cams.Count} 연결됨");
+
+            string missing = string.Join(", ", cams.Where(c => !c.IsConnected).Select(c => c.CameraId));
+            return (InitStepStatus.Warning, $"{mode} — 카메라 {ok}/{cams.Count} 연결 (미연결: {missing})");
         }
 
         private IMachine CreatePulse(ConfigLoader loader, IIODriver io, IMotionDriver motion, IVisionDriver vision)
@@ -218,12 +245,13 @@ namespace IJPSystem.Platform.HMI
             var machine = new PulseMachine(io, motion, vision);
             machine.Config = loader.LoadMotionConfig(GetConfigPath(AppConstants.MotorConfigFile))
                              ?? new MotionAxisRoot();
-            machine.Initialize();
+
+            // machine.Initialize() 를 부르지 않는다 — 그 안은 세 드라이버의 Connect() 뿐이고,
+            // 이제 각 스플래시 단계가 제 손으로 연결한다(그래야 ✓ 가 사실이 된다).
+            // 여기서 또 부르면 ComiEcat LoadDevice 가 두 번 돌아 연결이 꼬인다.
             return machine;
         }
 
-        
-        
         /// <summary>AppConfig.json 의 DriverMode 값(대소문자·공백 무시). 미설정 시 Virtual.</summary>
         private static string DriverMode(Func<DriverModeSettings, string> pick)
             => (pick(AppSettingsService.Current?.DriverMode ?? new DriverModeSettings()) ?? "Virtual")

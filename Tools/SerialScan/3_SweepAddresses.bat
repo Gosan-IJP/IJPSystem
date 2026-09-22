@@ -1,5 +1,6 @@
 @echo off
 cd /d "%~dp0"
+call "%~dp0_FindExe.bat" || exit /b 1
 echo.
 echo  Find which register addresses are readable on one device.
 echo  Read-only. Nothing is written.
@@ -17,4 +18,4 @@ set /p RANGE=Range  [%RANGE%] :
 echo.
 echo  -^> %PORT% @ %BAUD% UnitId %UNIT%  addresses %RANGE%
 echo.
-SerialScan.exe --ports %PORT% --bauds %BAUD% --units %UNIT% --sweep %RANGE%
+"%EXE%" --ports %PORT% --bauds %BAUD% --units %UNIT% --sweep %RANGE%

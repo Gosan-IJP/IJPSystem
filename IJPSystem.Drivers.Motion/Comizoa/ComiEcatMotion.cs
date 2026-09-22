@@ -183,18 +183,40 @@ namespace IJPSystem.Drivers.Motion.Comizoa
                 $"재시도={cfg.CommRetryNum}회");
 
             string? ipSuspect = DescribeLocalIpMissing(cfg);
-            if (ipSuspect != null) loadSuspects.Add(ipSuspect);
+            if (ipSuspect != null)
+            {
+                loadSuspects.Add(ipSuspect);
+
+                // 매달리기 <b>전에</b> 남긴다. 모아 둔 의심 사유는 LoadDevice 가 실패로 <b>돌아왔을 때만</b>
+                // 꺼내는데, 붙을 곳이 없으면 애초에 돌아오지 않는다 — 10호기에서 2분 넘게 "응답 없음"
+                // 만 반복하는 동안 정작 원인(로컬 IP 없음)은 한 줄도 안 찍혔다(2026-09-21).
+                // 이건 호출 전에 이미 아는 사실이므로 기다릴 이유가 없다.
+                LoggerService.WriteToFile("WARN", ipSuspect);
+            }
 
             bool loaded;
             int errLoad;
+            bool gaveUp;
             var loadSw = Stopwatch.StartNew();
             using (var beat = new Timer(_ => LoggerService.WriteToFile("WARN",
                        $"[ComiEcat] LoadDevice 응답 없음 {loadSw.Elapsed.TotalSeconds:F0}초 — " +
                        $"모터 NIC 의 IP({cfg.LocalIp})와 컨트롤러({cfg.MasterIp}) 전원·케이블을 확인하세요."),
                    null, 5000, 5000))
             {
-                loaded = ecGn_LoadDevice(out errLoad);
+                loaded = LoadDeviceWithin(cfg.LoadDeviceTimeoutMs, loadSw, out errLoad, out gaveUp);
             }
+
+            if (gaveUp)
+            {
+                // ★라이브러리에 더 묻지 않는다. LoadDevice 가 아직 백그라운드에서 돌고 있어
+                //   GetNumDevices/GetNumNetworks 가 그것과 겹친다. 여기서 바로 미연결로 끝낸다.
+                foreach (string s in loadSuspects) LoggerService.WriteToFile("ERROR", s);
+                throw new InvalidOperationException(
+                    $"LoadDevice 응답 없음 — {cfg.LoadDeviceTimeoutMs / 1000}초까지 기다리고 미연결로 넘어갑니다. " +
+                    $"모터 NIC 의 IP({cfg.LocalIp})와 컨트롤러({cfg.MasterIp}) 전원·케이블을 확인하세요. " +
+                    $"정상인데도 이보다 오래 걸리는 현장이라면 ini 에 LOADDEVICE_TIMEOUT_MS 를 키워 두세요.");
+            }
+
             if (loadSw.ElapsedMilliseconds > 3000)
                 LoggerService.WriteToFile("INFO", $"[ComiEcat] LoadDevice 반환까지 {loadSw.ElapsedMilliseconds}ms");
 
@@ -263,6 +285,57 @@ namespace IJPSystem.Drivers.Motion.Comizoa
         /// <para><b>막지는 않는다</b> — 예외를 던지면 우리가 예상 못한 정상 구성(원격 데몬 등)을
         /// 끊어 버릴 수 있다. 이미 도는 장비를 세우는 쪽이 더 나쁘다. 판단은 로그를 보고 사람이 한다.</para>
         /// </summary>
+        /// <summary>
+        /// <c>ecGn_LoadDevice</c> 를 <paramref name="timeoutMs"/> 안에서만 기다린다.
+        /// 시간이 지나면 <paramref name="gaveUp"/>=true 로 돌아오고 호출은 <b>백그라운드에 남는다</b>.
+        ///
+        /// <para>이 네이티브 호출은 취소할 수 없다. 컨트롤러가 꺼져 있거나 모터 NIC 에 IP 가 없으면
+        /// COMM_RETRY_NUM × RX_TIMEOUT 만큼(실측 2분 이상) 붙잡고 있어, 모터를 떼고 비전만
+        /// 시험하려 해도 스플래시에서 그만큼 기다려야 했다(2026-09-21 10호기).</para>
+        ///
+        /// <para>스레드풀이 아니라 <b>전용 스레드</b>를 쓴다 — 손을 뗀 뒤에도 계속 돌기 때문에
+        /// 풀 스레드를 붙잡아 두면 안 되고, <c>IsBackground</c> 라 앱 종료도 막지 않는다.
+        /// 이벤트는 Dispose 하지 않는다(뒤늦게 끝난 스레드가 Set 하다 죽는다).</para>
+        /// </summary>
+        private static bool LoadDeviceWithin(int timeoutMs, Stopwatch sw, out int errCode, out bool gaveUp)
+        {
+            if (timeoutMs <= 0)                    // 0 이하 = 무제한(예전 동작)
+            {
+                gaveUp = false;
+                return ecGn_LoadDevice(out errCode);
+            }
+
+            bool result = false;
+            int  err    = 0;
+            var  done   = new ManualResetEventSlim(false);
+
+            var worker = new Thread(() =>
+            {
+                try { result = ecGn_LoadDevice(out err); }
+                catch (Exception ex)
+                {
+                    LoggerService.WriteToFile("ERROR", $"[ComiEcat] LoadDevice 예외: {ex.GetType().Name}: {ex.Message}");
+                }
+                finally
+                {
+                    done.Set();
+                    // 포기한 뒤에 끝난 경우 — 이 세션에는 반영하지 않지만, 얼마나 걸렸는지는
+                    // 남겨야 LOADDEVICE_TIMEOUT_MS 를 얼마로 잡을지 판단할 수 있다.
+                    if (sw.ElapsedMilliseconds > timeoutMs)
+                        LoggerService.WriteToFile("INFO",
+                            $"[ComiEcat] (참고) 포기했던 LoadDevice 가 {sw.Elapsed.TotalSeconds:F0}초 만에 " +
+                            $"{result} 로 끝났습니다 — 이 세션에는 반영하지 않습니다.");
+                }
+            })
+            { IsBackground = true, Name = "ComiEcat LoadDevice" };
+
+            worker.Start();
+
+            gaveUp  = !done.Wait(timeoutMs);
+            errCode = gaveUp ? 0 : err;
+            return !gaveUp && result;
+        }
+
         private static string? DescribeLocalIpMissing(ComiEcatConfig cfg)
         {
             if (!cfg.EmbeddedMode || string.IsNullOrWhiteSpace(cfg.LocalIp)) return null;

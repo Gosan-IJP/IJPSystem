@@ -28,16 +28,23 @@ namespace IJPSystem.Platform.Domain.Models.Motion
         public double? MaxAcceleration { get; set; }
 
         /// <summary>
-        /// 설정에 값이 없는 축에 쓰는 상한. 예전에 레시피 저장 코드에 박혀 있던 숫자를 그대로 옮긴 것이라,
-        /// 설정을 넣지 않은 현장은 지금까지와 같은 범위로 동작한다(조그·Move 가감속은 그때 검사에서
-        /// 빠져 있었으므로 이제부터 함께 걸린다).
+        /// 설정에 값이 없는 축에 쓰는 상한.
+        ///
+        /// <para>처음에는 예전 레시피 저장 코드에 박혀 있던 숫자를 그대로 옮겨 두었으나(조그 5000 ·
+        /// 인쇄 5000 · 가감속 50000), 실제 장비가 쓰는 범위와 자리수가 달라 오타를 걸러내지 못했다.
+        /// 2026-09-21 에 실제 범위에 맞춰 조였다.</para>
+        ///
+        /// <para>★<c>MotorConfig.json</c> 에 축별 <c>SpeedLimit</c> 을 넣지 않은 현장은 이 숫자가
+        /// 상한이 된다 — 즉 <b>설정을 안 넣으면 더 빡빡해진다</b>. 10호기 MotorConfig 가 의도한
+        /// 가감속은 3000 인데 여기 기본값은 2000 이라, 설정이 빠진 축은 2000 에서 걸린다.
+        /// 값을 조일 때는 현장 MotorConfig 에 SpeedLimit 이 들어가 있는지 함께 확인할 것.</para>
         /// </summary>
         public static class Fallback
         {
             public const double MoveVelocity  = 2000;
-            public const double JogVelocity   = 5000;
-            public const double PrintVelocity = 5000;
-            public const double Acceleration  = 50000;
+            public const double JogVelocity   = 1000;
+            public const double PrintVelocity = 500;
+            public const double Acceleration  = 2000;
         }
 
         /// <summary>그 프로파일 종류의 최대 속도.</summary>

@@ -6,7 +6,7 @@
   "_comment2": "★붙일지 말지는 여기가 아니라 AppConfig.json 의 DriverMode.Meniscus 가 정한다 (Virtual | Dmd). 이 파일은 '어떻게 붙을지'만 담는다.",
 
   "_map1": "★레지스터 맵 — 랩뷰 'DMD Control and State.vi' 에서 확인(2026-09-08).",
-  "_map2": "읽기 (FC03/04, read-only)   50 = RUN/STOP 상태(1/0) · 51 = PV 현재압력 · 52 = SV 되읽기",
+  "_map2": "읽기 (FC03/04, read-only)   50 = RUN/STOP 상태(1/0) · 51 = PV 현재압력 · 52 = <b>에러 상태</b>(에러=1/정상=0 — 2026-09-21 0호기 랩뷰 분석으로 정정. SV 는 write-only 라 되읽을 수 없다)",
   "_map3": "쓰기 (FC06, write-only)      0 = RUN/STOP 명령(1/0) · 1 = SV 목표압력",
   "_map4": "★★쓰기 주소 0·1 은 write-only 다. 읽으면 Illegal Data Address 가 난다. 읽기로 훑는 스캐너에는 write-only 레지스터가 원리적으로 안 보인다.",
 
@@ -30,7 +30,7 @@
   "ControlAddress": 0,
 
   "RunStateAddress": 50,
-  "SetpointReadAddress": 52,
+  "ErrorStateAddress": 52,
 
   "PressureScale": 0.0001,
   "PressureOffset": 0.0

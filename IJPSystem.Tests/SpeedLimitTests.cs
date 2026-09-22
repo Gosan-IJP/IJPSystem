@@ -26,11 +26,14 @@ namespace IJPSystem.Tests
                 },
             };
 
-        // 설정이 없으면 예전 레시피 저장 검사에 박혀 있던 숫자를 그대로 쓴다
+        // 설정이 없는 축에 쓰는 기본 상한. 예전에는 레시피 저장 검사에 박혀 있던 값을 그대로
+        // 옮겨 느슨했고(조그 5000 · 인쇄 5000 · 가감속 50000), 2026-09-21 에 실제 장비가 쓰는
+        // 범위로 조였다. MotorConfig.json 에 SpeedLimit 을 안 넣은 현장은 이 숫자에 걸리므로,
+        // 값이 바뀌면 조용히 넘어가지 말고 여기서 드러나야 한다.
         [Fact]
-        public void NoConfig_UsesLegacyFallbackLimits()
+        public void NoConfig_UsesFallbackLimits()
         {
-            var axis = Axis(move: 2000, jog: 5000, print: 5000, accel: 50000);
+            var axis = Axis(move: 2000, jog: 1000, print: 500, accel: 2000);
             Assert.Empty(SpeedLimitCheck.Find(new[] { axis }));
 
             axis.MotionConfig.Move.Velocity = 2000.1;

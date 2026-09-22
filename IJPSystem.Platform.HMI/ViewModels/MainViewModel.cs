@@ -544,12 +544,18 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 return;
             }
 
-            DmdPresent   = true;
-            DmdConnected = st.Connected && !st.HasError;
+            DmdPresent = true;
+
+            // ★장비 에러(52번=1)도 점을 끈다. 통신은 멀쩡한데 장비가 압력을 못 만든 상태라
+            //   초록으로 두면 "압력이 걸려 있다"로 읽힌다 — 그 상태로 다음 단계에 가면 안 된다.
+            //   해제는 [Set Value] 재전송이므로 문구로 알려 준다.
+            DmdConnected = st.Connected && !st.HasError && !st.DeviceAlarm;
             DmdStatusText =
-                DmdConnected   ? $"DMD(음압) 통신 중 — {st.Pressure:F3} kPa · {(st.Running ? "RUN" : "STOP")}"
-              : !st.Connected  ? $"DMD(음압) 연결 안 됨 — {st.ErrorMessage}"
-              :                  $"DMD(음압) 응답 없음 — {st.ErrorMessage}";
+                DmdConnected     ? $"DMD(음압) 통신 중 — {st.Pressure:F3} kPa · {(st.Running ? "RUN" : "STOP")}"
+              : !st.Connected    ? $"DMD(음압) 연결 안 됨 — {st.ErrorMessage}"
+              : st.DeviceAlarm   ? $"DMD(음압) 장비 에러 — 목표압력 미도달로 운전이 멈췄습니다. "
+                                 + $"[Set Value] 를 다시 누르면 해제됩니다 (현재 {st.Pressure:F3} kPa)"
+              :                    $"DMD(음압) 응답 없음 — {st.ErrorMessage}";
         }
 
         // ── 헤드(Meteor PCC) 연결 상태 ─────────────────────────────────────

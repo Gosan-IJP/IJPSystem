@@ -29,14 +29,14 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         public int FaultPollIntervalMs { get; set; } = 2000;
 
         /// <summary>
-        /// [Set Value] 뒤 RUN·SV 를 다시 읽어 볼 횟수와 간격. 장비가 STOP → RUN 으로 넘어가는
+        /// [Set Value] 뒤 RUN 상태를 다시 읽어 볼 횟수와 간격. 장비가 STOP → RUN 으로 넘어가는
         /// 시간을 기다린다 — 쓰자마자 한 번만 읽으면 넘어가는 중인 장비를 STOP 으로 판정한다.
+        ///
+        /// <para>여기서 기다리는 것은 <b>RUN 전환</b>이지 압력 도달이 아니다. 도달에는 장비가
+        /// 최대 15초를 쓰므로 그것까지 붙잡고 있으면 화면이 굳는다 — 도달은 폴링이 본다.</para>
         /// </summary>
-        public int ConfirmTries      { get; set; } = 5;
+        public int ConfirmTries      { get; set; } = 10;
         public int ConfirmIntervalMs { get; set; } = 100;
-
-        /// <summary>SV 되읽기 허용 오차[kPa] = 0.5Pa. 장비 분해능은 0.1Pa 다.</summary>
-        private const double SetpointToleranceKpa = 0.0005;
 
         public MeniscusStateMachine(DmdConfig cfg)
         {
@@ -81,7 +81,18 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                         // RUN 상태도 같이 읽는다(주소 50). 화면 램프가 명령이 아니라 실물을
                         // 비추게 하려면 폴링이 이 값을 들고 와야 한다.
                         try { State.Running = _client.ReadRunning(); } catch { /* 압력 읽기는 살린다 */ }
+
+                        // 에러 상태(주소 52)도 본다. 장비가 15초 미도달로 스스로 멈추면 여기서만
+                        // 드러난다 — RUN 이 떨어진 것만 보고는 왜 떨어졌는지 알 수 없다.
+                        bool wasAlarm = State.DeviceAlarm;
+                        try { State.DeviceAlarm = _client.ReadDeviceAlarm(); } catch { /* 압력 읽기는 살린다 */ }
+                        if (State.DeviceAlarm && !wasAlarm)
+                            State.ErrorMessage =
+                                "장비가 에러로 운전을 멈췄습니다 — 목표압력에 15초 안에 도달하지 못했습니다. " +
+                                "진공원·배관 누설·목표값을 확인한 뒤 [Set Value] 를 다시 누르면 해제됩니다.";
+
                         State.HasError = false;
+                        WatchArrival();
                         Notify();
                     }
                     // 사유를 주소까지 붙여 적는다 — 현장 로그 한 줄로 "통신이 안 되는 것"과
@@ -134,18 +145,21 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         }
 
         /// <summary>
-        /// 쓰기 성공 ≠ 반영. 쓰기 주소 0·1 은 write-only 라 되읽을 수 없으므로
-        /// 상태(주소 50)와 SV 되읽기(주소 52)로 확인한다.
+        /// 쓰기 성공 ≠ 반영. 쓰기 주소 0·1 은 write-only 라 되읽을 수 없다.
         ///
-        /// <para>RUN 이 아니면 SV 를 보기 전에 그 이유부터 말한다 — STOP 인 장비는 SV 를 0 으로
-        /// 돌려줄 수 있어(실측 확인 안 됨), 그때 "스케일 또는 주소를 확인하라" 고 하면 맞춰 놓은 주소를
-        /// 다시 뒤지게 된다. STOP 의 원인 가르기는 <see cref="DescribeStop"/>.</para>
+        /// <para>★여기서 확인하는 것은 <b>RUN 이 걸렸는가</b> 하나다. 목표에 도달했는지는
+        /// 여기서 못 본다 — 장비는 SV 까지 <b>최대 15초</b>를 쓰고, 그 판정은 폴링 루프
+        /// (<see cref="WatchArrival"/>)가 이어서 한다.</para>
+        ///
+        /// <para>예전에는 52번을 "SV 되읽기" 로 알고 쓴 값과 대조했다. 52 는 <b>에러 상태</b>라
+        /// 정상일 때 늘 0 이고, 그 0 을 "SV 가 안 들어갔다" 로 읽어 LOCAL/REMOTE 를 뒤졌다
+        /// (2026-09-21 10호기). SV 는 되읽을 수 없으므로 <see cref="DmdState.LastSetpoint"/> 에
+        /// 기억해 둘 뿐이다.</para>
         /// </summary>
         private void ConfirmApplied(double pressure)
         {
-            bool running = false, readOk = false;
-            double echoed = double.NaN;
-            ushort rawRun = 0, rawSv = 0;
+            bool running = false, alarm = false, readOk = false;
+            ushort rawRun = 0, rawErr = 0;
 
             for (int i = 0; i < Math.Max(1, ConfirmTries); i++)
             {
@@ -153,69 +167,109 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                 try
                 {
                     rawRun  = _client.ReadHolding(_cfg.RunStateAddress, 1)[0];
-                    rawSv   = _client.ReadHolding(_cfg.SetpointReadAddress, 1)[0];
+                    rawErr  = _client.ReadHolding(_cfg.ErrorStateAddress, 1)[0];
                     running = rawRun != 0;
-                    echoed  = _cfg.ToPressure(rawSv);
+                    alarm   = rawErr != 0;
                     readOk  = true;
                 }
                 catch { continue; }   // 되읽기 실패는 쓰기 실패가 아니다 — 다시 본다
-                if (running && Math.Abs(echoed - pressure) <= SetpointToleranceKpa) break;
+                if (running) break;
             }
 
-            // 한 번도 못 읽었으면 단정하지 않는다 — 값은 쓴 그대로 둔다
-            if (!readOk) { State.Value = pressure; State.HasError = false; Notify(); return; }
+            State.Value       = pressure;
+            State.LastSetpoint = pressure;
 
-            State.Value   = echoed;
-            State.Running = running;
+            // 한 번도 못 읽었으면 단정하지 않는다 — 쓰기는 나갔다
+            if (!readOk) { State.HasError = false; Notify(); return; }
 
-            string wrote = $"{pressure * 1000:F0}Pa";
-            string got   = $"{echoed * 1000:F0}Pa";
+            State.Running     = running;
+            State.DeviceAlarm = alarm;
+
+            if (alarm)
+            {
+                // 에러가 남아 있으면 RUN 도 떨어진다. 해제는 RUN 재전송이므로 그 말을 그대로 한다.
+                Fault($"장비 에러 상태입니다({_cfg.ErrorStateAddress}번=1). " +
+                      "RUN 중 15초 안에 목표압력에 도달하지 못하면 장비가 운전을 멈춥니다 — " +
+                      "진공원·배관 누설·목표값을 확인한 뒤 [Set Value] 를 다시 누르면 해제됩니다.");
+                return;
+            }
 
             if (!running)
-                Fault(DescribeStop(pressure, echoed, _cfg.ToRaw(pressure), rawRun, rawSv, _cfg));
-            else if (Math.Abs(echoed - pressure) > SetpointToleranceKpa)
-                Fault($"목표압력이 반영되지 않았습니다 — 쓴 값 {wrote}, 장비 값 {got}. " +
-                      "장비는 RUN 상태입니다. 스케일 또는 주소를 확인하세요.");
-            else
             {
-                State.HasError = false;
-                Notify();
+                Fault(DescribeStop(pressure, _cfg.ToRaw(pressure), rawRun, rawErr, _cfg));
+                return;
             }
+
+            // RUN 은 걸렸다. 도달 여부는 폴링이 지켜본다.
+            _arriveTarget  = pressure;
+            _arriveStarted = Environment.TickCount64;
+            _arriveWarned  = false;
+
+            State.HasError = false;
+            Notify();
+        }
+
+        // ── 도달 감시 ───────────────────────────────────────────────────────
+        // 장비는 SV 도달에 최대 15초를 쓰고, 못 미치면 스스로 에러를 세우고 멈춘다.
+        // 그 15초를 [Set Value] 안에서 붙잡고 기다리면 화면이 그만큼 굳으므로 폴링에 맡긴다.
+        private double _arriveTarget;
+        private long   _arriveStarted;     // 0 = 감시 안 함
+        private bool   _arriveWarned;
+
+        /// <summary>장비가 15초 알람을 세우기 전에 먼저 알린다.</summary>
+        public int ArrivalWarnMs { get; set; } = 12_000;
+
+        /// <summary>도달 허용 오차[kPa] = 20Pa.</summary>
+        public double ArrivalToleranceKpa { get; set; } = 0.02;
+
+        private void WatchArrival()
+        {
+            if (_arriveStarted == 0) return;
+
+            // 도달했으면 감시를 끝낸다.
+            if (Math.Abs(State.Pressure - _arriveTarget) <= ArrivalToleranceKpa)
+            {
+                _arriveStarted = 0;
+                return;
+            }
+
+            // 장비가 먼저 멈췄거나 에러를 세웠으면 그쪽이 말한다 — 중복 경고하지 않는다.
+            if (State.DeviceAlarm || !State.Running) { _arriveStarted = 0; return; }
+
+            if (_arriveWarned || Environment.TickCount64 - _arriveStarted < ArrivalWarnMs) return;
+
+            _arriveWarned = true;
+            State.ErrorMessage =
+                $"목표 {_arriveTarget * 1000:F0}Pa 에 아직 못 미칩니다(현재 {State.Pressure * 1000:F0}Pa). " +
+                "장비는 15초에서 에러를 세우고 운전을 멈춥니다 — 진공원과 배관 누설을 확인하세요.";
+            Notify();
         }
 
         /// <summary>
-        /// RUN 을 보냈는데 STOP 으로 남았을 때 — <b>장비가 쓰기를 받았는지</b>로 원인을 가른다.
+        /// RUN 을 보냈는데 STOP 으로 남았을 때.
         ///
-        /// <para>쓰기 방식은 랩뷰와 같다(Data Acquisition Server.vi 도 Write Single Holding Register = FC06,
-        /// 2026-09-14 확인). 그러니 남은 갈래는 둘이다.
-        /// SV 되읽기(52번)가 쓴 값과 같으면 장비는 원격 쓰기를 받았고 RUN 만 거부한 것 → 장비 쪽(알람·인터록·공급원).
-        /// 다르면 쓰기 자체가 반영되지 않은 것 → LOCAL 모드 등 원격 쓰기를 막는 설정.
-        /// 목표가 0Pa 이면 되읽기도 0 이라 두 갈래를 가를 수 없다(2026-09-14 10호기가 그랬다).</para>
+        /// <para>★쓴 값이 들어갔는지는 <b>확인할 길이 없다</b> — SV(1번)도 RUN 명령(0번)도 write-only 고,
+        /// 52번은 SV 되읽기가 아니라 에러 상태다. 예전에는 52번을 쓴 값과 대조해 "LOCAL 모드다/아니다"
+        /// 를 단정했는데, 52 는 정상일 때 늘 0 이라 <b>항상 "원격 쓰기를 무시한다"</b> 로 기울었다
+        /// (2026-09-21 10호기에서 그 오진으로 하루를 썼다).</para>
         ///
-        /// <para>원시값을 같이 남긴다 — 원격으로 로그만 받아 볼 때 판단 근거가 이것뿐이다.</para>
+        /// <para>그래서 단정하지 않고, 에러가 아닌 채로 STOP 인 경우에 실제로 남는 원인만 적는다.
+        /// 원시값을 같이 남긴다 — 원격으로 로그만 받아 볼 때 판단 근거가 이것뿐이다.</para>
         /// </summary>
-        public static string DescribeStop(double wroteKpa, double echoedKpa, ushort rawWrote, ushort rawRun,
-                                          ushort rawSv, DmdConfig cfg)
+        public static string DescribeStop(double wroteKpa, ushort rawWrote, ushort rawRun,
+                                          ushort rawErr, DmdConfig cfg)
         {
             string wrote = $"{wroteKpa * 1000:F1}Pa";
-            string got   = $"{echoedKpa * 1000:F1}Pa";
             string raw   = $"[쓰기 {cfg.PressureSetAddress}번={rawWrote}, {cfg.ControlAddress}번=1 · " +
-                           $"되읽기 {cfg.RunStateAddress}번={rawRun}, {cfg.SetpointReadAddress}번={rawSv}]";
+                           $"되읽기 {cfg.RunStateAddress}번={rawRun}(RUN상태), {cfg.ErrorStateAddress}번={rawErr}(에러)]";
 
-            if (Math.Abs(wroteKpa) <= SetpointToleranceKpa)
-                return $"목표압력 0Pa 과 RUN 을 보냈지만 장비는 STOP 입니다. {raw} " +
-                       "목표가 0 이면 되읽기도 0 이라 장비가 쓰기를 받았는지 가를 수 없습니다 — " +
-                       "0 이 아닌 평소 값으로 [Set Value] 를 한 번 더 눌러 주세요.";
-
-            if (Math.Abs(echoedKpa - wroteKpa) <= SetpointToleranceKpa)
-                return $"목표압력 {wrote} 은 장비에 들어갔지만(되읽기 {got}) RUN 은 거부됐습니다. {raw} " +
-                       "통신·주소·쓰기 방식은 정상이고 장비가 원격 쓰기도 받고 있습니다 — 원인은 장비 쪽입니다: " +
-                       "전면 알람·인터록·공급압(에어/진공원)·RUN 허가 조건을 확인하세요.";
-
-            return $"목표압력 {wrote} 과 RUN 을 보냈고 장비가 응답했지만 아무것도 반영되지 않았습니다(되읽기 {got}). {raw} " +
-                   "장비가 원격 쓰기를 무시하는 상태로 보입니다 — 전면 LOCAL/REMOTE 가 REMOTE 인지, " +
-                   "원격 제어 허가 설정을 확인하세요(쓰기 방식은 랩뷰와 같은 FC06 입니다). " +
-                   "단 STOP 일 때 SV 를 0 으로 돌려주는 장비라면 이 판정은 확정이 아닙니다.";
+            return $"목표압력 {wrote} 과 RUN 을 보냈지만 장비는 STOP 입니다(에러도 아닙니다). {raw} " +
+                   "통신·주소는 정상입니다. 확인할 것은 셋입니다 — " +
+                   "① 목표값이 장비 설정 범위 안입니까(기본 메니스커스는 1,600Pa 이고 조정 단위는 100Pa 입니다. " +
+                   "수십 Pa 는 하한 미만일 수 있습니다) " +
+                   "② 진공원·에어 공급이 들어와 있습니까 " +
+                   "③ 장비 전면에 인터록·알람 표시가 있습니까. " +
+                   "SV 는 write-only 라 들어갔는지 되읽어 확인할 수 없습니다.";
         }
 
         /// <summary>

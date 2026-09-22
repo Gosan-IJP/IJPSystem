@@ -172,36 +172,48 @@ namespace IJPSystem.Tests
         // 원격으로 로그만 받아 판단해야 한다(2026-09-14 10호기). 문구가 갈래를 틀리게 짚으면
         // 현장 사람이 엉뚱한 곳(주소·배선)을 다시 뒤진다.
 
-        // 목표 0Pa 면 가를 수 없다고 말한다
+        // 쓴 값과 읽은 상태를 원시값 그대로 남긴다 — 원격 판단의 유일한 근거다
         [Fact]
-        public void DescribeStop_ZeroTarget_SaysIndistinguishable()
-        {
-            var cfg = new DmdConfig();
-            string msg = MeniscusStateMachine.DescribeStop(0, 0, 0, 0, 0, cfg);
-            Assert.Contains("0 이 아닌", msg);
-            Assert.Contains("50번=0", msg);
-        }
-
-        // SV 가 되읽히면 장비 쪽이라고 짚는다
-        [Fact]
-        public void DescribeStop_SvEchoed_PointsToDevice()
+        public void DescribeStop_CarriesRawValues()
         {
             var cfg = new DmdConfig();
             ushort raw = cfg.ToRaw(-0.15);   // -150Pa
-            string msg = MeniscusStateMachine.DescribeStop(-0.15, cfg.ToPressure(raw), raw, 0, raw, cfg);
-            Assert.Contains("장비에 들어갔지만", msg);
-            Assert.Contains("장비 쪽", msg);
+            string msg = MeniscusStateMachine.DescribeStop(-0.15, raw, 0, 0, cfg);
+
+            Assert.Contains($"1번={raw}", msg);     // 쓴 SV
+            Assert.Contains("0번=1", msg);          // 보낸 RUN
+            Assert.Contains("50번=0", msg);         // 읽은 RUN 상태
+            Assert.Contains("52번=0", msg);         // 읽은 에러 상태
         }
 
-        // SV 가 안 되읽히면 원격 쓰기 거부로 짚는다
+        /// <summary>
+        /// ★52번을 "SV 되읽기" 로 알던 시절에는, 정상(0)을 "쓰기가 안 들어갔다" 로 읽어
+        /// 늘 LOCAL/REMOTE 를 지목했다. 10호기에는 그런 스위치가 아예 없어 하루를 헤맸다
+        /// (2026-09-21). 확인할 길이 없는 것을 단정하지 않는 것이 이 문구의 요건이다.
+        /// </summary>
         [Fact]
-        public void DescribeStop_SvNotEchoed_PointsToRemoteWriteRejected()
+        public void DescribeStop_DoesNotBlameRemoteWrite()
         {
             var cfg = new DmdConfig();
-            ushort raw = cfg.ToRaw(-0.15);
-            string msg = MeniscusStateMachine.DescribeStop(-0.15, 0, raw, 0, 0, cfg);
-            Assert.Contains("LOCAL/REMOTE", msg);
-            Assert.Contains($"1번={raw}", msg);
+            string msg = MeniscusStateMachine.DescribeStop(-0.15, cfg.ToRaw(-0.15), 0, 0, cfg);
+
+            Assert.DoesNotContain("LOCAL", msg);
+            Assert.DoesNotContain("되읽기 0.0Pa", msg);
+            Assert.Contains("write-only", msg);     // 확인할 수 없다는 사실을 밝힌다
+        }
+
+        /// <summary>
+        /// 수십 Pa 로 시험하다 막혔다 — 기본 메니스커스는 1,600Pa 이고 조정 단위가 100Pa 라,
+        /// 목표가 하한 미만이었을 수 있다. 그 가능성을 문구가 먼저 알려야 한다.
+        /// </summary>
+        [Fact]
+        public void DescribeStop_SuggestsTargetRange()
+        {
+            var cfg = new DmdConfig();
+            string msg = MeniscusStateMachine.DescribeStop(-0.05, cfg.ToRaw(-0.05), 0, 0, cfg);
+
+            Assert.Contains("1,600Pa", msg);
+            Assert.Contains("하한", msg);
         }
 
         /// <summary>
@@ -217,7 +229,25 @@ namespace IJPSystem.Tests
             Assert.Equal(1,  cfg.PressureSetAddress);     // SV 쓰기 (write-only)
             Assert.Equal(0,  cfg.ControlAddress);         // RUN/STOP 쓰기 (write-only)
             Assert.Equal(50, cfg.RunStateAddress);        // RUN/STOP 상태
-            Assert.Equal(52, cfg.SetpointReadAddress);    // SV 되읽기
+            Assert.Equal(52, cfg.ErrorStateAddress);      // 에러 상태 (SV 되읽기가 아니다)
+        }
+
+        /// <summary>
+        /// 현장 파일에 남아 있는 옛 이름(<c>SetpointReadAddress</c>)도 계속 읽혀야 한다.
+        /// 주소값은 그대로 52 이고 <b>의미만</b> 바뀌었으므로, 설정을 못 읽어 0 으로 떨어지면
+        /// 에러 상태를 엉뚱한 주소에서 읽는다.
+        /// </summary>
+        [Fact]
+        public void LegacySetpointReadAddressKey_StillMapsToErrorState()
+        {
+            string json = """
+                { "ComPort": "COM8", "UnitId": 3, "SetpointReadAddress": 52 }
+                """;
+
+            var cfg = System.Text.Json.JsonSerializer.Deserialize<DmdConfig>(
+                json, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+            Assert.Equal(52, cfg.ErrorStateAddress);
         }
     }
 }

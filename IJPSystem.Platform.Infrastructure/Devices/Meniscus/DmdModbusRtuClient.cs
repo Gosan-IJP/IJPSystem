@@ -107,7 +107,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// </summary>
         public string Probe(ushort[]? addresses = null, int timeoutMs = 300)
         {
-            addresses ??= new[] { _cfg.RunStateAddress, _cfg.PressureReadAddress, _cfg.SetpointReadAddress };
+            addresses ??= new[] { _cfg.RunStateAddress, _cfg.PressureReadAddress, _cfg.ErrorStateAddress };
 
             lock (_io)
             {
@@ -167,10 +167,13 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         public bool ReadRunning() => ReadHolding(_cfg.RunStateAddress, 1)[0] != 0;
 
         /// <summary>
-        /// 장비가 물고 있는 목표압력(SV, 52번) — 쓴 값이 들어갔는지 확인하는 유일한 길.
-        /// 쓰기 주소 1 은 write-only 라 그쪽을 되읽으면 Illegal Data Address 가 난다.
+        /// 장비 에러 상태(52번) — 에러=1, 정상=0.
+        ///
+        /// <para>RUN 중 15초 안에 SV 에 도달하지 못하면 장비가 세운다. 해제는 RUN 재전송.
+        /// 예전에는 이 주소를 "SV 되읽기" 로 알고 확인에 썼다 — SV 는 write-only 라
+        /// 되읽을 수 없다(0호기 랩뷰 분석, 2026-09-21).</para>
         /// </summary>
-        public double ReadSetpoint() => _cfg.ToPressure(ReadHolding(_cfg.SetpointReadAddress, 1)[0]);
+        public bool ReadDeviceAlarm() => ReadHolding(_cfg.ErrorStateAddress, 1)[0] != 0;
 
         private void EnsureConnected()
         {
