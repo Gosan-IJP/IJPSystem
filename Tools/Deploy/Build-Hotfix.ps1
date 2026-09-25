@@ -102,11 +102,19 @@ $cfgArg = if ($Config) { ' -Config' } else { '' }
 
 # 더블클릭 한 번으로 끝나게 한다 — 긴 명령을 옮겨 적다 경로가 깨져 실패한 적이 있다.
 # %~dp0 라서 폴더를 어디에 두든 동작한다(C:\hotfix 일 필요 없음).
+#
+# ★끝나면 창을 <b>스스로 닫는다</b>. 다만 <b>봐야 할 줄이 있으면 남긴다</b> —
+#   Apply-Hotfix.ps1 이 0(정상) / 1(실패) / 2(적용은 됐지만 빨간 줄 있음)로 돌려준다.
+#   무조건 pause 면 매번 키를 눌러야 하고, 무조건 닫으면 실패·경고를 아무도 못 본다.
 $batLines = @(
     '@echo off'
     'chcp 65001 > nul'
     "powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0Apply-Hotfix.ps1`"$cfgArg -Force -Restart"
-    'pause'
+    'if errorlevel 1 ('
+    '  echo.'
+    '  echo  *** 확인할 내용이 있습니다 - 위를 읽고 창을 닫으세요.'
+    '  pause'
+    ')'
 )
 # cmd 는 UTF-8 BOM 을 명령으로 읽어 첫 줄에서 깨지고, 줄바꿈은 CRLF 여야 안전하다.
 [IO.File]::WriteAllText((Join-Path $outDir 'Apply-Hotfix.bat'),

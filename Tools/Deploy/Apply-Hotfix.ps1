@@ -27,7 +27,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 function Head($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
-function Bad ($t) { Write-Host "  [!] $t" -ForegroundColor Red }
+# 빨간 줄이 한 번이라도 나왔는지 기억한다. .bat 은 이 값으로 창을 닫을지 말지 정한다 —
+# 성공하면 그냥 닫히고, <b>사람이 봐야 할 것이 있으면 열어 둔다</b>.
+# 치명적이지 않은 경고(다른 설치본이 남아 있다 등)도 여기 걸린다. 그것들이야말로
+# 그냥 닫히면 아무도 못 보는 줄이다.
+$script:hadBad = $false
+function Bad ($t) { $script:hadBad = $true; Write-Host "  [!] $t" -ForegroundColor Red }
 function Ok  ($t) { Write-Host "  [OK] $t" -ForegroundColor Green }
 function Note($t) { Write-Host "      $t" -ForegroundColor DarkGray }
 
@@ -47,8 +52,16 @@ if (-not $isAdmin) {
     if ($AppDir)  { $argList += @('-AppDir',  "`"$AppDir`"") }
     if ($Restart) { $argList += '-Restart' }
     if ($Force)   { $argList += '-Force' }
-    Start-Process powershell -Verb RunAs -ArgumentList $argList
-    return
+    # ★-Config 를 빠뜨리면 안 된다. 관리자로 실행하지 않으면 여기서 다시 띄우는데, 그때
+    #   이 스위치가 안 따라가 <b>설정 파일만 조용히 건너뛰어졌다</b> — DLL 은 갱신되는데
+    #   설정은 옛날 것으로 남아, 새 키가 안 들어간 채 기본값으로 도는 상태가 된다
+    #   (2026-09-22 10호기: MeniscusConfig 가 9/11 이전 판 그대로였다).
+    if ($Config)  { $argList += '-Config' }
+
+    # -Wait/-PassThru 로 승격된 쪽이 끝날 때까지 기다렸다가 그 결과를 그대로 돌려준다.
+    # 기다리지 않으면 호출한 .bat 이 먼저 닫혀, 정작 실패했는지 알 수 없다.
+    $elevated = Start-Process powershell -Verb RunAs -ArgumentList $argList -Wait -PassThru
+    exit $elevated.ExitCode
 }
 
 # ── 원본 폴더 ──────────────────────────────────────────────────────────────
@@ -64,13 +77,13 @@ if (-not $Source) {
     }
 }
 $Source = (Resolve-Path $Source -ErrorAction SilentlyContinue).Path
-if (-not $Source -or -not (Test-Path $Source)) { Bad "원본 폴더가 없다: $Source"; return }
+if (-not $Source -or -not (Test-Path $Source)) { Bad "원본 폴더가 없다: $Source"; exit 1 }
 
 $srcDlls = @(Get-ChildItem $Source -Filter *.dll -File)
 if ($srcDlls.Count -eq 0) {
     Bad "원본 폴더에 DLL 이 없다: $Source"
     Note "받은 DLL 과 이 스크립트를 같은 폴더에 두고 다시 실행할 것."
-    return
+    exit 1
 }
 Ok "$Source  (DLL $($srcDlls.Count) 개)"
 
@@ -90,7 +103,7 @@ if ($srcRev.Count -eq 1) {
     Bad "원본 DLL 의 빌드 시각이 섞였다 — 이대로 적용하면 앱이 MethodNotFound 로 죽는다"
     $srcStamps.GetEnumerator() | Sort-Object Name | ForEach-Object { Note ("{0,-42} {1}" -f $_.Key, $_.Value) }
     Note "개발 PC 에서 Build-Hotfix.ps1 로 번들을 다시 만들 것."
-    return
+    exit 1
 }
 
 # ── 설치 폴더 ──────────────────────────────────────────────────────────────
@@ -109,7 +122,7 @@ if (-not $AppDir) {
 if (-not $AppDir -or -not (Test-Path (Join-Path $AppDir $exeName))) {
     Bad "설치 폴더를 못 찾았다 — 설치 파일(IJPSystem_Setup_*.exe)로 먼저 설치할 것"
     Note "이미 설치돼 있는데도 안 잡히면 -AppDir 로 직접 지정할 것"
-    return
+    exit 1
 }
 Ok $AppDir
 
@@ -118,7 +131,7 @@ Ok $AppDir
 if ($Source.TrimEnd('\') -ieq $AppDir.TrimEnd('\')) {
     Bad "원본과 설치 폴더가 같다 — 받은 파일은 설치 폴더가 아닌 별도 폴더에 두어야 한다"
     Note "예: C:\hotfix 에 받은 파일을 풀고, 그 폴더에서 이 스크립트를 실행할 것"
-    return
+    exit 1
 }
 
 # 다른 사본이 남아 있으면 이번에도 엉뚱한 쪽을 볼 수 있다 — 먼저 알린다.
@@ -143,12 +156,12 @@ if ($procs.Count -gt 0) {
     if (-not $Force) {
         Bad "앱이 실행 중이다 — 이 상태로 덮어쓰면 조용히 건너뛰어진다"
         Note "앱을 닫고 다시 실행하거나, -Force 를 붙여 자동 종료시킬 것"
-        return
+        exit 1
     }
     Note "앱을 종료한다..."
     $procs | Stop-Process -Force
     Start-Sleep -Milliseconds 800
-    if (Get-Process -Name $procName -ErrorAction SilentlyContinue) { Bad "종료되지 않았다"; return }
+    if (Get-Process -Name $procName -ErrorAction SilentlyContinue) { Bad "종료되지 않았다"; exit 1 }
 }
 Ok "실행 중인 인스턴스 없음"
 
@@ -215,7 +228,7 @@ if (Test-Path $vs) {
     Note "예전에 권한 없이 복사한 흔적이다. 이 폴더는 지울 것."
 }
 
-if (-not $allMatch -or $failed.Count -gt 0) { Bad "적용 실패 — 위의 빨간 줄을 확인할 것"; return }
+if (-not $allMatch -or $failed.Count -gt 0) { Bad "적용 실패 — 위의 빨간 줄을 확인할 것"; exit 1 }
 
 # ── 결과 ───────────────────────────────────────────────────────────────────
 Head "완료"
@@ -228,3 +241,8 @@ Write-Host "      $stamp" -ForegroundColor White
 Write-Host "  다르게 뜨면 다른 폴더의 앱이 실행된 것이다 (바로가기 '대상' 확인)." -ForegroundColor DarkGray
 
 if ($Restart) { Start-Process (Join-Path $AppDir $exeName) -WorkingDirectory $AppDir }
+
+# 0 = 전부 정상(.bat 이 창을 닫는다) · 2 = 적용은 됐지만 봐야 할 줄이 있다(창을 남긴다).
+# 실패는 위에서 이미 1 로 빠져나갔다.
+if ($hadBad) { exit 2 }
+exit 0

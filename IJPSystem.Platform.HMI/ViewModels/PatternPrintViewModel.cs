@@ -797,12 +797,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
             InitMeniscusDevice();
 
             // VV Control 패널(Final VV / Switching Pressure / Pump + 상태 LED) — 머신 IO 지연 바인딩.
-            // MPC AL = DMD 상태머신 알람(현재는 HasError 로 대응, 전용 알람 레지스터 확정 시 교체),
-            // 압력 = DMD 실측(kPa). 상태머신 미연결이면 각각 off / 0.
+            //
+            // ★MPC AL = <b>장비가 세운 알람</b>(에러 상태 레지스터 52번)이다.
+            //   예전에는 전용 레지스터를 몰라 HasError(우리 쪽 통신·명령 실패)로 대신 켰다.
+            //   그래서 [Set Value] 가 실패할 때마다 램프가 깜빡였고 — 실패로 켜졌다가 다음
+            //   폴링 성공에 꺼진다 — 장비가 알람을 낸 것처럼 보였다(2026-09-22 10호기).
+            //   통신 실패는 상태 표시줄 DMD 점이 이미 맡고 있으므로, 이 램프는 장비만 비춘다.
+            //   압력 = DMD 실측(kPa). 상태머신 미연결이면 각각 off / 0.
             Vv = new IJPSystem.Platform.HMI.Print.VvControlViewModel(
                      () => _mainVM.GetController()?.GetMachine()?.IO,
                      msg => _mainVM.AddLog(msg, LogLevel.Info),
-                     mpcAlarmProvider: () => _meniscus?.State?.HasError ?? false,
+                     mpcAlarmProvider: () => _meniscus?.State?.DeviceAlarm ?? false,
                      pressureProvider: () => _meniscus?.State?.Pressure ?? 0.0);
 
             // 배럴 액위 센서(X100/X101) 주기 폴링 시작 (300ms)
