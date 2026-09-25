@@ -127,6 +127,13 @@ namespace IJPSystem.Platform.Infrastructure.Config
             public const string HeadChipGapUm        = "Head.ChipGapUm";
             /// <summary>통짜 노즐 번호 규약(<c>ChipRowBlock</c> / <c>ChipInterleaved</c> / <c>ByPosition</c>).</summary>
             public const string HeadNozzleNumbering  = "Head.NozzleNumbering";
+            /// <summary>칩 겹침 처리(<c>DropLater</c> / <c>Blend</c> / <c>Both</c>). 기본 DropLater.</summary>
+            public const string HeadChipSeam         = "Head.ChipSeam";
+            /// <summary>
+            /// 칩 스캔방향 어긋남을 누가 보상하는가(<c>EngineCompensates</c> / <c>Software</c>).
+            /// 기본은 엔진 — 실장에서 칩 경계가 15.24mm 계단으로 나오면 <c>Software</c> 로 바꾼다.
+            /// </summary>
+            public const string HeadScanStagger      = "Head.ScanStaggerBy";
             /// <summary>웨이브폼 계조 단계(<c>Vibration</c> / <c>Small</c> / <c>Middle</c> / <c>Large</c>).</summary>
             public const string HeadWaveform         = "Head.Waveform";
         }

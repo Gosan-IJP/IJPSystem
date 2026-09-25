@@ -43,21 +43,30 @@ namespace IJPSystem.Platform.HMI.Print
         /// <b>다시</b> RIP 을 한다. 그 값이 변환 때와 다르면, 저장한 것과 다른 그림을 보면서
         /// 맞다고 판단하게 된다. 변환 결과를 그대로 받아 띄우면 그럴 일이 없다.</para>
         /// </summary>
-        public PatternPreviewWindow(PrintPattern pattern, NozzleLayout? layout,
+        public PatternPreviewWindow(PrintPattern pattern, INozzleLayout? layout,
                                     IReadOnlyList<int>? ignored, string sourceLabel)
         {
             InitializeComponent();
             _usedNozzles = Array.Empty<int>();
 
             // 입력칸을 실제로 쓰인 값으로 맞춰 둔다 — 여기서 다시 만들어도 같은 결과가 나오도록.
-            if (layout != null)
+            //
+            // ★칩 헤드(S3200)는 이 칸들로 표현되지 않는다 — 여기 "열/한 열 노즐 수" 는 헤드 전체를
+            //   두 열로 보는 S800 모델이고, 칩 헤드는 칩마다 열이 따로다. 억지로 채우면 [패턴 만들기]
+            //   가 <b>칩 없는 헤드로</b> 다시 만들어, 변환 결과와 다른 그림을 보며 맞다고 판단하게 된다.
+            //   그래서 칩 헤드에서는 칸을 건드리지 않고 아래 요약으로만 보여 준다.
+            if (layout is NozzleLayout plain)
             {
-                RowsBox.Text       = layout.Rows.ToString(CultureInfo.InvariantCulture);
-                PerRowBox.Text     = layout.NozzlesPerRow.ToString(CultureInfo.InvariantCulture);
-                InRowPitchBox.Text = layout.InRowPitchUm.ToString("0.###", CultureInfo.InvariantCulture);
-                RowOffsetBox.Text  = layout.RowOffsetUm.ToString("0.###", CultureInfo.InvariantCulture);
-                OrderBox.SelectedIndex = layout.Order == NozzleLayout.NozzleOrder.RowByRow ? 1 : 0;
-                UmPerPxBox.Text    = layout.EffectivePitchUm.ToString("0.###", CultureInfo.InvariantCulture);
+                RowsBox.Text       = plain.Rows.ToString(CultureInfo.InvariantCulture);
+                PerRowBox.Text     = plain.NozzlesPerRow.ToString(CultureInfo.InvariantCulture);
+                InRowPitchBox.Text = plain.InRowPitchUm.ToString("0.###", CultureInfo.InvariantCulture);
+                RowOffsetBox.Text  = plain.RowOffsetUm.ToString("0.###", CultureInfo.InvariantCulture);
+                OrderBox.SelectedIndex = plain.Order == NozzleLayout.NozzleOrder.RowByRow ? 1 : 0;
+                UmPerPxBox.Text    = plain.EffectivePitchUm.ToString("0.###", CultureInfo.InvariantCulture);
+            }
+            else if (layout != null)
+            {
+                UmPerPxBox.Text = layout.EffectivePitchUm.ToString("0.###", CultureInfo.InvariantCulture);
             }
             ScanStepBox.Text = pattern.ScanStepUm.ToString("0.###", CultureInfo.InvariantCulture);
 
@@ -165,7 +174,7 @@ namespace IJPSystem.Platform.HMI.Print
         }
 
         /// <summary>패턴을 그리고 요약을 쓴다. 새로 만든 것이든 변환에서 받아온 것이든 같은 자리다.</summary>
-        private void ShowPattern(PrintPattern pattern, NozzleLayout? layout, IReadOnlyList<int> ignored)
+        private void ShowPattern(PrintPattern pattern, INozzleLayout? layout, IReadOnlyList<int> ignored)
         {
             Preview.Pattern = pattern;
 
@@ -188,7 +197,10 @@ namespace IJPSystem.Platform.HMI.Print
                 $"인쇄 폭 {widthMm:F1}mm   ·   " +
                 pitchPart +
                 $"방울 {drops:N0}개" +
-                (ignored.Count > 0 ? $"   ·   ⚠ 범위 밖 노즐 {ignored.Count}개 무시" : "");
+                (ignored.Count > 0 ? $"   ·   ⚠ 범위 밖 노즐 {ignored.Count}개 무시" : "") +
+                (pattern.SeamDroppedNozzles.Count > 0
+                    ? $"   ·   칩 겹침 {pattern.SeamDroppedNozzles.Count}개 제외" : "") +
+                (pattern.LeadSteps > 0 ? $"   ·   선행 {pattern.LeadSteps}스텝" : "");
         }
 
         // 입력이 비었거나 이상하면 최소값으로 — 창이 예외로 닫히지 않게 한다.

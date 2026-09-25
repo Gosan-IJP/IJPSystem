@@ -69,7 +69,7 @@ namespace IJPSystem.Platform.Infrastructure.Print
     /// 이 규약이 어긋나면 패턴이 통째로 재배치되므로, 실장 전에 스핏 한 줄로 확인할 것.
     /// </para>
     /// </summary>
-    public sealed class NozzleLayout
+    public sealed class NozzleLayout : INozzleLayout
     {
         /// <summary>노즐 번호를 매기는 순서.</summary>
         public enum NozzleOrder
@@ -190,5 +190,16 @@ namespace IJPSystem.Platform.Infrastructure.Print
             // 같은 X 면 번호 순으로 — 정렬 결과가 실행마다 달라지지 않게 한다.
             return found.OrderBy(p => p.XUm).ThenBy(p => p.Number).ToList();
         }
+
+        /// <summary>
+        /// 이 배치에는 <b>겹치는 노즐 쌍이 없다</b> — 빈 목록.
+        ///
+        /// <para>헤드가 여러 개라 이음새가 겹치는 경우는 목록으로 세지 않고
+        /// <see cref="PrintPatternBuilder.SeamWeights"/> 가 <b>X 좌표에서</b> 처리한다. 개수로 세면
+        /// 그 값과 실제 배치가 어긋났을 때 이음새가 이중으로 찍힌다(RipSettings 주석 참고).
+        /// 칩이 겹쳐 붙은 헤드만 쌍을 셀 수 있고, 그것은 <see cref="ChipHeadLayout"/> 의 일이다.</para>
+        /// </summary>
+        public IReadOnlyList<(NozzlePosition Earlier, NozzlePosition Later)> OverlapPairs()
+            => Array.Empty<(NozzlePosition, NozzlePosition)>();
     }
 }

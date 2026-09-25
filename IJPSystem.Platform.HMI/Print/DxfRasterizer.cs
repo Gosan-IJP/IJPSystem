@@ -163,11 +163,11 @@ namespace IJPSystem.Platform.HMI.Print
         // Save 가 만들 인쇄 데이터(.dat)에 들어갈 값들 — 변환 시점의 것을 그대로 들고 있어야 한다.
         // 저장할 때 화면 값을 다시 읽으면, 변환 뒤에 DPI 를 만진 경우 패턴과 파라미터가 어긋난다.
         private ConvertParameters? _lastParam;
-        private NozzleLayout?      _lastLayout;
+        private INozzleLayout?     _lastLayout;
         private double             _lastScanStepUm;
 
         /// <summary>마지막 변환에 쓰인 노즐 배열. 미리보기가 같은 값으로 보여 줘야 한다.</summary>
-        public NozzleLayout? LastLayout => _lastLayout;
+        public INozzleLayout? LastLayout => _lastLayout;
 
         /// <summary>마지막 변환의 모든 패스. Interval 이 1 이면 한 개다.</summary>
         public IReadOnlyList<PrintPattern> LastPasses { get; private set; } = Array.Empty<PrintPattern>();
@@ -217,6 +217,11 @@ namespace IJPSystem.Platform.HMI.Print
                     ScanStepUm     = scanStep,
                     OriginXUm      = 0,
                     BlendHeadSeams = param.BlendHeadSeams,
+
+                    // 칩 헤드 정책은 장비 설정에서 온다 — 실장에서 한 줄 찍어 보고 정하는 값이라
+                    // 여기 박아 두면 확인 한 번에 다시 빌드해야 한다. 칩 없는 헤드는 영향 없음.
+                    ChipSeam    = HeadSpec.ChipSeam,
+                    ScanStagger = HeadSpec.ScanStagger,
                 };
 
                 double umPxX = 25400.0 / Math.Max(1e-6, param.DropPerInchX);
@@ -304,6 +309,15 @@ namespace IJPSystem.Platform.HMI.Print
                     : " · 스와스 1회";
                 if (ignored.Count > 0)
                     body += $" (헤드 범위 밖 {ignored.Count}개 제외: {string.Join(",", ignored)})";
+
+                // 겹침·선행 스텝은 <b>고장이 아니라 선택</b>이다 — 말해 주지 않으면 "고른 3,200개 중
+                // 2,840개만 쏘는" 것이나 주행이 16mm 길어진 것을 사용자가 알 길이 없다.
+                if (pattern.SeamDroppedNozzles.Count > 0)
+                    body += $" · 칩 겹침 {pattern.SeamDroppedNozzles.Count}개 제외({HeadSpec.ChipSeam})";
+                if (pattern.LeadSteps > 0)
+                    body += $" · 칩 스태거 보상 선행 {pattern.LeadSteps}스텝" +
+                            $"({pattern.LeadSteps * scanStep / 1000.0:0.#}mm)";
+
                 PatternMessage = body;
                 return pattern;
             }
@@ -359,8 +373,12 @@ namespace IJPSystem.Platform.HMI.Print
         /// <summary>
         /// 노즐 배치. 노즐 선택 화면과 <b>같은 것</b>을 쓴다 — 여기서 따로 만들면 화면에서 고른
         /// [A열] 과 POS.dat 에 적히는 노즐이 갈린다(2026-09-18).
+        ///
+        /// <para>★<see cref="HeadSpec.Layout"/> 이라 칩 수가 1 보다 크면 <b>칩 배치</b>가 온다.
+        /// 예전에는 여기가 <c>PlainLayout</c> 고정이어서, 칩 수를 4 로 넣어도 패턴만 2열 3,200개로
+        /// 나갔다(화면은 8줄 칩 배치).</para>
         /// </summary>
-        private static NozzleLayout HeadLayout() => HeadSpec.PlainLayout;
+        private static INozzleLayout HeadLayout() => HeadSpec.Layout;
 
         /// <summary>
         /// PNG/BMP → [y, x] 농담 배열. <b>값이 클수록 진하다</b>(잉크량 기준).
@@ -489,8 +507,12 @@ namespace IJPSystem.Platform.HMI.Print
                 HeightPx      = pattern.Steps,
                 WidthMm       = widthMm,
                 HeightMm      = heightMm,
-                HeadCount     = layout.HeadCount,
-                NozzlePerHead = layout.Rows * layout.NozzlesPerRow,
+                // 칩 헤드(S3200)는 <b>헤드 하나</b>다 — 칩은 그 안의 구조이고, 이 파일의 "헤드" 는
+                // 물리적으로 따로 달린 헤드를 말한다. 칩을 헤드로 적으면 읽는 쪽이 4개가 달린
+                // 장비로 오해한다.
+                HeadCount     = layout is NozzleLayout pl ? pl.HeadCount : 1,
+                NozzlePerHead = layout is NozzleLayout pl2 ? pl2.Rows * pl2.NozzlesPerRow
+                                                           : layout.TotalNozzles,
                 BitsPerPixel  = dropLevels <= 2 ? 1 : 8,
                 HeadPack      = 0,
                 Overlap       = _lastParam.BlendHeadSeams ? 1 : 0,

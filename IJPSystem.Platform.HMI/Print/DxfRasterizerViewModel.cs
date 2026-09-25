@@ -233,7 +233,7 @@ namespace IJPSystem.Platform.HMI.Print
         // 미리보기는 변환 결과를 그대로 보여야 한다. 이미지에서 다시 만들면 그 창의 입력값으로
         // RIP 이 한 번 더 돌아, 저장한 것과 다른 그림을 보면서 맞다고 판단하게 된다.
         public PrintPattern? LastPattern => (_rip as DxfRasterizer)?.LastPattern;
-        public NozzleLayout? LastLayout  => (_rip as DxfRasterizer)?.LastLayout;
+        public INozzleLayout? LastLayout  => (_rip as DxfRasterizer)?.LastLayout;
         public IReadOnlyList<int> LastIgnoredNozzles =>
             (_rip as DxfRasterizer)?.LastIgnoredNozzles ?? Array.Empty<int>();
         // ---- 커맨드 ----

@@ -38,7 +38,7 @@ namespace IJPSystem.Platform.Infrastructure.Print
     /// <see cref="Numbering"/> 으로 갈아 끼우게 했다. 확정되면 <b>기본값만 바꾸면 된다</b> —
     /// 좌표 계산은 손댈 곳이 없다.</para>
     /// </summary>
-    public sealed class ChipHeadLayout
+    public sealed class ChipHeadLayout : INozzleLayout
     {
         /// <summary>
         /// 통짜 노즐 번호(1~3200)를 <c>(칩, 열, 칩 안 번호)</c> 에 대응시키는 방식.

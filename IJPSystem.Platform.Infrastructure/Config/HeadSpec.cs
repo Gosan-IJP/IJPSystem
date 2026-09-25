@@ -77,11 +77,19 @@ namespace IJPSystem.Platform.Infrastructure.Config
                 firstNozzleNumber: FirstNozzle);
 
         /// <summary>
+        /// <b>지금 물린 헤드의 배치</b>. 칩이 있으면 칩 배치, 없으면 S800 배치다.
+        ///
+        /// <para>RIP·노즐 선택·미리보기가 모두 이것을 받아야 한다. 구상 타입
+        /// (<see cref="PlainLayout"/>)을 직접 받으면 칩 수를 4 로 넣어도 패턴은 2열 3,200개로
+        /// 나가, 화면은 칩 배치인데 인쇄는 아닌 상태가 된다.</para>
+        /// </summary>
+        public static Print.INozzleLayout Layout => HasChips ? ChipLayout! : PlainLayout;
+
+        /// <summary>
         /// 번호 순 전체 노즐 위치. 칩이 있든 없든 <b>여기 하나</b>를 보면 된다 —
         /// 부르는 쪽이 <see cref="HasChips"/> 를 따져 배치를 직접 만들면 또 갈린다.
         /// </summary>
-        public static IEnumerable<Print.NozzlePosition> AllPositions()
-            => HasChips ? ChipLayout!.All() : PlainLayout.All();
+        public static IEnumerable<Print.NozzlePosition> AllPositions() => Layout.All();
 
         // ── 칩이 엇갈린 헤드 (Epson S3200) ────────────────────────────────────
         // 칩 수가 1 이면 지금까지의 헤드(S800)와 완전히 같게 동작한다 — 설정을 넣지 않은
@@ -175,12 +183,40 @@ namespace IJPSystem.Platform.Infrastructure.Config
                 $"{string.Join(" / ", Enum.GetNames(typeof(Print.ChipHeadLayout.Numbering)))} 중 하나여야 합니다.");
         }
 
+        // ── 칩 헤드 RIP 정책 ──────────────────────────────────────────────────
+        // 실장에서 바꿔 봐야 정해지는 값이라 설정으로 뺀다. 코드를 다시 빌드해 넣으려면
+        // 확인 한 번에 반나절이 든다 — 현장에서 한 줄 찍어 보고 바로 바꿀 수 있어야 한다.
+
+        private static Print.ChipSeamMode?     _chipSeam;
+        private static Print.ScanStaggerMode?  _scanStagger;
+
+        /// <summary>칩 겹침 처리. 칩 없는 헤드에서는 겹치는 쌍이 없어 <b>어느 값이든 결과가 같다</b>.</summary>
+        public static Print.ChipSeamMode ChipSeam =>
+            _chipSeam ??= ReadEnum(MachineSettingsStore.Keys.HeadChipSeam, Print.ChipSeamMode.DropLater);
+
+        /// <summary>칩 스캔방향 어긋남 보상 주체. S800 은 어긋남이 0 이라 차이가 없다.</summary>
+        public static Print.ScanStaggerMode ScanStagger =>
+            _scanStagger ??= ReadEnum(MachineSettingsStore.Keys.HeadScanStagger,
+                                      Print.ScanStaggerMode.EngineCompensates);
+
         /// <summary>장비 설정을 고친 뒤 부른다. 다음 접근에서 다시 읽는다.</summary>
         public static void Reload()
         {
             _count = null; _rows = null;
             _chipCount = null; _chipLayout = null; _nozzlesPerChipRow = null;
             _inRowPitch = null; _plainLayout = null;
+            _chipSeam = null; _scanStagger = null;
+        }
+
+        /// <summary>
+        /// 열거형 설정 읽기. <b>모르는 값이면 기본값으로 조용히 넘어간다</b> — 번호 규약
+        /// (<see cref="ParseNumbering"/>)과 달리 이쪽은 틀려도 그림이 재배치되지 않고 농도·이음새만
+        /// 달라지므로, 오타 하나로 앱이 못 뜨는 편이 더 나쁘다.
+        /// </summary>
+        private static T ReadEnum<T>(string key, T fallback) where T : struct, Enum
+        {
+            string raw = ReadString(key);
+            return Enum.TryParse<T>(raw, ignoreCase: true, out var parsed) ? parsed : fallback;
         }
 
         private static double ReadDouble(string key, double fallback)
