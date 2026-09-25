@@ -203,10 +203,24 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
         }
         private string _currentLanguage = "KO";
+
+        /// <summary>
+        /// 화면 언어(KO/EN/JP). 상단 [언어] 버튼이 사전을 갈아 끼운 뒤 여기에도 넣어 준다.
+        ///
+        /// <para><b>여기서 다시 알려 줘야 하는 것</b>: XAML 의 <c>DynamicResource</c> 는 사전이
+        /// 바뀌면 스스로 다시 읽지만, <b>ViewModel 이 문자열을 만들어 주는 칸</b>은 알림이 없으면
+        /// 옛 언어 그대로 남는다. 그러면 한 화면에 두 언어가 섞여 번역이 빠진 것처럼 보인다.</para>
+        /// </summary>
         public string CurrentLanguage
         {
             get => _currentLanguage;
-            set => SetProperty(ref _currentLanguage, value);
+            set
+            {
+                if (!SetProperty(ref _currentLanguage, value)) return;
+
+                OnPropertyChanged(nameof(SwathHint));
+                OnPropertyChanged(nameof(ActivePrintDirectionText));
+            }
         }
         #region Properties
         private ObservableCollection<string> _recipeNames = new();
@@ -611,10 +625,16 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public double SwathPitchMm =>
             NozzlePitchUm * NozzlesPerRow * Math.Max(1, ChipCount) / 1000.0;
 
-        /// <summary>[열당 노즐 수] 옆에 붙는 안내 — 이 값이 정하는 스와스 간격.</summary>
+        /// <summary>
+        /// [열당 노즐 수] 옆에 붙는 안내 — 이 값이 정하는 스와스 간격.
+        ///
+        /// <para>문자열은 리소스에서 가져온다 — 화면의 다른 글자가 영어로 바뀌었는데 이 줄만
+        /// 한글로 남으면 번역이 빠진 것처럼 보인다. 언어를 바꾸면 <see cref="CurrentLanguage"/>
+        /// 가 이 속성의 갱신을 알린다.</para>
+        /// </summary>
         public string SwathHint => SwathPitchMm > 0
-            ? $"칩 하나의 한 열 · 스와스 {SwathPitchMm:F3} mm"
-            : "칩 하나의 한 열 (S800 = 400)";
+            ? Common.Loc.T("Hint_SwathPitch", SwathPitchMm.ToString("F3"))
+            : Common.Loc.T("Hint_NozzlesPerRow");
 
         /// <summary>
         /// 레시피에서 읽은 헤드 사양을 화면에 채운다. 레시피에 값이 없으면(옛 레시피)

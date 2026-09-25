@@ -73,6 +73,7 @@
     <system:String x:Key="Btn_MoveDown">▼  DOWN</system:String>
     <system:String x:Key="Btn_CancelEdit">CANCEL EDIT</system:String>
     <system:String x:Key="Btn_DiffModels">DIFF MODELS</system:String>
+    <system:String x:Key="Btn_DiffModels_Tip">Compare every parameter and teaching coordinate between two recipes</system:String>
     <system:String x:Key="Btn_SaveModel">SAVE MODEL</system:String>
     <system:String x:Key="Btn_ApplyToMachine">SET AS ACTIVE MODEL</system:String>
     <system:String x:Key="Btn_SaveModel_Tip">Save the edited values into this model. (Does not change the active model)</system:String>
@@ -389,5 +390,46 @@
     <system:String x:Key="Log_PrereqNotHomed">Run the INITIALIZE sequence first.&#10;&#10;Axes not homed: {0}</system:String>
     <system:String x:Key="Log_PrereqNotServoOn">Servo is OFF. Re-run INITIALIZE.&#10;&#10;Axes needing Servo ON: {0}</system:String>
     <system:String x:Key="Log_PrereqDialogTitle">Prerequisites not met</system:String>
+
+    <!-- Recipe · head info card -->
+    <system:String x:Key="Lbl_HeadInfo">HEAD INFO</system:String>
+    <system:String x:Key="Lbl_HeadInfo_Sub">Per recipe</system:String>
+    <system:String x:Key="Tip_HeadInfo_Sub">The head spec belongs to this recipe only. Once [Apply] makes it the active recipe, nozzle selection, pattern generation and firing all follow this head.</system:String>
+    <system:String x:Key="Lbl_HeadName">Head name</system:String>
+    <system:String x:Key="Hint_HeadName">Uppercase letters · e.g. EPSON-S800</system:String>
+    <system:String x:Key="Lbl_NozzlePitch">Nozzle pitch</system:String>
+    <system:String x:Key="Hint_NozzlePitch">Distance between adjacent nozzles in one row (S800 = 84.7)</system:String>
+    <system:String x:Key="Lbl_RowPitch">Row spacing</system:String>
+    <system:String x:Key="Hint_RowPitch">Not used on single-row heads</system:String>
+    <system:String x:Key="Lbl_ChipCount">Chips</system:String>
+    <system:String x:Key="Hint_ChipCount">1 means a head without chips (S800 = 1)</system:String>
+    <system:String x:Key="Lbl_NozzleRows">Nozzle rows</system:String>
+    <system:String x:Key="Hint_NozzleRows">Rows in one chip (S800 = 2, Row A/B)</system:String>
+    <system:String x:Key="Lbl_NozzlesPerRow">Nozzles per row</system:String>
+    <system:String x:Key="Lbl_HeadWaveform">Waveform</system:String>
+    <system:String x:Key="Hint_HeadWaveform">Drop size (no firing, 3.2pL, 5.1pL, 10.1pL)</system:String>
+    <system:String x:Key="Lbl_TotalNozzles">Total nozzles</system:String>
+    <system:String x:Key="Unit_Count">ea</system:String>
+    <system:String x:Key="Unit_Rows">rows</system:String>
+    <!-- Hint beside [Nozzles per row]. {0} = swath pitch [mm] -->
+    <system:String x:Key="Hint_SwathPitch">One row of one chip · swath {0} mm</system:String>
+    <system:String x:Key="Hint_NozzlesPerRow">One row of one chip (S800 = 400)</system:String>
+
+    <!-- Recipe · glass info card -->
+    <system:String x:Key="Lbl_GlassInfo">GLASS INFO</system:String>
+    <system:String x:Key="Lbl_GlassInfo_Sub">Substrate dimensions</system:String>
+    <system:String x:Key="Lbl_GlassSize">Width × Height</system:String>
+    <system:String x:Key="Lbl_FiducialPitchX">Fiducial mark pitch (X)</system:String>
+    <system:String x:Key="Lbl_FiducialPitchY">Fiducial mark pitch (Y)</system:String>
+    <system:String x:Key="Hint_FiducialPitch">Center distance between the two align marks</system:String>
+    <system:String x:Key="Lbl_AlignMinScore">Align pass score</system:String>
+    <system:String x:Key="Tip_AlignMinScore">0.50 ~ 0.95. Lower it and anything counts as "found" — the stage then moves to those coordinates.</system:String>
+    <system:String x:Key="Lbl_AlignToleranceT">Tolerance T</system:String>
+    <system:String x:Key="Tip_AlignToleranceT">Within this, T is not rotated. Measurement resolution is the floor — 0.0004° over a 160mm baseline.</system:String>
+    <system:String x:Key="Hint_AlignToleranceT">Within this, no correction</system:String>
+    <system:String x:Key="Lbl_AlignToleranceX">Tolerance X</system:String>
+    <system:String x:Key="Tip_AlignToleranceX">Within this, X is not moved. Keeps the stage from being commanded a move it cannot make.</system:String>
+    <system:String x:Key="Lbl_AlignToleranceY">Tolerance Y</system:String>
+    <system:String x:Key="Tip_AlignToleranceY">Within this, Y is not moved. Kept separate from X because straightness differs per axis.</system:String>
 
 </ResourceDictionary>

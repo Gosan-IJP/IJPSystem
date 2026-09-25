@@ -73,6 +73,7 @@
     <system:String x:Key="Btn_MoveDown">▼ 아래로</system:String>
     <system:String x:Key="Btn_CancelEdit">편집 취소</system:String>
     <system:String x:Key="Btn_DiffModels">모델 비교</system:String>
+    <system:String x:Key="Btn_DiffModels_Tip">두 레시피의 모든 파라미터/티칭 좌표 차이를 비교</system:String>
     <system:String x:Key="Btn_SaveModel">모델 저장</system:String>
     <system:String x:Key="Btn_ApplyToMachine">가동 모델로 지정</system:String>
     <system:String x:Key="Btn_SaveModel_Tip">편집한 값을 이 모델에 저장합니다. (가동 모델을 바꾸지는 않습니다)</system:String>
@@ -389,5 +390,46 @@
     <system:String x:Key="Log_PrereqNotHomed">INITIALIZE 시퀀스를 먼저 수행하세요.&#10;&#10;미원점 축: {0}</system:String>
     <system:String x:Key="Log_PrereqNotServoOn">서보 OFF 상태입니다. INITIALIZE를 다시 수행하세요.&#10;&#10;서보ON 필요 축: {0}</system:String>
     <system:String x:Key="Log_PrereqDialogTitle">사전 조건 미충족</system:String>
+
+    <!-- 레시피 · 헤드 정보 카드 -->
+    <system:String x:Key="Lbl_HeadInfo">헤드 정보</system:String>
+    <system:String x:Key="Lbl_HeadInfo_Sub">레시피별</system:String>
+    <system:String x:Key="Tip_HeadInfo_Sub">헤드 사양은 이 레시피에만 적용됩니다. [적용]으로 활성 레시피가 되면 노즐 선택·패턴 생성·토출이 이 헤드를 따릅니다.</system:String>
+    <system:String x:Key="Lbl_HeadName">헤드명</system:String>
+    <system:String x:Key="Hint_HeadName">영문 대문자 · 예: EPSON-S800</system:String>
+    <system:String x:Key="Lbl_NozzlePitch">노즐 피치</system:String>
+    <system:String x:Key="Hint_NozzlePitch">같은 열 안 인접 노즐 간 거리 (S800 = 84.7)</system:String>
+    <system:String x:Key="Lbl_RowPitch">열 간격</system:String>
+    <system:String x:Key="Hint_RowPitch">1열 헤드는 사용 안 함</system:String>
+    <system:String x:Key="Lbl_ChipCount">칩 수</system:String>
+    <system:String x:Key="Hint_ChipCount">1이면 칩 없는 헤드 (S800 = 1)</system:String>
+    <system:String x:Key="Lbl_NozzleRows">노즐 열 수</system:String>
+    <system:String x:Key="Hint_NozzleRows">칩 하나의 열 수 (S800 = 2, Row A/B)</system:String>
+    <system:String x:Key="Lbl_NozzlesPerRow">열당 노즐 수</system:String>
+    <system:String x:Key="Lbl_HeadWaveform">웨이브폼</system:String>
+    <system:String x:Key="Hint_HeadWaveform">액적 크기 (토출 안함, 3.2pL, 5.1pL, 10.1pL)</system:String>
+    <system:String x:Key="Lbl_TotalNozzles">총 노즐 수</system:String>
+    <system:String x:Key="Unit_Count">개</system:String>
+    <system:String x:Key="Unit_Rows">열</system:String>
+    <!-- 열당 노즐 수 옆 안내. {0} = 스와스 간격[mm] -->
+    <system:String x:Key="Hint_SwathPitch">칩 하나의 한 열 · 스와스 {0} mm</system:String>
+    <system:String x:Key="Hint_NozzlesPerRow">칩 하나의 한 열 (S800 = 400)</system:String>
+
+    <!-- 레시피 · 글라스 정보 카드 -->
+    <system:String x:Key="Lbl_GlassInfo">글라스 정보</system:String>
+    <system:String x:Key="Lbl_GlassInfo_Sub">인쇄 대상 치수</system:String>
+    <system:String x:Key="Lbl_GlassSize">가로 × 세로</system:String>
+    <system:String x:Key="Lbl_FiducialPitchX">피듀셜 마크 간격(X방향)</system:String>
+    <system:String x:Key="Lbl_FiducialPitchY">피듀셜 마크 간격(Y방향)</system:String>
+    <system:String x:Key="Hint_FiducialPitch">정렬 마크 두 개의 중심 거리</system:String>
+    <system:String x:Key="Lbl_AlignMinScore">정렬 합격 점수</system:String>
+    <system:String x:Key="Tip_AlignMinScore">0.50 ~ 0.95. 낮추면 무엇이든 '찾았다'가 되고 그 좌표로 스테이지가 움직입니다.</system:String>
+    <system:String x:Key="Lbl_AlignToleranceT">허용 오차 T</system:String>
+    <system:String x:Key="Tip_AlignToleranceT">이 안이면 T 를 돌리지 않습니다. 측정 분해능이 바닥입니다 — 기선 160mm 에서 0.0004°.</system:String>
+    <system:String x:Key="Hint_AlignToleranceT">이 안이면 보정하지 않음</system:String>
+    <system:String x:Key="Lbl_AlignToleranceX">허용 오차 X</system:String>
+    <system:String x:Key="Tip_AlignToleranceX">이 안이면 X 를 움직이지 않습니다. 스테이지가 못 내는 이동을 명령하지 않게 막습니다.</system:String>
+    <system:String x:Key="Lbl_AlignToleranceY">허용 오차 Y</system:String>
+    <system:String x:Key="Tip_AlignToleranceY">이 안이면 Y 를 움직이지 않습니다. 축마다 진직도가 달라 X 와 따로 둡니다.</system:String>
 
 </ResourceDictionary>

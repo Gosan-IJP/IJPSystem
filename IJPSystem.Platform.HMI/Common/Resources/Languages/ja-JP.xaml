@@ -72,6 +72,7 @@
     <system:String x:Key="Btn_MoveDown">▼ 下へ</system:String>
     <system:String x:Key="Btn_CancelEdit">編集取消</system:String>
     <system:String x:Key="Btn_DiffModels">モデル比較</system:String>
+    <system:String x:Key="Btn_DiffModels_Tip">2 つのレシピの全パラメータ/ティーチング座標の差分を比較</system:String>
     <system:String x:Key="Btn_SaveModel">モデル保存</system:String>
     <system:String x:Key="Btn_ApplyToMachine">稼働モデルに設定</system:String>
     <system:String x:Key="Btn_SaveModel_Tip">編集した値をこのモデルに保存します。（稼働モデルは変更しません）</system:String>
@@ -129,6 +130,11 @@
 
     <!-- その他 -->
     <system:String x:Key="Lbl_PrintSettings">基本設定</system:String>
+    <!-- 종전부터 ja-JP 에만 빠져 있던 넷 — 없으면 일본어에서 이 칸들이 빈칸으로 나온다. -->
+    <system:String x:Key="Lbl_RunMode">運転モード</system:String>
+    <system:String x:Key="Opt_DryRun">Dry Run</system:String>
+    <system:String x:Key="Opt_PrintRun">Print Run</system:String>
+    <system:String x:Key="Msg_SwathFromPrintData">印刷データが決めます</system:String>
     <system:String x:Key="Lbl_Swath">印刷回数 (Swath)</system:String>
     <system:String x:Key="Lbl_HeadLength">ヘッド長</system:String>
     <system:String x:Key="Lbl_PrintDirection">印刷方向</system:String>
@@ -372,5 +378,46 @@
     <system:String x:Key="Log_PrereqNotHomed">先に INITIALIZE シーケンスを実行してください。&#10;&#10;未原点の軸: {0}</system:String>
     <system:String x:Key="Log_PrereqNotServoOn">サーボ OFF 状態です。INITIALIZE を再実行してください。&#10;&#10;サーボON が必要な軸: {0}</system:String>
     <system:String x:Key="Log_PrereqDialogTitle">前提条件を満たしていません</system:String>
+
+    <!-- レシピ · ヘッド情報カード -->
+    <system:String x:Key="Lbl_HeadInfo">ヘッド情報</system:String>
+    <system:String x:Key="Lbl_HeadInfo_Sub">レシピ別</system:String>
+    <system:String x:Key="Tip_HeadInfo_Sub">ヘッド仕様はこのレシピにのみ適用されます。[適用] で有効レシピになると、ノズル選択・パターン生成・吐出がこのヘッドに従います。</system:String>
+    <system:String x:Key="Lbl_HeadName">ヘッド名</system:String>
+    <system:String x:Key="Hint_HeadName">英大文字 · 例: EPSON-S800</system:String>
+    <system:String x:Key="Lbl_NozzlePitch">ノズルピッチ</system:String>
+    <system:String x:Key="Hint_NozzlePitch">同一列内の隣接ノズル間距離 (S800 = 84.7)</system:String>
+    <system:String x:Key="Lbl_RowPitch">列間隔</system:String>
+    <system:String x:Key="Hint_RowPitch">1列ヘッドでは使用しません</system:String>
+    <system:String x:Key="Lbl_ChipCount">チップ数</system:String>
+    <system:String x:Key="Hint_ChipCount">1 はチップなしヘッド (S800 = 1)</system:String>
+    <system:String x:Key="Lbl_NozzleRows">ノズル列数</system:String>
+    <system:String x:Key="Hint_NozzleRows">チップ 1 個の列数 (S800 = 2, Row A/B)</system:String>
+    <system:String x:Key="Lbl_NozzlesPerRow">列あたりノズル数</system:String>
+    <system:String x:Key="Lbl_HeadWaveform">ウェーブフォーム</system:String>
+    <system:String x:Key="Hint_HeadWaveform">液滴サイズ (吐出しない, 3.2pL, 5.1pL, 10.1pL)</system:String>
+    <system:String x:Key="Lbl_TotalNozzles">総ノズル数</system:String>
+    <system:String x:Key="Unit_Count">個</system:String>
+    <system:String x:Key="Unit_Rows">列</system:String>
+    <!-- [列あたりノズル数] 横の案内。{0} = スワス間隔[mm] -->
+    <system:String x:Key="Hint_SwathPitch">チップ 1 個の 1 列 · スワス {0} mm</system:String>
+    <system:String x:Key="Hint_NozzlesPerRow">チップ 1 個の 1 列 (S800 = 400)</system:String>
+
+    <!-- レシピ · ガラス情報カード -->
+    <system:String x:Key="Lbl_GlassInfo">ガラス情報</system:String>
+    <system:String x:Key="Lbl_GlassInfo_Sub">印刷対象の寸法</system:String>
+    <system:String x:Key="Lbl_GlassSize">幅 × 高さ</system:String>
+    <system:String x:Key="Lbl_FiducialPitchX">フィデューシャルマーク間隔(X方向)</system:String>
+    <system:String x:Key="Lbl_FiducialPitchY">フィデューシャルマーク間隔(Y方向)</system:String>
+    <system:String x:Key="Hint_FiducialPitch">アライメントマーク 2 点の中心間距離</system:String>
+    <system:String x:Key="Lbl_AlignMinScore">アライメント合格スコア</system:String>
+    <system:String x:Key="Tip_AlignMinScore">0.50 ~ 0.95。下げると何でも「見つかった」となり、その座標へステージが動きます。</system:String>
+    <system:String x:Key="Lbl_AlignToleranceT">許容誤差 T</system:String>
+    <system:String x:Key="Tip_AlignToleranceT">この範囲内なら T を回しません。測定分解能が下限です — 基線 160mm で 0.0004°。</system:String>
+    <system:String x:Key="Hint_AlignToleranceT">この範囲内なら補正しません</system:String>
+    <system:String x:Key="Lbl_AlignToleranceX">許容誤差 X</system:String>
+    <system:String x:Key="Tip_AlignToleranceX">この範囲内なら X を動かしません。ステージが出せない移動を指令しないようにします。</system:String>
+    <system:String x:Key="Lbl_AlignToleranceY">許容誤差 Y</system:String>
+    <system:String x:Key="Tip_AlignToleranceY">この範囲内なら Y を動かしません。軸ごとに真直度が異なるため X と分けています。</system:String>
 
 </ResourceDictionary>
