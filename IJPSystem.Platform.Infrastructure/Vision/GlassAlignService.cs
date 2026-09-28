@@ -551,6 +551,7 @@ namespace IJPSystem.Platform.Infrastructure.Vision
             if (m.Found && m.AtSearchEdge && slot == 2)
             {
                 GlassAlignServices.PublishMarkMeasured(GlassAlignServices.MarkVerdict.NotFound);
+                SaveFailureScene(scene, "mark2_atedge", m.Score);
                 throw new InvalidOperationException(
                     $"마크2 가 탐색 범위(마크1 자리 ±{Mark2SearchRadiusPx}px) 끝에서 잡혔습니다 — " +
                     $"진짜 자리는 그 밖입니다(점수 {m.Score:F3} @ {m.CenterX:F1},{m.CenterY:F1}px). " +
@@ -569,7 +570,24 @@ namespace IJPSystem.Platform.Infrastructure.Vision
                 : slot == 2 && _mark1.Found && _mark1.Score - m.Score > ScoreDropWarn      ? GlassAlignServices.MarkVerdict.Weak
                                                                                            : GlassAlignServices.MarkVerdict.Good);
 
+            // 못 찾았으면 그 화면을 남긴다 — 이 자리를 놓치면 사진은 영영 없다.
+            // (부르는 쪽 MeasureAsync 가 곧 예외를 던지는데, 거기에는 화면이 없다)
+            if (!m.Found) SaveFailureScene(scene, $"mark{slot}_notfound", m.Score);
+
             return new MarkReading(m.Found, m.Score, m.CenterX, m.CenterY);
+        }
+
+        /// <summary>
+        /// 실패한 화면을 파일로 남기고 <b>경로를 로그에 적는다</b>.
+        ///
+        /// <para>경로를 적어야 하는 이유: 사진만 쌓여 있으면 어느 실패의 것인지 못 고른다.
+        /// 로그 줄과 파일 이름이 같은 운전 번호를 달고 있어 둘을 잇는다.</para>
+        /// </summary>
+        private void SaveFailureScene(GrayImage? scene, string reason, double score)
+        {
+            string? path = AlignFailureImages.Save(scene, reason, score);
+            if (path != null)
+                Log($"실패 화면을 남겼습니다 — {path}", LogLevel.Warning);
         }
 
         /// <summary>
