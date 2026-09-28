@@ -373,6 +373,26 @@
                         Background="#334155" BorderBrush="#475569"
                         ToolTip="현재 필터로 조회된 로그를 CSV 로 저장"/>
 
+                <!-- 상세 로그 — 재현 안 되는 문제를 한 번 더 돌려 잡을 때. 30분 뒤 스스로 꺼진다.
+                     시한을 둔 이유: 켜 둔 채 잊으면 하루 만에 총량 상한에 걸려 옛 로그가 먼저 지워진다. -->
+                <Button Content="{Binding VerboseButtonText}" Command="{Binding ToggleVerboseCommand}"
+                        Width="170" Height="38" Margin="12,0,0,0"
+                        ToolTip="폴링·통신 상세 줄을 30분 동안 남깁니다. 시한이 지나면 스스로 꺼집니다 — 켜 둔 채 두면 로그가 빨리 차서 옛 로그가 먼저 지워집니다.">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ModernActionButton}">
+                            <Setter Property="Background"  Value="#334155"/>
+                            <Setter Property="BorderBrush" Value="#475569"/>
+                            <Style.Triggers>
+                                <!-- 켜져 있는 동안은 눈에 띄어야 한다 — 꺼야 할 것을 잊지 않도록. -->
+                                <DataTrigger Binding="{Binding IsVerbose}" Value="True">
+                                    <Setter Property="Background"  Value="#78350F"/>
+                                    <Setter Property="BorderBrush" Value="#F59E0B"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
                 <!-- 원격 분석용 묶음 — 로그·DB·설정·PCC cfg·엔진 로그·장비 정보를 zip 하나로.
                      고객에게 "이 버튼 눌러서 나온 파일을 보내 주세요" 한마디로 끝나게 하려는 것이다. -->
                 <Button Content="로그 압축" Command="{Binding CompressLogsCommand}"

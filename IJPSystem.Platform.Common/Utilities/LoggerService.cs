@@ -27,6 +27,69 @@ namespace IJPSystem.Platform.Common.Utilities
         private static string  _currentDate = "";
         private static long    _currentSize;
 
+        // ── 상세 로그(DEBUG) ──────────────────────────────────────────────────
+        //
+        // 재현 안 되는 문제에 "이번엔 상세로 켜고 한 번 더 돌려 주세요" 가 가능해야 한다.
+        // 다만 <b>켜 둔 채 잊는 것</b>이 진짜 위험이다 — 폴링 계통을 하나만 켜도 시간당 수 MB 라,
+        // 하루면 총량 상한에 걸려 <b>정작 필요한 옛 로그가 먼저 지워진다</b>.
+        // 그래서 켤 때 <b>반드시 시한을 받고</b>, 지나면 스스로 INFO 로 돌아온다.
+
+        /// <summary>한 번에 켜 둘 수 있는 최대 시간. 이보다 길게 달라고 해도 여기서 자른다.</summary>
+        public static readonly TimeSpan MaxVerboseWindow = TimeSpan.FromHours(2);
+
+        private static DateTime _verboseUntil = DateTime.MinValue;
+
+        /// <summary>지금 DEBUG 줄을 파일에 쓰는가.</summary>
+        public static bool IsVerbose
+        {
+            get { lock (_sync) return DateTime.Now < _verboseUntil; }
+        }
+
+        /// <summary>상세 로그가 꺼지는 시각. 꺼져 있으면 null.</summary>
+        public static DateTime? VerboseUntil
+        {
+            get { lock (_sync) return DateTime.Now < _verboseUntil ? _verboseUntil : null; }
+        }
+
+        /// <summary>
+        /// 상세 로그를 <paramref name="window"/> 동안 켠다. 시한은 <see cref="MaxVerboseWindow"/> 로 잘린다.
+        /// 켜고 끄는 사실 자체를 남긴다 — 나중에 로그를 읽는 사람이 "왜 이 구간만 촘촘한가" 를 안다.
+        /// </summary>
+        public static DateTime EnableVerbose(TimeSpan window, string? who = null)
+        {
+            if (window > MaxVerboseWindow) window = MaxVerboseWindow;
+            if (window < TimeSpan.Zero)    window = TimeSpan.Zero;
+
+            DateTime until;
+            lock (_sync) { _verboseUntil = DateTime.Now + window; until = _verboseUntil; }
+
+            WriteToFile("INFO", $"[LOG] 상세 로그 ON — {until:HH:mm:ss} 까지 " +
+                                $"({window.TotalMinutes:F0}분){(who == null ? "" : $" · {who}")}. " +
+                                "시한이 지나면 스스로 꺼집니다.");
+            return until;
+        }
+
+        /// <summary>상세 로그를 지금 끈다.</summary>
+        public static void DisableVerbose(string? who = null)
+        {
+            bool wasOn;
+            lock (_sync) { wasOn = DateTime.Now < _verboseUntil; _verboseUntil = DateTime.MinValue; }
+
+            if (wasOn) WriteToFile("INFO", $"[LOG] 상세 로그 OFF{(who == null ? "" : $" · {who}")}");
+        }
+
+        /// <summary>
+        /// 상세 로그가 켜져 있을 때만 남긴다. <b>메시지를 지연 생성</b>한다 —
+        /// 꺼져 있을 때 문자열을 만들면 폴링 경로에서 그 비용만 남는다.
+        /// </summary>
+        public static void WriteVerbose(Func<string> message)
+        {
+            if (!IsVerbose) return;
+
+            try { WriteToFile("DEBUG", message()); }
+            catch { /* 메시지를 만들다 난 예외로 폴링이 멈추면 안 된다 */ }
+        }
+
         public static void WriteToFile(string level, string message)
         {
             try

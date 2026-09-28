@@ -129,6 +129,31 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public ICommand ReportTodayCommand { get; }
         public ICommand ReportWeekCommand  { get; }
 
+        // ── 상세 로그 ─────────────────────────────────────────────────────────
+        // 재현 안 되는 문제에 "이번엔 상세로 켜고 한 번 더 돌려 주세요" 가 되게 하는 스위치.
+        // 시한부다 — 켜 둔 채 잊으면 하루 만에 총량 상한에 걸려 옛 로그가 먼저 지워진다.
+
+        /// <summary>한 번 누르면 켜지는 시간. 두 시간이 지나면 스스로 꺼진다.</summary>
+        private static readonly TimeSpan VerboseWindow = TimeSpan.FromMinutes(30);
+
+        public ICommand ToggleVerboseCommand { get; }
+
+        public bool IsVerbose => LoggerService.IsVerbose;
+
+        /// <summary>버튼 글자 — 켜져 있으면 <b>언제 꺼지는지</b>까지 보인다.</summary>
+        public string VerboseButtonText =>
+            LoggerService.VerboseUntil is DateTime t ? $"상세 로그 ON ({t:HH:mm} 까지)" : "상세 로그";
+
+        private void ToggleVerbose()
+        {
+            if (LoggerService.IsVerbose) LoggerService.DisableVerbose(SessionUser.Tag);
+            else                         LoggerService.EnableVerbose(VerboseWindow, SessionUser.Tag);
+
+            OnPropertyChanged(nameof(IsVerbose));
+            OnPropertyChanged(nameof(VerboseButtonText));
+            Refresh();
+        }
+
         /// <summary>리포트가 읽을 로그 총량 상한. x86 이라 로그를 문자열로 올리면 크기의 두 배 넘게 먹는다.</summary>
         private const long ReportMaxBytes = 150L * 1024 * 1024;
         /// <summary>C:\Logs\Report 에 리포트를 며칠 남기나.</summary>
@@ -172,6 +197,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             CompressLogsCommand = new RelayCommand(async _ => await CompressLogsAsync(), _ => !IsCompressing);
             ReportTodayCommand = new RelayCommand(async _ => await MakeReportAsync(1), _ => !IsReporting);
             ReportWeekCommand  = new RelayCommand(async _ => await MakeReportAsync(7), _ => !IsReporting);
+            ToggleVerboseCommand = new RelayCommand(_ => ToggleVerbose());
             SetCategoryCommand = new RelayCommand(p =>
             {
                 ActiveCategory = (p as string) ?? "ALL";
