@@ -184,6 +184,18 @@ namespace IJPSystem.Platform.HMI.Common
                 : $"{bits} · {ceiling} · {Format(s.Value)}";
         }
 
+        /// <summary>
+        /// 지금 주소공간 여유[MB]. 못 재면 null — 상태 기록(StateRecorder)이 한 칸으로 쓴다.
+        /// </summary>
+        public static double? TotalFreeMb
+        {
+            get
+            {
+                var s = Sample();
+                return s == null ? null : s.Value.TotalFree / (1024.0 * 1024.0);
+            }
+        }
+
         private static string Format(Sampled s) =>
             $"사용 {Mb(s.Committed)}MB · 여유 {Mb(s.TotalFree)}MB · 최대연속 {Mb(s.LargestFree)}MB · GC {Mb(GC.GetTotalMemory(false))}MB";
 

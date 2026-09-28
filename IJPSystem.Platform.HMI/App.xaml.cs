@@ -18,6 +18,7 @@ using IJPSystem.Platform.HMI.Common.Models;
 using IJPSystem.Platform.HMI.ViewModels;
 using IJPSystem.Platform.HMI.Views;
 using IJPSystem.Platform.Infrastructure.Config;
+using IJPSystem.Platform.Infrastructure.Diagnostics;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -170,6 +171,9 @@ namespace IJPSystem.Platform.HMI
 
                 // 드라이버 Connect 후 실제 로드된 네이티브 DLL(ComiEcatSdk 등) 경로·버전 기록
                 LogLoadedNativeModules();
+
+                // 축 상태를 주기적으로 남긴다 — 사고가 난 뒤의 한 줄로는 "언제부터 나빠졌나" 를 못 본다.
+                StartStateRecorder(_machine);
 
                 splashVM.MachineName = _machine.MachineName.ToUpper();
 
@@ -423,6 +427,58 @@ namespace IJPSystem.Platform.HMI
                     LoggerService.WriteToFile("INFO", line);
             }
             catch { /* 배너 실패는 앱 진행에 영향 없음 */ }
+        }
+
+        /// <summary>
+        /// 축 상태를 10초마다 CSV 로 남기기 시작한다(<c>C:\Logs\State-yyyy-MM-dd.csv</c>).
+        ///
+        /// <para><b>왜 축만인가</b>: 음압은 이미 본 로그에 추세로 남고 리포트가 그려 준다.
+        /// 남은 구멍이 축이었다 — 추종오차가 몇 주에 걸쳐 커지는 것은 지금 어디에도 안 남는다.</para>
+        ///
+        /// <para>불감대를 둔다 — 장비가 서 있는 밤에는 줄이 쌓이지 않고, 5분마다 한 줄만 남아
+        /// "기록기는 살아 있고 값이 안 변했다" 를 말한다. 운전 중에는 위치가 계속 바뀌므로
+        /// 10초마다 한 줄이다(8시간 운전 ≈ 2,900줄 ≈ 0.7MB).</para>
+        /// </summary>
+        private static void StartStateRecorder(object? machine)
+        {
+            try
+            {
+                var m = machine as IJPSystem.Machines.Pulse.PulseMachine;
+                var motion = m?.Motion;
+                var axes   = m?.Config?.MotionAxisList;
+                if (motion == null || axes == null || axes.Count == 0)
+                {
+                    LoggerService.WriteToFile("INFO", "[STATE] 축 정보가 없어 상태 기록을 시작하지 않습니다.");
+                    return;
+                }
+
+                var channels = new List<StateRecorder.Channel>();
+                foreach (var ax in axes)
+                {
+                    string id = ax.AxisNo;
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+
+                    // 위치 — 0.01mm 보다 작은 움직임은 잡음으로 본다(엔코더 최저 자리가 떠는 폭).
+                    channels.Add(new StateRecorder.Channel(
+                        $"{id}.pos", () => motion.GetActualPosition(id), 0.01));
+
+                    // 추종오차 — 이것이 서서히 커지는 것이 이 기록의 본래 목적이다.
+                    channels.Add(new StateRecorder.Channel(
+                        $"{id}.err", () => motion.GetStatus(id)?.FollowingError, 0.005));
+                }
+
+                // 주소공간 여유 — x86 이라 이것이 마르면 렌더가 죽는다. [MEM] 줄과 함께 보면
+                // "언제부터 줄기 시작했나" 가 그래프로 보인다.
+                channels.Add(new StateRecorder.Channel(
+                    "mem.freeMB", () => Common.MemoryWatchdog.TotalFreeMb, 16.0, "F0"));
+
+                StateRecorder.Start(channels);
+            }
+            catch (Exception ex)
+            {
+                // 기록기를 못 띄웠다고 장비가 안 뜨면 안 된다.
+                LoggerService.WriteToFile("WARN", $"[STATE] 상태 기록을 시작하지 못했습니다 — {ExceptionText.Summary(ex)}");
+            }
         }
 
         /// <summary>로드된 벤더 네이티브 DLL(ComiEcat/cmm 등)의 경로·파일버전 기록 — 비트수/버전 불일치 진단.</summary>
