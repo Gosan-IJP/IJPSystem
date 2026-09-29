@@ -9,6 +9,10 @@ namespace IJPSystem.Tests
     /// 출하 후 분석용 로그 도구 — 운전 번호와 예외 요약. 둘 다 틀리면 로그는 남는데 쓸 수가 없다
     /// (번호가 겹치면 두 운전이 섞이고, 요약이 겉껍데기만 적으면 원인이 안 보인다).
     /// </summary>
+    // ★RunContext 는 정적이다. 이 시험이 운전 번호를 쥐고 있는 동안 StateRecorderTests 가
+    //   줄을 만들면 run 칸에 남의 번호가 섞여 들어가 그쪽이 깨진다(실제로 간헐 실패했다,
+    //   2026-09-29). 같은 컬렉션에 넣어 병렬로 겹치지 않게 한다.
+    [Collection("RunContext")]
     public class RunLoggingTests
     {
         // RunContext 는 정적이라 테스트끼리 섞이면 안 된다 — 이 클래스 안에서만 쓰고, 끝에는 반드시 비운다.

@@ -18,6 +18,9 @@ namespace IJPSystem.Tests
     /// <para>타이머를 돌리지 않는다. 시험이 시간에 기대면 느린 PC 에서 이유 없이 깨진다 —
     /// 대신 판정 함수를 직접 부른다.</para>
     /// </summary>
+    // 기록 줄에 RunContext(정적)의 운전 번호가 들어간다 — RunLoggingTests 와 병렬로 돌면
+    // 남의 번호가 섞여 들어와 간헐적으로 깨진다. 같은 컬렉션으로 묶어 막는다.
+    [Collection("RunContext")]
     public class StateRecorderTests : IDisposable
     {
         private readonly List<string> _made = new();
