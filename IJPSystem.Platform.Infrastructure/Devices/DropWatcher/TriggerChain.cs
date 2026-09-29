@@ -73,6 +73,21 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         /// </summary>
         public string CamCounter { get; set; } = "";
 
+        // ── 진단용 카운터 ─────────────────────────────────────────────────────
+        //
+        // ★체인이 "기동됨" 으로 떠도 그건 태스크를 만들었다는 뜻일 뿐이다. 입력이 하나도
+        //   없어도 멀쩡히 시작된다. 스트로브는 폭이 µs 단위라 눈으로도 판별할 수 없어서,
+        //   <b>남는 카운터로 엣지를 직접 세는 것</b>이 오실로스코프 없이 아는 유일한 방법이다.
+        //   (X-Series 는 카운터가 넷이고 ctr0·ctr1 만 쓰므로 둘이 남는다)
+        //
+        // 비워 두면 그 진단을 하지 않는다 — 체인 동작에는 영향이 없다.
+
+        /// <summary>토출 펄스(분주기 입력)를 그대로 세는 카운터.</summary>
+        public string DiagnosticInputCounter { get; set; } = "Dev1/ctr2";
+
+        /// <summary>분주기 출력을 세는 카운터.</summary>
+        public string DiagnosticOutputCounter { get; set; } = "Dev1/ctr3";
+
         /// <summary>카메라가 LED 와 같은 펄스를 쓰는가(= 전용 카운터 없음).</summary>
         public bool CamSharesLed =>
             string.IsNullOrWhiteSpace(CamCounter) || CounterName(CamCounter) == CounterName(LedCounter);
@@ -108,8 +123,25 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         /// <summary>카메라 트리거 펄스 폭[µs]. 카메라 전용 카운터가 있을 때만 유효.</summary>
         public double CamWidthUs { get; set; } = 10.0;
 
-        /// <summary>토출 펄스의 상승/하강 엣지 선택. true=상승.</summary>
+        /// <summary>분주기 출력 → LED/Cam 트리거의 엣지 선택. true=상승.
+        /// 이쪽은 FPGA 내부 신호라 엣지가 깨끗하다 — 상승 그대로 두면 된다.</summary>
         public bool TriggerOnRisingEdge { get; set; } = true;
+
+        /// <summary>
+        /// <b>토출 펄스</b>(분주기 입력)의 엣지. 기본은 <b>하강</b>이다.
+        ///
+        /// <para>이것은 PCC 의 <b>오픈드레인</b> GP 출력이다 — 10K 풀업으로 끌어올리므로
+        /// Meteor 기술노트(PCC_HDC_GPIO)가 적어 두었듯 <b>하강엣지는 짧고 상승엣지는 느리다</b>.
+        /// 그래서 그 문서가 하강엣지 트리거를 권한다. 상승으로 두면 못 세거나 지터가 생기고,
+        /// 스트로브 지터는 방울이 흐려지는 것으로만 나타나서 원인을 찾기 어렵다.</para>
+        ///
+        /// <para>위 <see cref="TriggerOnRisingEdge"/> 와 다른 신호다 — 섞지 말 것.</para>
+        /// </summary>
+        public bool SpitPulseOnRisingEdge { get; set; } = false;
+
+        /// <summary>DAQmx 상수로 바꾼 값.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int SpitPulseEdgeValue => SpitPulseOnRisingEdge ? 10280 : 10171;   // Val_Rising / Val_Falling
 
         /// <summary>
         /// JSON 의 미지의 키(_comment 메모 등)를 보존한다.
@@ -119,6 +151,21 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         public Dictionary<string, System.Text.Json.JsonElement>? ExtraKeys { get; set; }
 
         // ── 환산 헬퍼 (NI 구현과 무관한 순수 계산 — 여기서 검증 가능) ─────────
+
+        /// <summary>
+        /// DAQmx 카운터 출력 펄스의 <b>최소 틱 수</b>. High·Low <b>각각</b>에 적용된다.
+        ///
+        /// <para>1 을 넣으면 채널 생성 자체가 거부된다 —
+        /// <c>-200077 … DAQmx_CO_Pulse_HighTicks, Requested 1, Minimum 2</c>
+        /// (2026-09-29 10호기 실장에서 확인). 하드웨어가 한 틱짜리 펄스를 만들지 못한다.</para>
+        /// </summary>
+        public const int MinPulseTicks = 2;
+
+        /// <summary>
+        /// 분주비의 하한. 분주기는 <c>Low + High = N</c> 으로 divide-by-N 을 만드는데
+        /// 둘 다 최소 <see cref="MinPulseTicks"/> 여야 하므로 N 은 그 두 배 이상이어야 한다.
+        /// </summary>
+        public const int MinDivideRatio = MinPulseTicks * 2;
 
         /// <summary>µs → 타임베이스 틱.</summary>
         public int UsToTicks(double us) => (int)Math.Round(us * 1e-6 * TimebaseRateHz);
@@ -269,18 +316,20 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
                 if (dv == cam) return $"분주기와 Cam 이 같은 카운터({dv})입니다. 서로 다른 카운터를 지정하세요.";
 
                 if (CamWidthUs <= 0) return "카메라 트리거 폭은 0보다 커야 합니다.";
-                if (UsToTicks(CamWidthUs) < 1)
-                    return $"카메라 폭 {CamWidthUs}µs 가 타임베이스 분해능({TicksToUs(1):F3}µs)보다 작습니다.";
+                if (UsToTicks(CamWidthUs) < MinPulseTicks)
+                    return $"카메라 폭 {CamWidthUs}µs 가 최소 펄스 폭({TicksToUs(MinPulseTicks):F3}µs)보다 작습니다.";
             }
 
-            if (DivideRatio < 2)   return "분주비는 2 이상이어야 합니다(1이면 분주 의미 없음).";
+            if (DivideRatio < MinDivideRatio)
+                return $"분주비는 {MinDivideRatio} 이상이어야 합니다 " +
+                       $"(High·Low 각각 최소 {MinPulseTicks}틱이 필요하므로 합이 {MinDivideRatio} 미만이면 만들 수 없습니다).";
             if (TimebaseRateHz <= 0) return "타임베이스 주파수가 0 이하입니다.";
             if (LedWidthUs <= 0)   return "LED 발광 폭은 0보다 커야 합니다.";
             if (InitialSkipPulses < 0) return "초기 무시 펄스 수는 음수일 수 없습니다.";
 
-            // 폭이 타임베이스 분해능보다 작으면 0틱이 되어 펄스가 나가지 않는다.
-            if (UsToTicks(LedWidthUs) < 1)
-                return $"LED 폭 {LedWidthUs}µs 가 타임베이스 분해능({TicksToUs(1):F3}µs)보다 작습니다.";
+            // 폭이 최소 틱보다 작으면 DAQmx 가 채널 생성을 거부한다(-200077).
+            if (UsToTicks(LedWidthUs) < MinPulseTicks)
+                return $"LED 폭 {LedWidthUs}µs 가 최소 펄스 폭({TicksToUs(MinPulseTicks):F3}µs)보다 작습니다.";
             return null;
         }
     }
@@ -319,6 +368,29 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         void Start(double spitFrequencyHz);
 
         void Stop();
+
+        /// <summary>
+        /// 지금까지 <b>실제로 나간 펄스 수</b>를 사람이 읽을 문장으로. 미기동이면 null.
+        ///
+        /// <para><b>왜 필요한가</b>: 체인이 "기동됨" 으로 떠도 그건 태스크를 만들었다는 뜻일 뿐,
+        /// 토출 펄스가 DAQ 입력까지 오는지는 아무도 모른다. 분주기 출력이 <b>0 이면 입력이
+        /// 안 들어온 것</b>(헤드 FireOut·배선), <b>늘고 있으면 그다음에서 막힌 것</b>(LED 전원·
+        /// 카메라 트리거)으로 갈린다. 스트로브는 1µs 폭이라 눈으로는 판별할 수 없다.</para>
+        /// </summary>
+        string? ActivityText();
+
+        /// <summary>
+        /// <b>DAQ 의 모든 PFI 입력을 훑어</b> 어디에 펄스가 들어오는지 찾는다. 토출 중에 불러야 한다.
+        ///
+        /// <para><b>왜 필요한가</b>: 설정한 단자(<see cref="TriggerChainSettings.SpitPulseTerminal"/>)
+        /// 에서 0 이 나왔을 때, 그것이 "헤드가 펄스를 안 낸다" 인지 "다른 핀으로 들어온다" 인지
+        /// 가릴 방법이 없다. 배선 도면이 틀렸을 수도 있고 PCC 의 출력 핀 번호가 다를 수도 있다.
+        /// 한 번 훑으면 <b>오실로스코프 없이</b> 그 답이 나온다.</para>
+        ///
+        /// <para>어디에서도 안 잡히면 신호가 DAQ 까지 오지 않는 것이다 — 그때는 소프트웨어가
+        /// 아니라 PCC 설정이나 배선을 봐야 한다.</para>
+        /// </summary>
+        string? ScanInputs();
     }
 
     /// <summary>
@@ -348,9 +420,19 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         public double  EffectiveFrameRateHz { get; private set; }
         public string? MarginWarning        { get; private set; }
 
+        private long _fired;
+
+        /// <summary>가상은 스스로 센 횟수를 돌려준다 — 실물과 같은 자리에서 같은 문장이 나와야 한다.</summary>
+        public string? ActivityText()
+            => IsRunning ? $"가상 트리거 {_fired}회 발생" : null;
+
+        /// <summary>가상에는 훑을 입력이 없다.</summary>
+        public string? ScanInputs() => null;
+
         public void Start(double spitFrequencyHz)
         {
             if (IsRunning) return;
+            _fired = 0;
 
             string? bad = _cfg.Validate();
             if (bad != null) throw new InvalidOperationException($"트리거 체인 설정 오류: {bad}");
@@ -382,6 +464,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
             {
                 try
                 {
+                    _fired++;
                     await _onTrigger().ConfigureAwait(false);
                     await Task.Delay(periodMs, ct).ConfigureAwait(false);
                 }

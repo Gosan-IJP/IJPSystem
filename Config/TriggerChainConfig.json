@@ -25,5 +25,11 @@
   "CamDelayUs": 0.0,
   "CamWidthUs": 10.0,
 
-  "TriggerOnRisingEdge": true
+  "_comment8": "★SpitPulseOnRisingEdge 는 false 가 기본이다. 토출 펄스는 PCC 의 오픈드레인 GP 출력(PL3)이라 10K 풀업으로 끌어올려서, Meteor 기술노트(PCC_HDC_GPIO)가 '하강엣지는 짧고 상승엣지는 느리다 — 하강으로 트리거하라'고 적어 두었다. 상승으로 두면 못 세거나 지터가 생기고, 스트로브 지터는 방울이 흐려지는 것으로만 나타난다. TriggerOnRisingEdge(분주기 출력 → LED)와는 다른 신호다 — 그쪽은 FPGA 내부 신호라 깨끗하므로 상승 그대로 둔다.",
+  "SpitPulseOnRisingEdge": false,
+  "TriggerOnRisingEdge": true,
+
+  "_comment9": "★진단용. 남는 카운터(ctr2·ctr3)로 엣지를 직접 세어 '펄스가 오는가'를 확인한다. 체인이 '기동됨'으로 떠도 입력이 하나도 없이 시작될 수 있고, 스트로브는 폭이 µs 라 눈으로 판별할 수 없다. 비우면 진단만 안 할 뿐 체인 동작에는 영향이 없다.",
+  "DiagnosticInputCounter": "Dev1/ctr2",
+  "DiagnosticOutputCounter": "Dev1/ctr3"
 }

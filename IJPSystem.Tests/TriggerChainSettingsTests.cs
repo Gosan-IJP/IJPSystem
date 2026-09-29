@@ -74,12 +74,29 @@ namespace IJPSystem.Tests
         [Fact]
         public void Validate_DefaultConfig_IsValid() => Assert.Null(Cfg().Validate());
 
-        [Fact]
-        public void Validate_RejectsDivideRatioBelowTwo()
+        /// <summary>
+        /// 분주비 하한. <b>2 가 아니라 4</b> 다 — 분주기는 Low+High=N 으로 divide-by-N 을
+        /// 만드는데 DAQmx 가 High·Low <b>각각</b> 최소 2틱을 요구하기 때문이다.
+        /// 실장에서 <c>-200077 (Requested 1, Minimum 2)</c> 로 트리거 체인이 뜨지 않았다
+        /// (2026-09-29 10호기).
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void Validate_RejectsDivideRatioBelowMinimum(int ratio)
         {
             var c = Cfg();
-            c.DivideRatio = 1;
+            c.DivideRatio = ratio;
             Assert.NotNull(c.Validate());
+        }
+
+        [Fact]
+        public void Validate_AcceptsMinimumDivideRatio()
+        {
+            var c = Cfg();
+            c.DivideRatio = TriggerChainSettings.MinDivideRatio;   // = 4
+            Assert.Null(c.Validate());
         }
 
         [Fact]

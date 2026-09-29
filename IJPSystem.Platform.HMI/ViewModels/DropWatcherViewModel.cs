@@ -966,6 +966,29 @@ namespace IJPSystem.Platform.HMI.ViewModels
         // 토출 중단 — Spit DW = OFF. 내부적으로 중단 명령 후 실제 idle 을 확인한다.
         private async Task<bool> StopSpitAsync()
         {
+            // ★멈추기 <b>전에</b> 몇 발이 나갔는지 읽는다 — 멈춘 뒤에는 못 읽는다.
+            //   "체인 기동됨" 은 태스크를 만들었다는 뜻일 뿐이다. 입력이 하나도 없어도 멀쩡히
+            //   시작되므로, 이 숫자가 없으면 "펄스가 안 온 것" 과 "와도 안 보이는 것" 을 가를
+            //   방법이 없다(스트로브 폭이 1µs 라 눈으로는 판별 불가).
+            try
+            {
+                string? act = _trigger.ActivityText();
+                if (!string.IsNullOrEmpty(act))
+                    _mainVM.AddLog($"[VISION] DropWatcher: 트리거 실적 — {act}", LogLevel.Info);
+
+                // 설정한 단자에서 하나도 안 잡혔으면, 그 자리에서 <b>모든 PFI 를 훑는다</b>.
+                // 토출이 아직 도는 지금이 유일한 기회다 — 멈춘 뒤에는 셀 것이 없다.
+                // "헤드가 안 낸다" 와 "다른 핀으로 들어온다" 를 가르는 유일한 방법이고,
+                // 몇 초 걸리므로 <b>이미 잘못된 경우에만</b> 한다.
+                if (act != null && act.Contains("0발"))
+                {
+                    string? scan = _trigger.ScanInputs();
+                    if (!string.IsNullOrEmpty(scan))
+                        _mainVM.AddLog($"[VISION] DropWatcher: 입력 훑기 — {scan}", LogLevel.Warning);
+                }
+            }
+            catch { /* 진단용이다. 여기서 실패해도 정지를 막지 않는다 */ }
+
             // 트리거 공급부터 차단(역순 정지) — 토출이 멎는 동안 헛 트리거가 나가지 않게.
             try { _trigger.Stop(); OnPropertyChanged(nameof(IsTriggerSynced)); }
             catch (Exception ex) { _mainVM.AddLog($"[VISION] DropWatcher: 트리거 체인 정지 실패: {ex.Message}", LogLevel.Warning); }
