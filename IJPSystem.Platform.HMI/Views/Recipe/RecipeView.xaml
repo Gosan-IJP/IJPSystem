@@ -442,8 +442,10 @@
                          스크롤은 두 열을 통틀어 한 벌만 둔다. 열마다 따로 스크롤하면 스크롤바를
                          내렸을 때 오른쪽 카드만 올라가고 [기본 설정]은 제자리에 남는다 — 같은
                          화면인데 한쪽만 움직이니 어느 스크롤바가 무엇을 미는지 알 수 없다. -->
+                    <!-- 가로 스크롤은 켜 둔다 — 두 카드를 Grid 로 고정했으므로, 창이 좁을 때
+                         접히는 대신 잘려 버리는 것을 막아야 한다. -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
+                                  HorizontalScrollBarVisibility="Auto">
                         <ScrollViewer.Resources>
                             <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource ModernScrollBarStyle}"/>
                         </ScrollViewer.Resources>
@@ -559,16 +561,23 @@
                              구성이 통째로 달라지고 인쇄 조건도 같이 바뀌므로, 한 곳에 묶여 있어야
                              헤드 교체가 레시피 전환으로 끝난다.
                              값 0 = 미입력이며, 아직 어떤 동작에도 쓰이지 않는다(입력·보관만). -->
-                            <!-- 두 박스를 가로로 나란히 둔다. WrapPanel 인 이유: 창이 좁아 두 개가
-                                 안 들어가면 예전처럼 아래로 내려가 준다 — Grid 두 칸으로 고정하면
-                                 좁은 화면에서 글라스 정보가 잘린다(가로 스크롤은 꺼 두어야 접힌다). -->
-                            <!-- 오른쪽 열은 카드 두 장(WrapPanel)이 나란히 서고, 그 아래 한 장이 더 붙는다.
-                                 기본 동작은 글라스 정보 아래여야 해서 WrapPanel 밖에 둔다 —
-                                 안에 넣으면 화면이 넓을 때 옆으로 붙는다. -->
-                            <WrapPanel Grid.Column="1" Orientation="Horizontal" Margin="0,20,20,20">
+                            <!-- 두 박스를 가로로 나란히 둔다.
+
+                                 예전에는 WrapPanel 이었다 — 창이 좁으면 알아서 아래로 접히라고.
+                                 그런데 [헤드 정보]에 칸이 늘면서 폭이 커지자 접히는 쪽이 <b>기본</b>이
+                                 되어, 넓은 화면에서도 글라스 정보가 아래로 내려갔다(2026-09-29).
+                                 접히는 것보다 <b>항상 오른쪽에 있는 것</b>이 중요하므로 Grid 두 칸으로
+                                 고정하고, 대신 위 ScrollViewer 의 가로 스크롤을 켜 두었다 —
+                                 창이 정말 좁으면 잘리는 대신 스크롤이 생긴다. -->
+                            <Grid Grid.Column="1" Margin="0,20,20,20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>  <!-- 헤드 정보 -->
+                                    <ColumnDefinition Width="Auto"/>  <!-- 글라스 정보 -->
+                                </Grid.ColumnDefinitions>
 
                                 <!-- 노즐 정보 -->
-                                <Border Background="#1E293B" CornerRadius="10"
+                                <Border Grid.Column="0"
+                                        Background="#1E293B" CornerRadius="10"
                                         BorderBrush="#334155" BorderThickness="1"
                                         Padding="16" Margin="0,0,12,12" VerticalAlignment="Top" MinWidth="420">
                                     <StackPanel>
@@ -583,6 +592,48 @@
                                                        VerticalAlignment="Center" Margin="10,1,0,0"
                                                        ToolTip="{DynamicResource Tip_HeadInfo_Sub}"/>
                                         </StackPanel>
+
+                                        <!-- ── 헤드 종류 ─────────────────────────────────────
+                                             아래 표<b>보다 위</b>에 둔다. 이것을 고르면 아래 칸들이
+                                             그 헤드의 도면값으로 채워지므로, 읽는 순서가 곧 쓰는 순서다.
+
+                                             ※표 안에 넣지 않은 이유: 아래 Grid 는 라벨과 입력칸이
+                                               같은 Grid.Row 를 공유하는데, 행을 하나 끼우면 22개를
+                                               전부 밀어야 하고 한쪽만 밀면 라벨 옆에 엉뚱한 칸이
+                                               붙는다(2026-08-13 에 그랬다). -->
+                                        <!-- 설명은 칸 옆이 아니라 <b>아래</b>에 둔다. 옆에 붙이면
+                                             카드가 그만큼 넓어져 [글라스 정보]가 오른쪽에 못 서고
+                                             아래로 접힌다(WrapPanel). -->
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Lbl_HeadType}"
+                                                       Style="{StaticResource SpecFieldLabel}"/>
+                                            <!-- 목록에 없는 헤드도 손으로 적을 수 있어야 한다 —
+                                                 새 헤드가 붙는 날 화면이 막아서는 안 된다.
+                                                 ★PropertyChanged 여야 한다. LostFocus 로 두면 목록에서 골라도
+                                                   다른 데를 누르기 전까지는 아래 칸이 안 채워져, 고른 것이
+                                                   먹지 않은 것처럼 보인다. -->
+                                            <ComboBox Grid.Row="0" Grid.Column="1"
+                                                      Width="180" Height="30" Margin="0,4"
+                                                      HorizontalAlignment="Left"
+                                                      Style="{StaticResource ModernEditableComboBoxStyle}"
+                                                      ItemsSource="{Binding HeadTypeOptions}"
+                                                      Text="{Binding HeadType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="1"
+                                                       Text="{DynamicResource Hint_HeadType}"
+                                                       Foreground="#475569" FontSize="11"
+                                                       Margin="2,0,0,4" TextWrapping="Wrap" MaxWidth="300"
+                                                       HorizontalAlignment="Left"/>
+                                        </Grid>
 
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -610,20 +661,15 @@
                                                 <RowDefinition Height="Auto"/>   <!-- 10 총 노즐 수 -->
                                             </Grid.RowDefinitions>
 
-                                            <!-- ── 헤드 신원·치수 ───────────────────────────── -->
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Lbl_HeadName}"
-                                                       Style="{StaticResource SpecFieldLabel}"/>
-                                            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
-                                                <Border Style="{StaticResource SpecFieldBox}" Width="180">
-                                                    <TextBox Text="{Binding HeadName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                             Style="{StaticResource SpecNameBox}"/>
-                                                </Border>
-                                                <TextBlock Text="{DynamicResource Hint_HeadName}"
-                                                           Foreground="#475569" FontSize="11"
-                                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                            </StackPanel>
+                                            <!-- ── 헤드 신원 ─────────────────────────────────
+                                                 [헤드명] 칸은 뺐다(2026-09-29). 바로 위 [헤드 종류]를
+                                                 고르는데 이름을 또 적게 하면 둘이 어긋날 수 있고,
+                                                 어긋나면 로그와 레시피 기록이 서로 다른 헤드를 가리킨다.
+                                                 이제 종류가 이름을 정한다(DB 의 HeadName 컬럼은 그대로).
 
-                                            <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource SpecDivider}"/>
+                                                 ※행 번호(0·1)는 비워 둔 채 남긴다 — 아래 22개를 다시
+                                                   매기다 라벨과 입력칸이 어긋난 적이 있다(2026-08-13).
+                                                   내용이 없는 Auto 행은 높이 0 이라 보이지 않는다. -->
 
                                             <!-- ── 노즐 간격 ────────────────────────────────── -->
                                             <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Lbl_NozzlePitch}"
@@ -725,11 +771,107 @@
                                                            Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Grid>
+
+                                        <!-- ── 이 헤드가 쓸 PCC 설정 ─────────────────────────
+                                             cfg 안의 HeadType·파형 목록·bpp 는 <b>헤드의 것</b>인데
+                                             지금까지 장비 전체 설정(AppConfig.json)에 있었다. 헤드를
+                                             바꾸려면 설정 파일을 손으로 고쳐야 했고, 어느 레시피가
+                                             어떤 cfg 로 찍었는지 기록도 없었다. -->
+                                        <Border Style="{StaticResource SpecDivider}" Margin="0,12,0,8"/>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <!-- 설명은 칸 아래 줄에 둔다 — 옆에 붙이면 카드가 넓어져
+                                                 [글라스 정보]가 오른쪽에 못 선다. -->
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>   <!-- 0 cfg 경로 -->
+                                                <RowDefinition Height="Auto"/>   <!-- 1   〃 설명 -->
+                                                <RowDefinition Height="Auto"/>   <!-- 2 ★불일치 경고 -->
+                                                <RowDefinition Height="Auto"/>   <!-- 3 칩 겹침 -->
+                                                <RowDefinition Height="Auto"/>   <!-- 4   〃 설명 -->
+                                                <RowDefinition Height="Auto"/>   <!-- 5 스태거 보상 -->
+                                                <RowDefinition Height="Auto"/>   <!-- 6   〃 설명 -->
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Lbl_MeteorConfig}"
+                                                       Style="{StaticResource SpecFieldLabel}"/>
+                                            <!-- 경로를 손으로 적게 두면 오타가 조용히 넘어간다 —
+                                                 파일이 없으면 헤드가 말없이 가상으로 떨어져, 인쇄는
+                                                 도는데 잉크만 안 나온다. Config 폴더에 <b>실제로 있는</b>
+                                                 .cfg 만 목록에 올린다. 빈 칸 = AppConfig.json 값. -->
+                                            <ComboBox Grid.Row="0" Grid.Column="1"
+                                                      Width="260" Height="30" Margin="0,4"
+                                                      HorizontalAlignment="Left"
+                                                      Style="{StaticResource ModernEditableComboBoxStyle}"
+                                                      ItemsSource="{Binding MeteorConfigOptions}"
+                                                      Text="{Binding MeteorConfigPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="{DynamicResource Tip_MeteorConfig}"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1"
+                                                       Text="{DynamicResource Hint_MeteorConfig}"
+                                                       Foreground="#475569" FontSize="11"
+                                                       Margin="2,0,0,4" TextWrapping="Wrap" MaxWidth="300"
+                                                       HorizontalAlignment="Left"/>
+
+                                            <!-- ★헤드 종류 ↔ cfg 불일치 경고.
+                                                 이 둘이 어긋나면 <b>어느 쪽도 오류를 내지 않는다</b> —
+                                                 엔진은 자기 cfg 대로 찍고 화면은 자기 배치대로 그린다.
+                                                 그림만 엉뚱하게 나오므로 화면이 말해 주는 수밖에 없다.
+                                                 막지는 않는다(특수 구성이 있을 수 있다). -->
+                                            <Border Grid.Row="2" Grid.ColumnSpan="2"
+                                                    Background="#3F1D1D" BorderBrush="#B91C1C" BorderThickness="1"
+                                                    CornerRadius="6" Padding="10,6" Margin="0,4,0,8"
+                                                    Visibility="{Binding HasHeadCfgWarning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <TextBlock Text="{Binding HeadCfgWarning}"
+                                                           Foreground="#FCA5A5" FontSize="11"
+                                                           TextWrapping="Wrap" MaxWidth="380"/>
+                                            </Border>
+
+                                            <!-- 칩 정책은 칩 헤드에만 뜻이 있다. 칩 없는 헤드에서
+                                                 물으면 무엇을 고르든 아무 일도 안 일어나는데 화면은
+                                                 고르라고 한다. -->
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Lbl_ChipSeam}"
+                                                       Style="{StaticResource SpecFieldLabel}"
+                                                       Visibility="{Binding UsesChips, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            <ComboBox Grid.Row="3" Grid.Column="1"
+                                                      Width="150" Height="30" Margin="0,4"
+                                                      HorizontalAlignment="Left"
+                                                      Style="{StaticResource ModernComboBoxStyle}"
+                                                      ItemsSource="{Binding ChipSeamOptions}"
+                                                      SelectedItem="{Binding ChipSeam, Mode=TwoWay}"
+                                                      Visibility="{Binding UsesChips, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="1"
+                                                       Text="{DynamicResource Hint_ChipSeam}"
+                                                       Foreground="#475569" FontSize="11"
+                                                       Margin="2,0,0,4" TextWrapping="Wrap" MaxWidth="300"
+                                                       HorizontalAlignment="Left"
+                                                       Visibility="{Binding UsesChips, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Lbl_ScanStagger}"
+                                                       Style="{StaticResource SpecFieldLabel}"
+                                                       Visibility="{Binding UsesChips, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            <ComboBox Grid.Row="5" Grid.Column="1"
+                                                      Width="180" Height="30" Margin="0,4"
+                                                      HorizontalAlignment="Left"
+                                                      Style="{StaticResource ModernComboBoxStyle}"
+                                                      ItemsSource="{Binding ScanStaggerOptions}"
+                                                      SelectedItem="{Binding ScanStaggerBy, Mode=TwoWay}"
+                                                      Visibility="{Binding UsesChips, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="1"
+                                                       Text="{DynamicResource Hint_ScanStagger}"
+                                                       Foreground="#475569" FontSize="11"
+                                                       Margin="2,0,0,4" TextWrapping="Wrap" MaxWidth="300"
+                                                       HorizontalAlignment="Left"
+                                                       Visibility="{Binding UsesChips, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
-                                <!-- 글라스 정보 — 노즐 정보 오른쪽 옆 -->
-                                <Border Background="#1E293B" CornerRadius="10"
+                                <!-- 글라스 정보 — 헤드 정보 오른쪽 옆 -->
+                                <Border Grid.Column="1"
+                                        Background="#1E293B" CornerRadius="10"
                                         BorderBrush="#334155" BorderThickness="1"
                                         Padding="16" Margin="0,0,0,12" VerticalAlignment="Top" MinWidth="420">
                                     <StackPanel>
@@ -845,7 +987,7 @@
                                     </StackPanel>
                                 </Border>
 
-                            </WrapPanel>
+                            </Grid>
 
                     </Grid>
                     </ScrollViewer>

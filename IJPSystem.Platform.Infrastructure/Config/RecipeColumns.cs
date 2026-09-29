@@ -45,6 +45,10 @@ namespace IJPSystem.Platform.Infrastructure.Config
             "NozzlePitchUm", "NozzleRowPitchUm",
             "HeadChipCount", "NozzleRows", "HeadNozzlesPerRow",
             "HeadWaveform", "NozzleCount",
+
+            // 헤드 종류와 그에 딸린 것 — 복사한 레시피가 <b>같은 헤드</b>로 찍혀야 한다.
+            // 여기 빠지면 복사본이 옛 헤드의 cfg 로 돌아 조용히 다른 그림이 나온다.
+            "HeadType", "MeteorConfigPath", "HeadChipSeam", "HeadScanStaggerBy",
         };
 
         /// <summary>복사할 열 전부.</summary>

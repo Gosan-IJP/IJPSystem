@@ -45,6 +45,10 @@ namespace IJPSystem.Platform.Infrastructure.Repositories
         public double? AlignToleranceYUm { get; set; }
 
         public string? HeadName          { get; set; }
+        public string? HeadType          { get; set; }
+        public string? MeteorConfigPath  { get; set; }
+        public string? HeadChipSeam      { get; set; }
+        public string? HeadScanStaggerBy { get; set; }
         public double? HeadWidthMm       { get; set; }
         public double? NozzlePitchUm     { get; set; }
         public int?    NozzleRows        { get; set; }
@@ -215,6 +219,16 @@ namespace IJPSystem.Platform.Infrastructure.Repositories
                 "AlignToleranceYUm REAL DEFAULT 20",
 
                 "HeadName TEXT",                     // 헤드 이름 — 어느 헤드로 찍은 레시피인지
+
+                // ── 헤드 종류와 그에 딸린 것들 (2026-09-29) ──────────────────
+                // 장비 하나로 헤드를 갈아 쓰므로 이 넷은 장비가 아니라 <b>레시피</b>의 것이다.
+                // 비어 있으면 종전 동작 — HeadType 이 없으면 칩 수로 배치를 판단하고,
+                // MeteorConfigPath 가 없으면 AppConfig.json 값을 쓴다.
+                "HeadType TEXT",                     // EPSON_S800 / EPSON_S3200 …
+                "MeteorConfigPath TEXT",             // 이 헤드가 쓸 PCC 엔진 설정(.cfg)
+                "HeadChipSeam TEXT",                 // 칩 겹침 처리 DropLater/Blend/Both
+                "HeadScanStaggerBy TEXT",            // 칩 스태거 보상 EngineCompensates/Software
+
                 "HeadWidthMm REAL DEFAULT 0",        // 헤드 폭(스캔 방향). 길이는 HeadLength
                 "NozzlePitchUm REAL DEFAULT 0",
                 "NozzleRows INTEGER DEFAULT 0",
@@ -296,6 +310,10 @@ namespace IJPSystem.Platform.Infrastructure.Repositories
                 AlignToleranceYUm = Dbl(r, "AlignToleranceYUm"),
 
                 HeadName          = Str(r, "HeadName"),
+                HeadType          = Str(r, "HeadType"),
+                MeteorConfigPath  = Str(r, "MeteorConfigPath"),
+                HeadChipSeam      = Str(r, "HeadChipSeam"),
+                HeadScanStaggerBy = Str(r, "HeadScanStaggerBy"),
                 HeadWidthMm       = Dbl(r, "HeadWidthMm"),
                 NozzlePitchUm     = Dbl(r, "NozzlePitchUm"),
                 NozzleRows        = Int(r, "NozzleRows"),
@@ -383,7 +401,9 @@ namespace IJPSystem.Platform.Infrastructure.Repositories
                              PatternMinScore=@PatternMinScore, AlignToleranceDeg=@AlignToleranceDeg, AlignToleranceXUm=@AlignToleranceXUm, AlignToleranceYUm=@AlignToleranceYUm,
                              HeadName=@HeadName, HeadWidthMm=@HeadWidthMm, NozzlePitchUm=@NozzlePitchUm, NozzleRows=@NozzleRows,
                              NozzleRowPitchUm=@NozzleRowPitchUm, HeadChipCount=@HeadChipCount,
-                             HeadNozzlesPerRow=@HeadNozzlesPerRow, HeadWaveform=@HeadWaveform, NozzleCount=@NozzleCount
+                             HeadNozzlesPerRow=@HeadNozzlesPerRow, HeadWaveform=@HeadWaveform, NozzleCount=@NozzleCount,
+                             HeadType=@HeadType, MeteorConfigPath=@MeteorConfigPath,
+                             HeadChipSeam=@HeadChipSeam, HeadScanStaggerBy=@HeadScanStaggerBy
                          WHERE Id=@RecipeId",
                 new
                 {
@@ -394,6 +414,7 @@ namespace IJPSystem.Platform.Infrastructure.Repositories
                     h.HeadName, h.HeadWidthMm, h.NozzlePitchUm, h.NozzleRows,
                     h.NozzleRowPitchUm, h.HeadChipCount,
                     h.HeadNozzlesPerRow, h.HeadWaveform, h.NozzleCount,
+                    h.HeadType, h.MeteorConfigPath, h.HeadChipSeam, h.HeadScanStaggerBy,
                     RecipeId = recipeId,
                 }, trans);
 

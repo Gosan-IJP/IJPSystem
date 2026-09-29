@@ -143,8 +143,9 @@ namespace IJPSystem.Platform.HMI.Services
             // ── meteor/ ──
             try
             {
-                string cfgPath = PathUtils.ResolveConfigPath(AppSettingsService.Current?.MeteorConfigPath,
-                                                             AppConstants.MeteorConfigFile);
+                string cfgPath = PathUtils.ResolveConfigPath(
+                    HeadSpec.ResolveMeteorConfig(AppSettingsService.Current?.MeteorConfigPath),
+                    AppConstants.MeteorConfigFile);
                 var cfg = MeteorConfigFile.Load(cfgPath);
                 if (cfg.Exists)
                 {

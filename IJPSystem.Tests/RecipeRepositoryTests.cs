@@ -48,6 +48,8 @@ namespace IJPSystem.Tests
             AlignToleranceDeg = 0.02, AlignToleranceXUm = 15, AlignToleranceYUm = 15,
             HeadName = head, HeadWidthMm = 12, NozzlePitchUm = 84.7, NozzleRows = 2, NozzleRowPitchUm = 42.35,
             HeadChipCount = 1, HeadNozzlesPerRow = 400, HeadWaveform = "Middle", NozzleCount = 800,
+            HeadType = "EPSON_S800", MeteorConfigPath = "PccE/DefaultEpsonS800_PccE.cfg",
+            HeadChipSeam = "DropLater", HeadScanStaggerBy = "EngineCompensates",
         };
 
         private SqliteConnection Db()
@@ -112,6 +114,13 @@ namespace IJPSystem.Tests
             var h = _repo.GetHeader("A")!;
             Assert.Null(h.HeadName);
             Assert.Null(h.HeadWaveform);
+
+            // 헤드 종류·cfg 도 비어 있어야 한다 — 비면 "칩 수로 판단 · AppConfig 의 cfg" 로
+            // 떨어지는 것이 옛 레시피의 동작이다. 여기에 기본값을 넣으면 그 길이 막힌다.
+            Assert.Null(h.HeadType);
+            Assert.Null(h.MeteorConfigPath);
+            Assert.Null(h.HeadChipSeam);
+            Assert.Null(h.HeadScanStaggerBy);
             Assert.Equal(1, h.Swath);        // 열 기본값은 그대로 읽힌다
             Assert.Equal(0, h.RunMode);      // ★기본 Dry Run
             Assert.Null(_repo.GetHeader("없는레시피"));
@@ -133,6 +142,12 @@ namespace IJPSystem.Tests
             Assert.Equal("S800", h.HeadName);
             Assert.Equal(84.7, h.NozzlePitchUm);
             Assert.Equal(400, h.HeadNozzlesPerRow);
+
+            // 헤드 종류와 그에 딸린 것 — 이것이 안 남으면 레시피를 다시 열 때 헤드가 바뀐다.
+            Assert.Equal("EPSON_S800", h.HeadType);
+            Assert.Equal("PccE/DefaultEpsonS800_PccE.cfg", h.MeteorConfigPath);
+            Assert.Equal("DropLater", h.HeadChipSeam);
+            Assert.Equal("EngineCompensates", h.HeadScanStaggerBy);
             Assert.Equal(120, _repo.GetMotors("A").Single().Config.Move.Velocity);
             Assert.Contains(_repo.GetPoints("A"), p => p is { PointName: "READY", AxisName: "Z", IsUsed: false });
 

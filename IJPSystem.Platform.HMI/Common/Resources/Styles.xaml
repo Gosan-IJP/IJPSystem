@@ -717,6 +717,85 @@
         </Style.Resources>
     </Style>
 
+    <!-- 직접 입력도 되는 콤보박스(IsEditable="True" 전용).
+
+         ★위 ModernComboBoxStyle 을 IsEditable 로 쓰면 안 된다. 그 템플릿에는
+           <b>PART_EditableTextBox 가 없다</b> — WPF 는 딱 그 이름의 TextBoxBase 를 찾아
+           글자를 넣고 선택 결과를 반영하는데, 없으면 목록은 열리지만 고른 값이
+           아무 데도 안 들어간다(화면상 "선택이 안 되는" 증상). 2026-09-29.
+
+         별도 스타일로 둔 이유: 위 스타일은 돌아가는 화면 네 곳이 쓰고 있어
+         손대면 그쪽까지 위험해진다. -->
+    <Style x:Key="ModernEditableComboBoxStyle" TargetType="ComboBox"
+           BasedOn="{StaticResource ModernComboBoxStyle}">
+        <Setter Property="IsEditable" Value="True"/>
+        <!-- 자동완성을 끈다. 켜 두면 "EPSON_S" 까지 쳤을 때 EPSON_S800 으로 멋대로
+             완성되어, EPSON_S3200 을 칠 수가 없다. -->
+        <Setter Property="IsTextSearchEnabled" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="26"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border x:Name="Bd" Grid.ColumnSpan="2" Background="#0F172A"
+                                BorderBrush="#334155" BorderThickness="1" CornerRadius="6"/>
+
+                        <!-- 이름이 곧 계약이다 — PART_EditableTextBox 여야 ComboBox 가 찾는다. -->
+                        <TextBox x:Name="PART_EditableTextBox" Grid.Column="0"
+                                 Margin="10,1,0,1" Padding="0"
+                                 Background="Transparent" BorderThickness="0"
+                                 Foreground="White" CaretBrush="White"
+                                 FontSize="14" FontWeight="Normal"
+                                 VerticalContentAlignment="Center"
+                                 IsReadOnly="{TemplateBinding IsReadOnly}"/>
+
+                        <!-- 화살표만 누름 대상. 배경 전체를 토글로 덮으면 글자를 찍으려고
+                             누른 순간 목록이 열려 입력을 가로챈다. -->
+                        <ToggleButton x:Name="ToggleBtn" Grid.Column="1"
+                                      Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent">
+                                        <Path HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Data="M0,0 L4,4 L8,0 Z" Fill="#94A3B8"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+
+                        <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                               AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                            <Border Background="#1F2937" BorderBrush="#334155" BorderThickness="1"
+                                    CornerRadius="6" Margin="0,2,0,0"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer>
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#3B82F6"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#3B82F6"/>
+                        </Trigger>
+                        <Trigger Property="HasItems" Value="False">
+                            <Setter TargetName="PART_Popup" Property="Height" Value="0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="ComboBoxItem">
         <Setter Property="Background" Value="#1F2937"/>
         <Setter Property="Foreground" Value="White"/>

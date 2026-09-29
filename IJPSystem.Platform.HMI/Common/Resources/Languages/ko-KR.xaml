@@ -395,6 +395,20 @@
     <system:String x:Key="Lbl_HeadInfo">헤드 정보</system:String>
     <system:String x:Key="Lbl_HeadInfo_Sub">레시피별</system:String>
     <system:String x:Key="Tip_HeadInfo_Sub">헤드 사양은 이 레시피에만 적용됩니다. [적용]으로 활성 레시피가 되면 노즐 선택·패턴 생성·토출이 이 헤드를 따릅니다.</system:String>
+    <system:String x:Key="Lbl_HeadType">헤드 종류</system:String>
+    <system:String x:Key="Hint_HeadType">고르면 아래 값이 그 헤드의 도면값으로 채워집니다. 목록에 없으면 직접 입력</system:String>
+    <system:String x:Key="Lbl_MeteorConfig">PCC 설정(.cfg)</system:String>
+    <system:String x:Key="Tip_MeteorConfig">이 헤드가 쓸 PCC 엔진 설정. Config 폴더 기준 상대경로(예: PccE/DefaultEpsonS3200_PccE.cfg). 비우면 AppConfig.json 의 값을 씁니다.&#10;&#10;★엔진은 이 파일을 뜰 때 한 번 읽습니다 — 바꾼 뒤 앱을 다시 띄워야 적용됩니다.</system:String>
+    <system:String x:Key="Hint_MeteorConfig">비우면 AppConfig 값 · 바꾸면 앱 재시작 필요</system:String>
+    <system:String x:Key="Lbl_ChipSeam">칩 겹침</system:String>
+    <system:String x:Key="Hint_ChipSeam">DropLater=뒷칩을 뺌(기본) · Blend=가중치로 나눔 · Both=확인용(그 띠만 잉크 2배)</system:String>
+    <system:String x:Key="Lbl_ScanStagger">스태거 보상</system:String>
+    <system:String x:Key="Hint_ScanStagger">칩 스캔방향 어긋남을 누가 보상하나. 기본은 엔진 — 칩 경계가 계단으로 나오면 Software</system:String>
+
+    <!-- 헤드 종류 ↔ PCC 설정(.cfg) 불일치. 어긋나도 어느 쪽도 오류를 내지 않고 그림만 틀어진다. -->
+    <system:String x:Key="Warn_HeadCfgMismatch">★헤드 불일치 — 레시피는 {0}, PCC 설정(.cfg)은 {1} 입니다. 엔진과 화면이 서로 다른 헤드로 돌아, 오류 없이 그림만 틀어집니다.</system:String>
+    <system:String x:Key="Warn_HeadCfgMissing">PCC 설정 파일이 없습니다 — {0}. 헤드가 말없이 가상으로 떨어져 인쇄는 도는데 잉크가 안 나옵니다.</system:String>
+    <system:String x:Key="Warn_HeadCfgSilent">{0} 에 HeadType 줄이 없어 헤드가 맞는지 확인할 수 없습니다.</system:String>
     <system:String x:Key="Lbl_HeadName">헤드명</system:String>
     <system:String x:Key="Hint_HeadName">영문 대문자 · 예: EPSON-S800</system:String>
     <system:String x:Key="Lbl_NozzlePitch">노즐 피치</system:String>

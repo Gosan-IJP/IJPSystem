@@ -395,6 +395,20 @@
     <system:String x:Key="Lbl_HeadInfo">HEAD INFO</system:String>
     <system:String x:Key="Lbl_HeadInfo_Sub">Per recipe</system:String>
     <system:String x:Key="Tip_HeadInfo_Sub">The head spec belongs to this recipe only. Once [Apply] makes it the active recipe, nozzle selection, pattern generation and firing all follow this head.</system:String>
+    <system:String x:Key="Lbl_HeadType">Head type</system:String>
+    <system:String x:Key="Hint_HeadType">Picking one fills the values below from that head's drawing. Not listed? Type it in</system:String>
+    <system:String x:Key="Lbl_MeteorConfig">PCC config (.cfg)</system:String>
+    <system:String x:Key="Tip_MeteorConfig">The PCC engine config this head uses. Relative to the Config folder (e.g. PccE/DefaultEpsonS3200_PccE.cfg). Leave empty to use the value in AppConfig.json.&#10;&#10;The engine reads this file once at start — restart the app after changing it.</system:String>
+    <system:String x:Key="Hint_MeteorConfig">Empty = AppConfig value · restart needed after a change</system:String>
+    <system:String x:Key="Lbl_ChipSeam">Chip seam</system:String>
+    <system:String x:Key="Hint_ChipSeam">DropLater = drop the later chip (default) · Blend = split by weight · Both = check only (that band gets double ink)</system:String>
+    <system:String x:Key="Lbl_ScanStagger">Stagger by</system:String>
+    <system:String x:Key="Hint_ScanStagger">Who compensates the chip scan-direction offset. Engine by default — switch to Software if chip seams come out stepped</system:String>
+
+    <!-- Head type vs PCC config mismatch. Neither side raises an error — only the print comes out wrong. -->
+    <system:String x:Key="Warn_HeadCfgMismatch">★Head mismatch — recipe says {0}, PCC config (.cfg) says {1}. The engine and the screen run different heads; no error is raised, only the print comes out wrong.</system:String>
+    <system:String x:Key="Warn_HeadCfgMissing">PCC config file not found — {0}. The head falls back to virtual silently: printing runs but no ink comes out.</system:String>
+    <system:String x:Key="Warn_HeadCfgSilent">{0} has no HeadType line, so the head cannot be verified.</system:String>
     <system:String x:Key="Lbl_HeadName">Head name</system:String>
     <system:String x:Key="Hint_HeadName">Uppercase letters · e.g. EPSON-S800</system:String>
     <system:String x:Key="Lbl_NozzlePitch">Nozzle pitch</system:String>

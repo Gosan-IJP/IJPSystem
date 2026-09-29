@@ -206,9 +206,30 @@ namespace IJPSystem.Tests
             Assert.Equal("EPSON_S3200", cfg.HeadType);
             Assert.Equal(4, cfg.GreyLevels);
             Assert.Equal(600, cfg.Xdpi);
-            Assert.Equal("PCC-E Network", cfg.EthernetAdapter);
             Assert.Single(cfg.Waveforms);
             Assert.True(cfg.Waveforms[0].IsDefault);
+        }
+
+        /// <summary>
+        /// 두 cfg 의 <c>Adapter1</c>·<c>PccType</c> 은 <b>같아야 한다</b>.
+        ///
+        /// <para>이 둘은 헤드가 아니라 <b>이 제어 PC 의 배선</b>을 적은 값이다. 헤드를 바꾸느라
+        /// cfg 를 갈아 끼웠는데 어댑터 이름이 다르면 <b>PCC 가 아예 안 붙는다</b>(PCCsPresent=0).
+        /// 벤더 샘플을 그대로 들여올 때 실제로 그랬다 — S3200 샘플은 "PCC-E Network" 였다
+        /// (2026-09-29).</para>
+        /// </summary>
+        [Fact]
+        public void BothShippedCfgs_AgreeOnAdapterAndPccType()
+        {
+            string s800  = Path.Combine(RepoRoot(), "Config", "PccE", "DefaultEpsonS800_PccE.cfg");
+            string s3200 = Path.Combine(RepoRoot(), "Config", "PccE", "DefaultEpsonS3200_PccE.cfg");
+            if (!File.Exists(s800) || !File.Exists(s3200)) return;   // 배포본에 따라 없을 수 있다
+
+            var a = MeteorConfigFile.Load(s800);
+            var b = MeteorConfigFile.Load(s3200);
+
+            Assert.Equal(a.EthernetAdapter, b.EthernetAdapter);
+            Assert.Equal(a.PccType,         b.PccType);
         }
 
         private static string RepoRoot()

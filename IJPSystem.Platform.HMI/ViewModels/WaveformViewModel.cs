@@ -157,7 +157,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// PCC 가 읽는 PrintEngine 설정 파일. 우리가 만드는 파일이 아니라 위치만 보여 준다.
         /// </summary>
         public string MeteorConfigPath { get; } = PathUtils.ResolveConfigPath(
-            AppSettingsService.Current?.MeteorConfigPath, AppConstants.MeteorConfigFile);
+            IJPSystem.Platform.Infrastructure.Config.HeadSpec.ResolveMeteorConfig(
+                AppSettingsService.Current?.MeteorConfigPath),
+            AppConstants.MeteorConfigFile);
 
         public bool HasMeteorConfig => File.Exists(MeteorConfigPath);
 

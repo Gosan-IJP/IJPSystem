@@ -113,6 +113,13 @@ namespace IJPSystem.Platform.Infrastructure.Config
             // ── 칩이 엇갈린 헤드(S3200) ───────────────────────────────────────
             // 1 이면 칩 없는 헤드(S800)로 본다 — 기존 장비는 아무것도 넣지 않아도 그대로 돈다.
 
+            /// <summary>
+            /// 헤드 이름(<c>EPSON_S800</c> / <c>EPSON_S3200</c> …). <b>배치를 고르는 기준</b>이라
+            /// 칩 수보다 먼저 본다. 비어 있으면 칩 수로 판단한다(옛 레시피 호환).
+            /// </summary>
+            public const string HeadType             = "Head.Type";
+            /// <summary>이 헤드가 쓸 PCC 엔진 설정(.cfg). 비면 AppConfig.json 의 MeteorConfigPath.</summary>
+            public const string HeadMeteorConfigPath = "Head.MeteorConfigPath";
             /// <summary>헤드 안의 칩 수. S3200 = 4, S800 = 1.</summary>
             public const string HeadChipCount        = "Head.ChipCount";
             /// <summary>칩 하나의 <b>한 열</b> 노즐 수. S3200 = 400.</summary>

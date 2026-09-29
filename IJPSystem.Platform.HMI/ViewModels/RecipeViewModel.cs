@@ -220,6 +220,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
                 OnPropertyChanged(nameof(SwathHint));
                 OnPropertyChanged(nameof(ActivePrintDirectionText));
+                RefreshHeadCfgWarning();   // 경고문도 선택 언어를 따라가야 한다
             }
         }
         #region Properties
@@ -454,6 +455,226 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
         }
 
+        // ── 헤드 종류 ─────────────────────────────────────────────────────────
+        // 장비 하나로 헤드를 갈아 쓰므로 종류도 레시피의 것이다. [적용] 을 누르는 순간이 곧 교체다.
+
+        private string _headType = "";
+
+        /// <summary>
+        /// 헤드 종류(<c>EPSON_S800</c> / <c>EPSON_S3200</c> …). <b>배치를 고르는 기준</b>이다.
+        ///
+        /// <para>고르면 그 헤드의 <b>도면값이 아래 칸에 채워진다</b> — 칩 수·열 수·열당 노즐 수·
+        /// 피치·총 노즐 수·폭. 여섯 칸을 손으로 맞추다 하나만 틀리면 화면과 인쇄가 갈리는데,
+        /// 화면에는 아무 표시가 없다. 채워진 뒤 고쳐도 된다(특수 구성).</para>
+        ///
+        /// <para>비워 두면 종전대로 <b>칩 수로</b> 배치를 판단한다 — 이 칸이 없던 옛 레시피가
+        /// 그대로 돌아야 한다.</para>
+        /// </summary>
+        public string HeadType
+        {
+            get => _headType;
+            set
+            {
+                string v = (value ?? "").Trim();
+                if (!SetProperty(ref _headType, v)) return;
+
+                if (!_isLoading)
+                {
+                    IsDirty = true;
+                    ApplyHeadDefaults(v);
+
+                    // [헤드명] 칸은 화면에서 뺐다(2026-09-29) — 헤드 종류를 고르는데 이름을 또
+                    // 적게 하면 둘이 어긋날 수 있고, 어긋나면 로그·레시피 기록이 서로 다른
+                    // 헤드를 가리킨다. 이제 종류가 이름을 정한다(DB 컬럼은 그대로 남는다).
+                    if (v.Length > 0)
+                        HeadName = IJPSystem.Platform.Infrastructure.Config.HeadCatalog.Find(v)?.Name ?? v;
+                }
+                OnPropertyChanged(nameof(UsesChips));
+                RefreshHeadCfgWarning();
+            }
+        }
+
+        /// <summary>고를 수 있는 헤드 목록. 목록에 없는 이름도 손으로 넣을 수 있다.</summary>
+        public IReadOnlyList<string> HeadTypeOptions =>
+            IJPSystem.Platform.Infrastructure.Config.HeadCatalog.Names;
+
+        /// <summary>
+        /// 칩 관련 칸이 이 헤드에 뜻이 있는가 — 칩 없는 헤드에서 [칩 겹침] 을 물으면
+        /// 무엇을 고르든 아무 일도 일어나지 않는데 화면은 고르라고 한다.
+        /// </summary>
+        public bool UsesChips =>
+            IJPSystem.Platform.Infrastructure.Config.HeadCatalog.Find(_headType)?.UsesChips
+            ?? ChipCount > 1;
+
+        /// <summary>
+        /// 고른 헤드의 도면값을 칸에 채운다. 모르는 이름이면 <b>아무것도 건드리지 않는다</b> —
+        /// 목록에 없는 헤드를 손으로 적어 넣는 길을 막지 않기 위해서다.
+        /// </summary>
+        private void ApplyHeadDefaults(string name)
+        {
+            var e = IJPSystem.Platform.Infrastructure.Config.HeadCatalog.Find(name);
+            if (e == null) return;
+
+            NozzleCount   = e.NozzleCount;
+            NozzleRows    = e.Rows;
+            NozzlesPerRow = e.NozzlesPerRow;
+            NozzlePitchUm = e.InRowPitchUm;
+            ChipCount     = e.ChipCount;
+            HeadWidthMm   = e.HeadWidthMm;
+
+            _addLogAction?.Invoke(
+                $"[RECIPE] 헤드 {e.Name} 기본값을 채웠습니다 — 노즐 {e.NozzleCount} · 칩 {e.ChipCount} · " +
+                $"열 {e.Rows} × {e.NozzlesPerRow} · 피치 {e.InRowPitchUm:F3}µm · 폭 {e.HeadWidthMm:F3}mm. " +
+                "[저장] 해야 남습니다.", LogLevel.Info);
+        }
+
+        private string _meteorConfigPath = "";
+
+        /// <summary>
+        /// 이 헤드가 쓸 PCC 엔진 설정(.cfg). 비우면 <c>AppConfig.json</c> 의 값을 쓴다.
+        ///
+        /// <para>★엔진은 cfg 를 <b>뜰 때 한 번</b> 읽는다 — 바꾸고 [적용] 해도 <b>앱을 다시 띄워야</b>
+        /// 실제 헤드가 바뀐다. 운전 중 교체는 아직 없다.</para>
+        /// </summary>
+        public string MeteorConfigPath
+        {
+            get => _meteorConfigPath;
+            set
+            {
+                string v = (value ?? "").Trim();
+                if (!SetProperty(ref _meteorConfigPath, v)) return;
+                if (!_isLoading) IsDirty = true;
+                RefreshHeadCfgWarning();
+            }
+        }
+
+        private static IReadOnlyList<string>? _meteorConfigOptions;
+
+        /// <summary>
+        /// 고를 수 있는 .cfg 목록 — <c>Config</c> 폴더 아래에 실제로 있는 파일만 담는다.
+        ///
+        /// <para>경로를 손으로 적게 두면 오타가 조용히 넘어간다: 파일이 없으면 헤드가 말없이
+        /// 가상으로 떨어져, 인쇄가 도는 것처럼 보이는데 잉크만 안 나온다. 목록에서 고르게 하면
+        /// 그 길이 대부분 막힌다.</para>
+        ///
+        /// <para>첫 항목은 빈 칸이다 — "AppConfig.json 값을 쓴다" 는 뜻이며, 지금까지의 동작이다.</para>
+        /// </summary>
+        public IReadOnlyList<string> MeteorConfigOptions => _meteorConfigOptions ??= FindCfgFiles();
+
+        private static IReadOnlyList<string> FindCfgFiles()
+        {
+            var list = new List<string> { "" };
+            try
+            {
+                // Config 폴더의 위치는 DEBUG/RELEASE 가 다르다. 실제로 있는 파일로 물어봐야
+                // 두 경우 모두 맞는 폴더가 나온다.
+                string root = Path.GetDirectoryName(
+                    PathUtils.GetConfigPath(
+                        IJPSystem.Platform.Common.Constants.AppConstants.MotorConfigFile))!;
+
+                list.AddRange(Directory.EnumerateFiles(root, "*.cfg", SearchOption.AllDirectories)
+                                       .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+                                       .OrderBy(s => s, StringComparer.OrdinalIgnoreCase));
+            }
+            catch { /* 목록을 못 만들어도 직접 입력으로 쓸 수 있어야 한다 */ }
+            return list;
+        }
+
+        // ── 헤드 종류 ↔ cfg 맞춰 보기 ─────────────────────────────────────────
+        // 이 둘이 어긋나면 <b>어느 쪽도 오류를 내지 않는다</b> — 엔진은 자기 cfg 대로 찍고
+        // 화면은 자기 배치대로 그린다. 그림만 엉뚱하게 나온다. 그래서 화면이 말해 줘야 한다.
+
+        private string _cfgProbedPath = "\0";   // 아직 한 번도 안 읽었다는 표시
+        private bool   _cfgProbedExists;
+        private string _cfgProbedHeadType = "";
+
+        /// <summary>
+        /// 지금 편집 중인 cfg 를 읽어 <c>HeadType</c> 을 꺼낸다. 같은 경로면 다시 읽지 않는다 —
+        /// 경로 칸은 글자마다 갱신되므로, 캐시가 없으면 타이핑 한 번에 파일을 한 번씩 연다.
+        /// </summary>
+        private (bool Exists, string HeadType) ProbeCfg()
+        {
+            // ★ HeadSpec 을 쓰면 안 된다 — 그쪽은 <b>활성</b> 레시피의 값이다.
+            //   여기서 봐야 하는 것은 지금 화면에서 고치고 있는 값이다.
+            string? configured = string.IsNullOrWhiteSpace(MeteorConfigPath)
+                ? AppSettingsService.Current?.MeteorConfigPath
+                : MeteorConfigPath;
+
+            string path;
+            try { path = PathUtils.ResolveConfigPath(configured, IJPSystem.Platform.Common.Constants.AppConstants.MeteorConfigFile); }
+            catch { return (false, ""); }
+
+            if (path != _cfgProbedPath)
+            {
+                _cfgProbedPath = path;
+                try
+                {
+                    var c = Infrastructure.Print.Meteor.MeteorConfigFile.Load(path);
+                    _cfgProbedExists   = c.Exists;
+                    _cfgProbedHeadType = c.HeadType ?? "";
+                }
+                catch { _cfgProbedExists = false; _cfgProbedHeadType = ""; }
+            }
+            return (_cfgProbedExists, _cfgProbedHeadType);
+        }
+
+        /// <summary>
+        /// [헤드 종류] 와 cfg 가 어긋났을 때 보여 줄 말. 맞으면 빈 문자열.
+        /// <b>막지는 않는다</b> — 목록에 없는 헤드를 손으로 적는 길이 열려 있어야 한다.
+        /// </summary>
+        public string HeadCfgWarning => HeadCfgWarningText(forLog: false);
+
+        /// <summary>
+        /// 같은 경고를 화면용(선택 언어)과 로그용(항상 한국어)으로 만든다 — 로그가 일본어로
+        /// 남으면 나중에 그 파일을 읽을 사람이 못 읽는다.
+        /// </summary>
+        private string HeadCfgWarningText(bool forLog)
+        {
+            var (exists, cfgHead) = ProbeCfg();
+            string K(string key, params object[] a)
+                => forLog ? Common.Loc.TLog(key, a) : Common.Loc.T(key, a);
+
+            return HeadConfigCheck.Compare(HeadType, cfgHead, exists) switch
+            {
+                HeadConfigCheck.Verdict.Mismatch   => K("Warn_HeadCfgMismatch", HeadType, cfgHead),
+                HeadConfigCheck.Verdict.CfgMissing => K("Warn_HeadCfgMissing", _cfgProbedPath),
+                HeadConfigCheck.Verdict.CfgSilent  => K("Warn_HeadCfgSilent", Path.GetFileName(_cfgProbedPath)),
+                _ => "",
+            };
+        }
+
+        public bool HasHeadCfgWarning => HeadCfgWarning.Length > 0;
+
+        private void RefreshHeadCfgWarning()
+        {
+            OnPropertyChanged(nameof(HeadCfgWarning));
+            OnPropertyChanged(nameof(HasHeadCfgWarning));
+        }
+
+        private string _chipSeam = "";
+
+        /// <summary>칩 겹침 처리(<c>DropLater</c>/<c>Blend</c>/<c>Both</c>). 비우면 DropLater.</summary>
+        public string ChipSeam
+        {
+            get => _chipSeam;
+            set { if (SetProperty(ref _chipSeam, (value ?? "").Trim()) && !_isLoading) IsDirty = true; }
+        }
+
+        public IReadOnlyList<string> ChipSeamOptions { get; } =
+            Enum.GetNames(typeof(Infrastructure.Print.ChipSeamMode));
+
+        private string _scanStaggerBy = "";
+
+        /// <summary>칩 스태거 보상 주체(<c>EngineCompensates</c>/<c>Software</c>). 비우면 엔진.</summary>
+        public string ScanStaggerBy
+        {
+            get => _scanStaggerBy;
+            set { if (SetProperty(ref _scanStaggerBy, (value ?? "").Trim()) && !_isLoading) IsDirty = true; }
+        }
+
+        public IReadOnlyList<string> ScanStaggerOptions { get; } =
+            Enum.GetNames(typeof(Infrastructure.Print.ScanStaggerMode));
+
         private double _headWidthMm;
         /// <summary>
         /// 헤드 폭[mm] — 스캔 방향 치수. <b>화면에서는 뺐다(2026-09-20)</b> — <see cref="HeadLength"/> 와 같은 이유.
@@ -664,6 +885,13 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 HeadName    = row?.HeadName ?? "";
                 HeadWidthMm = row?.HeadWidthMm ?? 0;
 
+                // 헤드 종류와 그에 딸린 것. 레시피에 없으면 장비 설정에 남아 있던 값 —
+                // 옛 레시피(칸이 없던 것)를 열어도 지금 물린 헤드를 잃지 않는다.
+                HeadType         = S(row?.HeadType,          MachineKeys.HeadType, "");
+                MeteorConfigPath = S(row?.MeteorConfigPath,  MachineKeys.HeadMeteorConfigPath, "");
+                ChipSeam         = S(row?.HeadChipSeam,      MachineKeys.HeadChipSeam, "");
+                ScanStaggerBy    = S(row?.HeadScanStaggerBy, MachineKeys.HeadScanStagger, "");
+
                 NozzlePitchUm    = D(row?.NozzlePitchUm,     MachineKeys.NozzlePitchUm);
                 NozzleRows       = I(row?.NozzleRows,        MachineKeys.NozzleRows);
                 NozzleRowPitchUm = D(row?.NozzleRowPitchUm,  MachineKeys.NozzleRowPitchUm);
@@ -673,6 +901,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 Waveform         = S(row?.HeadWaveform,      MachineKeys.HeadWaveform, "Middle");
             }
             finally { _isLoading = prev; }
+
+            RefreshHeadCfgWarning();   // 레시피를 열자마자 어긋난 것이 보여야 한다
         }
 
         /// <summary>
@@ -695,7 +925,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
             Machine.Set(MachineKeys.HeadNozzlesPerRow, NozzlesPerRow);
             Machine.Set(MachineKeys.HeadWaveform,      Waveform);
 
+            // 헤드 종류·cfg·칩 정책도 함께 비춘다. 이것이 빠지면 노즐 수만 새 헤드가 되고
+            // 배치·cfg·겹침 처리는 옛 헤드로 남는다 — 가장 찾기 어려운 조합이다.
+            Machine.Set(MachineKeys.HeadType,             HeadType);
+            Machine.Set(MachineKeys.HeadMeteorConfigPath, MeteorConfigPath);
+            Machine.Set(MachineKeys.HeadChipSeam,         ChipSeam);
+            Machine.Set(MachineKeys.HeadScanStagger,      ScanStaggerBy);
+
             IJPSystem.Platform.Infrastructure.Config.HeadSpec.Reload();
+
+            // 어긋난 채로 적용하는 것을 막지는 않는다 — 특수 구성이 있을 수 있다. 다만
+            // <b>로그에는 반드시 남긴다</b>. 이 조합은 오류를 내지 않고 그림만 틀리게 나와서,
+            // 출하 뒤 로그만 보고 찾으려면 적용한 그 순간에 한 줄이 있어야 한다.
+            string warn = HeadCfgWarningText(forLog: true);
+            if (warn.Length > 0)
+                _addLogAction?.Invoke($"[RECIPE] {warn}", LogLevel.Warning);
 
             // 토출 중에 어댑터를 갈면 헤드가 도는 채로 참조가 끊긴다 — 멈춘 뒤에만 바꾼다.
             // (돌고 있으면 지금 헤드 그대로 쓰는 게 맞다. 다음 기동에서 새 사양이 잡힌다)
@@ -1344,6 +1588,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             HeadName = HeadName, HeadWidthMm = HeadWidthMm, NozzlePitchUm = NozzlePitchUm, NozzleRows = NozzleRows,
             NozzleRowPitchUm = NozzleRowPitchUm, HeadChipCount = ChipCount,
             HeadNozzlesPerRow = NozzlesPerRow, HeadWaveform = Waveform, NozzleCount = NozzleCount,
+            HeadType = HeadType, MeteorConfigPath = MeteorConfigPath,
+            HeadChipSeam = ChipSeam, HeadScanStaggerBy = ScanStaggerBy,
         };
 
         private void ExecuteApplyRecipe()

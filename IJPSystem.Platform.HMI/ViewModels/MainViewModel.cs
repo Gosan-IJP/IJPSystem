@@ -225,7 +225,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             Try(() =>
             {
-                string configured = IJPSystem.Platform.Infrastructure.Config.AppSettingsService.Current?.MeteorConfigPath ?? "";
+                string configured = IJPSystem.Platform.Infrastructure.Config.HeadSpec.ResolveMeteorConfig(
+                    IJPSystem.Platform.Infrastructure.Config.AppSettingsService.Current?.MeteorConfigPath) ?? "";
                 string path = PathUtils.ResolveConfigPath(configured, AppConstants.MeteorConfigFile);
                 var cfg = IJPSystem.Platform.Infrastructure.Print.Meteor.MeteorConfigFile.Load(path);
                 if (!cfg.Exists) return $"cfg — 없음 ({path})";
@@ -1352,8 +1353,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             try
             {
+                // 활성 레시피가 cfg 를 지정했으면 그것을 쓴다 — 헤드는 레시피에 딸리고,
+                // cfg 안의 HeadType·파형·bpp 는 헤드의 것이기 때문이다. 비었으면 AppConfig.
                 string path = PathUtils.ResolveConfigPath(
-                    AppSettingsService.Current?.MeteorConfigPath,
+                    IJPSystem.Platform.Infrastructure.Config.HeadSpec.ResolveMeteorConfig(
+                        AppSettingsService.Current?.MeteorConfigPath),
                     IJPSystem.Platform.Common.Constants.AppConstants.MeteorConfigFile);
 
                 if (!System.IO.File.Exists(path))

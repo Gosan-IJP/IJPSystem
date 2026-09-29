@@ -244,7 +244,9 @@ namespace IJPSystem.Platform.Infrastructure.Config
             string path;
             try
             {
-                path = PathUtils.ResolveConfigPath(AppSettingsService.Current?.MeteorConfigPath, AppConstants.MeteorConfigFile);
+                path = PathUtils.ResolveConfigPath(
+                    HeadSpec.ResolveMeteorConfig(AppSettingsService.Current?.MeteorConfigPath),
+                    AppConstants.MeteorConfigFile);
             }
             catch (Exception ex)
             {
@@ -256,13 +258,36 @@ namespace IJPSystem.Platform.Infrastructure.Config
                 var cfg = MeteorConfigFile.Load(path);
                 if (!cfg.Exists) return new[] { $"[CONFIG] Meteor cfg — 없음: {path}" };
 
-                return new[]
+                var lines = new List<string>
                 {
                     FileLine(path).Replace("[CONFIG] ", "[CONFIG] Meteor cfg "),
                     $"[CONFIG]   Meteor cfg: HeadType={cfg.HeadType}, PccType={cfg.PccType}, Adapter1={cfg.EthernetAdapter}, " +
                     $"Xdpi={cfg.Xdpi}, BitsPerPixel={cfg.BitsPerPixel}, WaveformFileIdx={cfg.WaveformFileIdx}, " +
                     $"Yinterlace={cfg.Yinterlace}, 파형 {cfg.Waveforms.Count}개(없는 파일 {cfg.Waveforms.Count(w => !w.Exists)}개)",
                 };
+
+                // 레시피의 헤드 종류와 cfg 가 같은 헤드를 가리키는지. 어긋나도 <b>아무도 오류를
+                // 내지 않고</b> 그림만 틀리게 나오므로, 뜰 때 한 줄 남겨 두지 않으면 출하 뒤
+                // 로그만으로는 찾을 수 없다.
+                string recipeHead = HeadSpec.HeadType;
+                switch (HeadConfigCheck.Compare(recipeHead, cfg.HeadType, cfg.Exists))
+                {
+                    case HeadConfigCheck.Verdict.Mismatch:
+                        lines.Add($"[CONFIG]   ★헤드 불일치: 레시피={recipeHead} ↔ cfg={cfg.HeadType} " +
+                                  "— 엔진과 화면이 서로 다른 헤드로 돕니다(그림이 틀어집니다)");
+                        break;
+                    case HeadConfigCheck.Verdict.CfgSilent:
+                        lines.Add($"[CONFIG]   헤드 확인 불가: cfg 에 HeadType 줄이 없습니다(레시피={recipeHead})");
+                        break;
+                    case HeadConfigCheck.Verdict.NotChecked:
+                        lines.Add("[CONFIG]   헤드 대조 안 함: 레시피에 헤드 종류가 없습니다(옛 레시피)");
+                        break;
+                    case HeadConfigCheck.Verdict.Ok:
+                        lines.Add($"[CONFIG]   헤드 일치: {recipeHead}");
+                        break;
+                }
+
+                return lines;
             }
             catch (Exception ex)
             {

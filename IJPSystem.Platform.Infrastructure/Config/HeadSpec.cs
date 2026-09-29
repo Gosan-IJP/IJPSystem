@@ -83,7 +83,23 @@ namespace IJPSystem.Platform.Infrastructure.Config
         /// (<see cref="PlainLayout"/>)을 직접 받으면 칩 수를 4 로 넣어도 패턴은 2열 3,200개로
         /// 나가, 화면은 칩 배치인데 인쇄는 아닌 상태가 된다.</para>
         /// </summary>
-        public static Print.INozzleLayout Layout => HasChips ? ChipLayout! : PlainLayout;
+        public static Print.INozzleLayout Layout =>
+            Shape == HeadCatalog.Geometry.ChippedOverlap ? ChipLayout! : PlainLayout;
+
+        private static string? _headType;
+
+        /// <summary>
+        /// 지금 물린 헤드의 이름(<c>EPSON_S3200</c> 등). 레시피가 들고 있고, 비어 있을 수 있다.
+        /// </summary>
+        public static string HeadType => _headType ??= ReadString(MachineSettingsStore.Keys.HeadType);
+
+        /// <summary>
+        /// 노즐이 놓인 모양 — <b>배치 모델을 고르는 기준</b>.
+        ///
+        /// <para>헤드 이름을 알면 이름으로 정한다. 이름이 비었거나 목록에 없으면 <b>칩 수로</b>
+        /// 판단한다 — 이 칸이 없던 옛 레시피가 지금까지와 똑같이 돌아야 한다.</para>
+        /// </summary>
+        public static HeadCatalog.Geometry Shape => HeadCatalog.ShapeOf(HeadType, ChipCount);
 
         /// <summary>
         /// 번호 순 전체 노즐 위치. 칩이 있든 없든 <b>여기 하나</b>를 보면 된다 —
@@ -100,8 +116,11 @@ namespace IJPSystem.Platform.Infrastructure.Config
         /// <summary>헤드 안의 칩 수. 1 이면 칩 없는 헤드.</summary>
         public static int ChipCount => _chipCount ??= ReadInt(MachineSettingsStore.Keys.HeadChipCount, 1);
 
-        /// <summary>칩이 엇갈린 헤드인가 — 이게 true 라야 <see cref="ChipLayout"/> 이 의미를 갖는다.</summary>
-        public static bool HasChips => ChipCount > 1;
+        /// <summary>
+        /// 칩이 엇갈린 헤드인가 — 이게 true 라야 <see cref="ChipLayout"/> 이 의미를 갖는다.
+        /// <b>헤드 이름이 먼저</b>고, 이름을 모를 때만 칩 수를 본다(<see cref="Shape"/>).
+        /// </summary>
+        public static bool HasChips => Shape == HeadCatalog.Geometry.ChippedOverlap;
 
         private static int? _nozzlesPerChipRow;
 
@@ -148,12 +167,33 @@ namespace IJPSystem.Platform.Infrastructure.Config
 
         private static Print.ChipHeadLayout? _chipLayout;
 
+        /// <summary>
+        /// 칩 배치를 만들 때 쓸 칩 수.
+        ///
+        /// <para>헤드 이름은 S3200 인데 칩 수 칸이 비어 1 로 읽히는 경우가 있다(옛 레시피에 이름만
+        /// 채워 넣은 경우). 그대로 쓰면 "칩 하나짜리 칩 헤드" 라는 없는 물건이 만들어져 폭이
+        /// 1/4 로 나온다 — 이름이 아는 헤드면 <b>도면값으로 받쳐 준다</b>.</para>
+        /// </summary>
+        private static int ChipCountForLayout
+        {
+            get
+            {
+                int n = ChipCount;
+                if (n > 1) return n;
+
+                var entry = HeadCatalog.Find(HeadType);
+                return entry != null && entry.ChipCount > 1
+                     ? entry.ChipCount
+                     : Print.ChipHeadLayout.S3200ChipCount;
+            }
+        }
+
         private static Print.ChipHeadLayout BuildChipLayout()
         {
             var order = ParseNumbering(ReadString(MachineSettingsStore.Keys.HeadNozzleNumbering));
 
             return new Print.ChipHeadLayout(
-                chipCount:        ChipCount,
+                chipCount:        ChipCountForLayout,
                 nozzlesPerRow:    ReadInt(MachineSettingsStore.Keys.HeadNozzlesPerRow,
                                           Print.ChipHeadLayout.S3200NozzlesPerRow),
                 overlapNozzles:   ReadInt(MachineSettingsStore.Keys.HeadOverlapNozzles,
@@ -206,6 +246,35 @@ namespace IJPSystem.Platform.Infrastructure.Config
             _chipCount = null; _chipLayout = null; _nozzlesPerChipRow = null;
             _inRowPitch = null; _plainLayout = null;
             _chipSeam = null; _scanStagger = null;
+            _headType = null; _meteorConfigPath = null;
+        }
+
+        // ── 헤드마다 다른 PCC 설정 ────────────────────────────────────────────
+
+        private static string? _meteorConfigPath;
+
+        /// <summary>
+        /// 이 헤드가 쓸 PCC 엔진 설정(.cfg) 경로. 비어 있으면 <c>AppConfig.json</c> 값을 쓴다.
+        ///
+        /// <para><b>왜 레시피에 두나</b>: cfg 안의 <c>HeadType</c>·파형 목록·bpp 는 <b>헤드의 것</b>인데
+        /// 지금까지 장비 전체 설정(AppConfig)에 있었다. 그래서 헤드를 바꾸려면 설정 파일을 손으로
+        /// 고쳐야 했고, 어느 레시피가 어떤 cfg 로 찍었는지 기록도 남지 않았다.</para>
+        ///
+        /// <para>★엔진은 cfg 를 <b>뜰 때 한 번</b> 읽는다. 그래서 이 값을 바꾸면 앱을 다시 띄워야
+        /// 실제로 적용된다(운전 중 교체는 별건이다 — PiStopPrintEngine 경로가 아직 없다).</para>
+        /// </summary>
+        public static string MeteorConfigPath =>
+            _meteorConfigPath ??= ReadString(MachineSettingsStore.Keys.HeadMeteorConfigPath);
+
+        /// <summary>
+        /// 레시피 값이 있으면 그것을, 없으면 <paramref name="appConfigValue"/> 를 돌려준다.
+        /// <b>부르는 쪽마다 따로 판단하면 화면과 엔진이 다른 파일을 가리키게 된다</b> —
+        /// 우선순위를 여기 한 곳에만 둔다.
+        /// </summary>
+        public static string? ResolveMeteorConfig(string? appConfigValue)
+        {
+            string fromRecipe = MeteorConfigPath;
+            return string.IsNullOrWhiteSpace(fromRecipe) ? appConfigValue : fromRecipe;
         }
 
         /// <summary>

@@ -164,7 +164,8 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
                 try
                 {
                     string cfg = PathUtils.ResolveConfigPath(
-                        AppSettingsService.Current?.MeteorConfigPath, AppConstants.MeteorConfigFile);
+                        Config.HeadSpec.ResolveMeteorConfig(AppSettingsService.Current?.MeteorConfigPath),
+                        AppConstants.MeteorConfigFile);
                     var meteor = new MeteorSpit(cfg, count, msg => Log?.Invoke(msg), firstNozzle: first);
                     Log?.Invoke($"헤드 토출 = Meteor ({cfg}, 노즐 {first}~{first + count - 1})");
                     return meteor;

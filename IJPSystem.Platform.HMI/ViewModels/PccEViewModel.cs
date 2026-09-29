@@ -143,6 +143,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             get
             {
+                // 어디서 온 값인지까지 말해 준다 — 레시피가 덮었는데 AppConfig 를 고치고 있으면
+                // 아무리 고쳐도 안 바뀐다.
+                string fromRecipe = IJPSystem.Platform.Infrastructure.Config.HeadSpec.MeteorConfigPath;
+                if (!string.IsNullOrWhiteSpace(fromRecipe))
+                    return $"활성 레시피 · MeteorConfigPath = \"{fromRecipe}\" (AppConfig 값보다 우선)";
+
                 string s = AppSettingsService.Current?.MeteorConfigPath ?? "";
                 return string.IsNullOrWhiteSpace(s)
                     ? $"AppConfig.json 에 MeteorConfigPath 가 없음 → 기본값 {AppConstants.MeteorConfigFile}"
@@ -239,8 +245,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         public void Refresh()
         {
+            // 활성 레시피가 정한 cfg 를 먼저 본다 — 엔진이 실제로 읽는 것과 이 화면이 보여 주는
+            // 것이 다르면, 화면을 믿고 엉뚱한 파일을 고치게 된다.
             string path = PathUtils.ResolveConfigPath(
-                AppSettingsService.Current?.MeteorConfigPath, AppConstants.MeteorConfigFile);
+                IJPSystem.Platform.Infrastructure.Config.HeadSpec.ResolveMeteorConfig(
+                    AppSettingsService.Current?.MeteorConfigPath),
+                AppConstants.MeteorConfigFile);
 
             _cfg = MeteorConfigFile.Load(path);
 
