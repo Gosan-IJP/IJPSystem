@@ -30,8 +30,13 @@ namespace IJPSystem.Platform.HMI.ViewModels
     ///
     /// <para><b>고치는 것은 둘뿐이다</b>: 로그 상세 항목(cfg 의 LogCtrlBits 한 줄)과
     /// 로그 파일 비우기. cfg 의 나머지는 Meteor 설치와 현장 편집이 관리하므로 건드리지 않는다.
-    /// 헤드를 움직이는 명령(Head Power·Force PD·ReInit·Spit)은 넣지 않았다 —
-    /// 그런 동작은 이 장비의 시퀀스·안전 흐름을 거쳐야 한다.</para>
+    /// Force PD·ReInit·Spit 처럼 <b>헤드를 움직이는</b> 명령은 넣지 않았다 — 그런 동작은
+    /// 이 장비의 시퀀스·안전 흐름을 거쳐야 한다.</para>
+    ///
+    /// <para><b>헤드 전원만 예외</b>(2026-09-29): 전원을 올리는 곳이 스핏 하나뿐이어서
+    /// 인쇄 전에 확인하거나 올릴 방법이 앱 안에 없었고, 현장에서는 Meteor Status Monitor 를
+    /// 따로 띄워야 했다 — 그런데 그 도구가 프린터를 점유하면 이번엔 우리 쪽이 막힌다.
+    /// 노즐을 쏘는 명령이 아니라 전원부를 올리는 것이라, <b>정비 권한에서만</b> 보이게 두었다.</para>
     /// </summary>
     public class PccEViewModel : ViewModelBase, IDisposable
     {
@@ -47,6 +52,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
             RefreshCommand          = new RelayCommand(_ => RefreshFromButton());
             OpenConfigFolderCommand = new RelayCommand(_ => OpenConfigFolder(), _ => ConfigExists);
             StartEngineCommand      = _startEngine = new RelayCommand(_ => StartEngine(), _ => CanStartEngine);
+            // CommandParameter 는 "ON"/"OFF" 문자열이다 — XAML 에서 Boolean 리터럴을 넘기려면
+            // sys 네임스페이스와 StaticResource 가 필요한데, 그 수고에 비해 읽기 어렵다.
+            HeadPowerCommand        = _headPower   = new RelayCommand(
+                p => SetHeadPower(string.Equals(p as string, "ON", StringComparison.OrdinalIgnoreCase)),
+                _ => CanSetHeadPower);
             SelectTabCommand        = new RelayCommand(p => SelectedTab = p as string ?? "STATUS");
 
             ReloadLogCommand      = new RelayCommand(_ => ReloadLog());
@@ -70,11 +80,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             foreach (string p in new[] { nameof(HasHeadStatus), nameof(PccAttachText),
                                          nameof(PrinterStateText), nameof(HeadPowerText),
-                                         nameof(HeadDetailText), nameof(CanStartEngine) })
+                                         nameof(HeadDetailText), nameof(CanStartEngine),
+                                         nameof(ShowHeadPower), nameof(CanSetHeadPower) })
                 OnPropertyChanged(p);
 
             // 엔진이 붙으면 버튼이 스스로 꺼져야 한다 — 붙은 뒤에도 눌리면 다시 띄우려 든다.
             _startEngine.RaiseCanExecuteChanged();
+            _headPower.RaiseCanExecuteChanged();
+            TrackHeadPowerRamp();
 
             RefreshStatusTables();
         }
@@ -120,6 +133,90 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             // 결과는 다음 폴링에서 올라온다(OnMainChanged) — 여기서 다시 열지 않는다.
             _startEngine.RaiseCanExecuteChanged();
+        }
+
+        // ── 헤드 전원 ────────────────────────────────────────────────────
+        //
+        // 원래 이 화면에는 두지 않았다 — 헤드를 움직이는 명령은 시퀀스·안전 흐름을 거쳐야
+        // 한다고 봤기 때문이다. 그런데 <b>전원을 올리는 곳이 스핏 하나뿐</b>이어서, 현장에서는
+        // Meteor Status Monitor 를 따로 띄워 눌러야 했고 그 도구가 프린터를 점유하면 이번엔
+        // 우리 쪽이 막혔다(2026-09-29 S3200 실장).
+        //
+        // 노즐을 쏘는 명령이 아니다 — 헤드 전원부를 올릴 뿐이다. 그래도 헤드에 전기를 넣는
+        // 일이라 <b>정비 권한에서만</b> 보인다.
+
+        private readonly RelayCommand _headPower;
+        public ICommand HeadPowerCommand { get; }
+
+        /// <summary>정비 권한에서만 보인다.</summary>
+        public bool ShowHeadPower => _mainVM.IsEngineerMode;
+
+        /// <summary>엔진에 붙어 있을 때만 뜻이 있다 — 안 붙었으면 명령이 갈 곳이 없다.</summary>
+        public bool CanSetHeadPower => _mainVM.LastHeadStatus?.Reachable == true;
+
+        private string _headPowerResult = "";
+        /// <summary>직전 조작 결과. 전원은 몇 초 뒤에 올라오므로 화면이 말해 줘야 한다.</summary>
+        public string HeadPowerResult
+        {
+            get => _headPowerResult;
+            private set => SetProperty(ref _headPowerResult, value);
+        }
+
+        private void SetHeadPower(bool on)
+        {
+            var src = _mainVM.HeadSource;
+            if (src == null) { HeadPowerResult = "헤드가 구성되지 않았습니다(DriverMode.Head)."; return; }
+
+            var (ok, msg) = src.SetHeadPower(on);
+            HeadPowerResult = msg;
+
+            // 누가 언제 헤드에 전기를 넣었는지는 남아야 한다.
+            _mainVM.AddLog($"[HEAD] 헤드 전원 {(on ? "ON" : "OFF")} — {msg}",
+                           ok ? LogLevel.Success : LogLevel.Warning);
+
+            if (ok) { _headPowerAskedAt = DateTime.UtcNow; _headPowerWantOn = on; }
+        }
+
+        // ── 램프업 시간 재기 ─────────────────────────────────────────────
+        //
+        // 인쇄 경로(MeteorPrintJob.EnsureHeadPower)가 전원이 올라오기를 기다리는데, 그 한도를
+        // 15초로 잡아 두었다 — <b>근거 없는 숫자</b>다. 실제로 2초면 넉넉한 것이고 12초면 여유가
+        // 거의 없는 것인데, 그걸 알려면 재 봐야 한다. 여기서 재면 <b>모션을 돌리지 않고</b>
+        // 버튼만으로 그 값을 얻을 수 있다.
+        //
+        // 분해능은 폴링 간격(0.5초)이다. 한도가 맞는지 보는 데는 그걸로 충분하다.
+
+        private DateTime? _headPowerAskedAt;
+        private bool _headPowerWantOn;
+
+        /// <summary>기다리다 포기하는 시점. 인쇄 경로 한도(15초)보다 넉넉해야 그 한도가 짧은지 보인다.</summary>
+        private static readonly TimeSpan HeadPowerWatchLimit = TimeSpan.FromSeconds(30);
+
+        private void TrackHeadPowerRamp()
+        {
+            if (_headPowerAskedAt is not DateTime t0) return;
+
+            string now  = _mainVM.LastHeadStatus?.HeadPower ?? "";
+            string want = _headPowerWantOn ? "HPS_HEAD" : "HPS_OFF";
+            var elapsed = DateTime.UtcNow - t0;
+
+            if (now.Equals(want, StringComparison.OrdinalIgnoreCase))
+            {
+                _headPowerAskedAt = null;
+                string what = _headPowerWantOn ? "ON" : "OFF";
+                HeadPowerResult = $"헤드 전원 {what} 완료 — {elapsed.TotalSeconds:F1}초 " +
+                                   "(폴링 간격 0.5초라 그만큼 오차가 있습니다)";
+                _mainVM.AddLog($"[HEAD] 헤드 전원 {what} 완료 — {elapsed.TotalMilliseconds:F0}ms",
+                               LogLevel.Success);
+            }
+            else if (elapsed > HeadPowerWatchLimit)
+            {
+                _headPowerAskedAt = null;
+                HeadPowerResult = $"{HeadPowerWatchLimit.TotalSeconds:F0}초가 지나도 {want} 가 되지 않았습니다" +
+                                  (now.Length > 0 ? $" (현재 {now})." : ".");
+                _mainVM.AddLog($"[HEAD] 헤드 전원 {want} 미도달 — {HeadPowerWatchLimit.TotalSeconds:F0}초 경과, 현재 {now}",
+                               LogLevel.Warning);
+            }
         }
 
         // ── 설정 파일 ────────────────────────────────────────────────────

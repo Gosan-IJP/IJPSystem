@@ -50,6 +50,10 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         public (bool Ok, string Message) StartEngine(string configPath)
             => (false, "가상 헤드입니다 — 띄울 PrintEngine 이 없습니다.");
 
+        /// <summary>같은 이유로 성공했다고 답하지 않는다 — 넣을 전기가 없다.</summary>
+        public (bool Ok, string Message) SetHeadPower(bool on)
+            => (false, "가상 헤드입니다 — 전원을 넣을 헤드가 없습니다.");
+
         public MeteorHeadStatus Poll()
         {
             string scenario;

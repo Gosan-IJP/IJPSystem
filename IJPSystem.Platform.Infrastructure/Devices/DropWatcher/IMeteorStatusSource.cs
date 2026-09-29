@@ -40,5 +40,21 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
         /// <param name="configPath">엔진이 읽을 <c>.cfg</c> 전체 경로.</param>
         /// <returns>성공 여부와 사람이 읽을 사유. 예외를 던지지 않는다.</returns>
         (bool Ok, string Message) StartEngine(string configPath);
+
+        /// <summary>
+        /// 헤드 전원을 올리거나 내린다(<c>PiSetHeadPower</c>).
+        ///
+        /// <para><b>왜 필요한가</b>: 이 명령을 부르는 곳이 스핏 하나뿐이었다. 그래서 인쇄 전에
+        /// 전원을 확인하거나 올릴 방법이 앱 안에 없었고, 현장에서는 Meteor Status Monitor 를
+        /// 따로 띄워 눌러야 했다 — 그런데 그 도구가 프린터를 점유하면 이번엔 우리 쪽이 막힌다
+        /// (2026-09-29 S3200 실장).</para>
+        ///
+        /// <para><b>노즐을 쏘는 명령이 아니다</b> — 헤드 전원부를 올릴 뿐이다. 그래도 헤드에
+        /// 전기를 넣는 일이라 화면에서는 정비 권한에서만 보인다.</para>
+        ///
+        /// <para>전원은 <c>HPS_OFF → HPS_HDC → HPS_HEAD</c> 로 단계를 밟으므로 보내고 바로
+        /// 올라오지 않는다. 결과는 다음 폴링에서 나타난다.</para>
+        /// </summary>
+        (bool Ok, string Message) SetHeadPower(bool on);
     }
 }

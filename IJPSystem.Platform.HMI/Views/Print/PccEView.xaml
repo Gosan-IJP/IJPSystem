@@ -564,13 +564,52 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- 헤드를 움직이는 버튼은 넣지 않았다 -->
-                        <Border Style="{StaticResource PccCard}" Padding="12" Margin="0">
-                            <TextBlock Style="{StaticResource PccNote}">
-                                <Run Text="Head Power · Force PD · Aux PD · ReInit 는 이 화면에 없습니다."/>
-                                <LineBreak/>
-                                <Run Text="헤드를 실제로 움직이는 명령이라 이 장비의 시퀀스·안전 흐름을 거쳐야 합니다."/>
-                            </TextBlock>
+                        <!-- 헤드 전원 — 정비 권한에서만 보인다.
+                             전원을 올리는 곳이 스핏 하나뿐이어서, 인쇄 전에 확인하거나 올릴
+                             방법이 앱 안에 없었다(2026-09-29 S3200 실장). 노즐을 쏘는 명령이
+                             아니라 전원부를 올릴 뿐이라 여기 둔다. -->
+                        <Border Style="{StaticResource PccCard}" Padding="12" Margin="0"
+                                Visibility="{Binding ShowHeadPower, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="헤드 전원 조작" Foreground="#94A3B8" FontSize="11"
+                                           FontWeight="Bold" Margin="0,0,0,8"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <Button Command="{Binding HeadPowerCommand}" CommandParameter="ON"
+                                            Width="84" Height="30" Margin="0,0,8,0"
+                                            Style="{StaticResource MutedActionButtonStyle}"
+                                            Background="#14532D"
+                                            ToolTip="PiSetHeadPower(HPS_HEAD) — 올라오는 데 몇 초 걸립니다.">
+                                        <TextBlock Text="전원 ON" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                    </Button>
+                                    <Button Command="{Binding HeadPowerCommand}" CommandParameter="OFF"
+                                            Width="84" Height="30"
+                                            Style="{StaticResource MutedActionButtonStyle}"
+                                            Background="#3F1D1D"
+                                            ToolTip="PiSetHeadPower(HPS_OFF)">
+                                        <TextBlock Text="전원 OFF" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- 결과는 로그로만 흘리면 묻힌다. 전원은 몇 초 뒤에 올라오므로
+                                     "눌렀는데 아무 일도 없다" 로 보이기 쉽다. -->
+                                <TextBlock Text="{Binding HeadPowerResult}" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource PccNote}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HeadPowerResult}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Style="{StaticResource PccNote}" Margin="0,6,0,0">
+                                    <Run Text="인쇄는 시작할 때 스스로 전원을 올립니다 — 여기서 미리 누를 필요는 없습니다."/>
+                                    <LineBreak/>
+                                    <Run Text="Force PD · Aux PD · ReInit 는 여전히 없습니다(시퀀스를 거쳐야 하는 동작)."/>
+                                </TextBlock>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
 

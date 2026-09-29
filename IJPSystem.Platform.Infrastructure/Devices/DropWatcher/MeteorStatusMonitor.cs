@@ -173,7 +173,11 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
                     if (!_opened)
                     {
                         var ro = PrinterInterfaceCLS.PiOpenPrinter();
-                        if (ro == eRET.RVAL_OK)
+
+                        // RVAL_EXISTS = 우리 프로세스가 이미 열어 두었다(스핏 경로가 먼저 열었을 때).
+                        // 실패가 아니다 — 이것을 실패로 보면 스핏 중에 상태창이 통째로
+                        // "엔진이 안 떠 있습니다" 가 된다.
+                        if (ro == eRET.RVAL_OK || ro == eRET.RVAL_EXISTS)
                         {
                             _opened = true;
                         }
@@ -270,6 +274,12 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
                     EnsureNativeDir();
 
                     var r = PrinterInterfaceCLS.PiStartPrintEngine(configPath);
+
+                    // 이미 돌고 있으면 그것으로 됐다 — 자동 시작이 생긴 뒤로는 이쪽이 오히려
+                    // 흔한 경우인데, 실패로 보면 버튼을 누를 때마다 빨간 줄이 뜬다.
+                    if (r == eRET.RVAL_ENGINE_RUNNING)
+                        return (true, "PrintEngine 이 이미 돌고 있습니다 — 다음 폴에서 붙습니다.");
+
                     if (r != eRET.RVAL_OK)
                         return (false, $"PiStartPrintEngine 실패({r}) — cfg 의 [Ethernet] 어댑터 이름이 " +
                                        "Windows 네트워크 연결 이름과 같은지 확인하세요.");
@@ -286,6 +296,56 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
                 catch (Exception ex)
                 {
                     return (false, $"엔진 시작 실패: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 헤드 전원을 올리거나 내린다. 폴링과 같은 자물쇠 안에서 돈다.
+        ///
+        /// <para>보내기만 하고 기다리지 않는다 — 전원은 <c>HPS_OFF → HPS_HDC → HPS_HEAD</c>
+        /// 로 몇 초에 걸쳐 올라오고, 그 사이 이 자물쇠를 쥐고 있으면 상태 폴링이 멈춰
+        /// <b>화면이 그 변화를 못 보여 준다</b>. 결과는 다음 폴에서 나타난다.</para>
+        ///
+        /// <para>인쇄 경로는 이것을 쓰지 않는다 — 거기서는 전원이 다 올라올 때까지 기다려야
+        /// 하므로 <c>MeteorPrintJob.EnsureHeadPower</c> 가 따로 처리한다.</para>
+        /// </summary>
+        public (bool Ok, string Message) SetHeadPower(bool on)
+        {
+            lock (_io)
+            {
+                if (_unavailable) return (false, "헤드(Meteor) 미탑재입니다.");
+                if (!_opened)
+                    return (false, "엔진에 붙어 있지 않습니다 — 먼저 [엔진 시작] 을 누르세요.");
+
+                try
+                {
+                    EnsureNativeDir();
+
+                    var want = on ? eHEADPOWERSTATE.HPS_HEAD : eHEADPOWERSTATE.HPS_OFF;
+                    var r = PrinterInterfaceCLS.PiSetHeadPower((int)want);
+
+                    // 엔진이 막 뜬 직후에는 RVAL_BUSY 가 돌아온다(실장 확인) — 사람이 다시
+                    // 누르면 되는 일이지만, 한 번 실패로 보이면 "안 되는구나" 로 읽힌다.
+                    for (int i = 0; i < 3 && r == eRET.RVAL_BUSY; i++)
+                    {
+                        System.Threading.Thread.Sleep(300);
+                        r = PrinterInterfaceCLS.PiSetHeadPower((int)want);
+                    }
+
+                    if (r != eRET.RVAL_OK)
+                        return (false, $"PiSetHeadPower({want}) 실패({r})" +
+                                       (r == eRET.RVAL_CLAIMED
+                                          ? " — 다른 앱이 프린터를 점유 중입니다(Meteor 도구·LabVIEW 를 닫으세요)."
+                                          : "."));
+
+                    return (true, on
+                        ? "헤드 전원 ON 요청 — 올라오는 데 몇 초 걸립니다."
+                        : "헤드 전원 OFF 요청.");
+                }
+                catch (Exception ex)
+                {
+                    return (false, $"헤드 전원 조작 실패: {ex.GetType().Name}: {ex.Message}");
                 }
             }
         }

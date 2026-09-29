@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
+using System.Threading;
 using IJPSystem.Platform.Domain.Models.Printing;   // IPrintJobCommands
-using Ttp.Meteor;   // PrinterInterfaceCLS, CtrlCmdIds, eJOBTYPE, eRES, eSCANDIR, eRET
+using Ttp.Meteor;   // PrinterInterfaceCLS, CtrlCmdIds, eJOBTYPE, eRES, eSCANDIR, eRET, eHEADPOWERSTATE
 
 namespace IJPSystem.Platform.Infrastructure.Print.Meteor
 {
@@ -52,10 +54,64 @@ namespace IJPSystem.Platform.Infrastructure.Print.Meteor
 
         public string Name => "Meteor 스캔 인쇄";
 
+        /// <summary>헤드 전원이 올라오기를 기다리는 한도. 전원부 램프업에 몇 초 걸린다.</summary>
+        public const int HeadPowerTimeoutMs = 15000;
+
+        /// <summary>
+        /// 헤드 전원을 올린다. <b>인쇄 개시에 반드시 있어야 한다.</b>
+        ///
+        /// <para><b>없어서 생긴 일</b>: 저장소 전체에서 <c>PiSetHeadPower</c> 를 부르는 곳은
+        /// 스핏 하나뿐이었다(<c>MeteorSpit.Start</c>). 그래서 앱을 띄우고 토출을 한 번도 하지
+        /// 않은 채 인쇄를 걸면 <b>헤드 전원이 꺼진 채로 찍었다</b> — 모션은 돌고 오류도 안 나고
+        /// 잉크만 안 나온다. 지금까지 안 걸린 것은 작업 전에 늘 토출을 한 번 했기 때문이다
+        /// (2026-09-29, S3200 실장에서 드러남).</para>
+        ///
+        /// <para><c>PiSetHeadPower</c> 는 <b>보내고 끝나지 않는다</b> — HPS_OFF → HPS_HDC →
+        /// HPS_HEAD 로 단계를 밟는다. 보내자마자 인쇄를 시작하면 앞 스와스가 전원이 덜 올라온
+        /// 상태로 지나간다. 그래서 여기서 기다린다.</para>
+        ///
+        /// <para>이미 올라가 있으면 <b>아무것도 하지 않는다</b> — 토출로 이미 켜 둔 것을 다시
+        /// 건드려 램프업을 되풀이할 이유가 없다.</para>
+        /// </summary>
+        private void EnsureHeadPower()
+        {
+            if (ReadHeadPower() == eHEADPOWERSTATE.HPS_HEAD) return;
+
+            _log?.Invoke("헤드 전원을 올립니다 (HPS_HEAD)");
+            Check(PrinterInterfaceCLS.PiSetHeadPower((int)eHEADPOWERSTATE.HPS_HEAD), "PiSetHeadPower");
+
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < HeadPowerTimeoutMs)
+            {
+                if (ReadHeadPower() == eHEADPOWERSTATE.HPS_HEAD)
+                {
+                    _log?.Invoke($"헤드 전원 ON ({sw.ElapsedMilliseconds}ms)");
+                    return;
+                }
+                Thread.Sleep(200);
+            }
+
+            // 여기까지 오면 인쇄를 시작해선 안 된다. 잉크가 안 나오는 채로 한 장을 다 돌고
+            // 나면 원인이 전원인지 데이터인지 알 수 없게 된다.
+            throw new InvalidOperationException(
+                $"헤드 전원이 올라오지 않았습니다(현재 {ReadHeadPower()}, {HeadPowerTimeoutMs / 1000}초 대기). " +
+                "다른 프로그램(Meteor Status Monitor·LabVIEW)이 프린터를 점유하고 있지 않은지, " +
+                "헤드 전원부와 HDC 연결을 확인하세요.");
+        }
+
+        private static eHEADPOWERSTATE ReadHeadPower()
+            => PrinterInterfaceCLS.PiGetPrnStatus(out TAppStatus st) == eRET.RVAL_OK
+             ? st.HeadPowerState
+             : eHEADPOWERSTATE.HPS_OFF;
+
         public void StartJob(int jobId)
         {
             lock (_io)
             {
+                // ★모션보다 먼저다. 캐리지가 움직이기 시작한 뒤에 전원을 올리면 앞 스와스를
+                //   놓친다(램프업이 몇 초 걸린다).
+                EnsureHeadPower();
+
                 // 캐리지가 인쇄 원점에 있는 상태에서 부른다 — 여기가 X 좌표 0 이 된다.
                 Check(PrinterInterfaceCLS.PiSetHome(), "PiSetHome");
 
