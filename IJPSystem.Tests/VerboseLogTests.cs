@@ -57,6 +57,41 @@ namespace IJPSystem.Tests
             Assert.Null(LoggerService.VerboseUntil);
         }
 
+        /// <summary>
+        /// 화면 버튼은 <see cref="LoggerService.VerboseUntil"/> 로 글자를, <see cref="LoggerService.IsVerbose"/>
+        /// 로 색을 정한다. 둘이 어긋나면 "주황색인데 글자는 상세 로그" 같은 상태가 생긴다.
+        /// </summary>
+        // 두 속성이 같은 답을 한다
+        [Fact]
+        public void VerboseUntil_AgreesWithIsVerbose()
+        {
+            Assert.Equal(LoggerService.IsVerbose, LoggerService.VerboseUntil.HasValue);
+
+            LoggerService.EnableVerbose(TimeSpan.FromMinutes(1));
+            Assert.Equal(LoggerService.IsVerbose, LoggerService.VerboseUntil.HasValue);
+
+            LoggerService.DisableVerbose();
+            Assert.Equal(LoggerService.IsVerbose, LoggerService.VerboseUntil.HasValue);
+        }
+
+        /// <summary>
+        /// 만료 판정은 타이머가 아니라 <b>물어볼 때마다 시계를 보는</b> 방식이고, 만료를 처음 본
+        /// 호출이 OFF 줄을 남긴다. 그 부수효과 때문에 두 번째부터 답이 달라지면 안 된다 —
+        /// 화면 갱신(20초)과 폴링이 각자 물어보기 때문이다.
+        /// </summary>
+        // 만료 뒤 여러 번 물어도 답이 같다
+        [Fact]
+        public void RepeatedChecksAfterExpiry_StayOff()
+        {
+            LoggerService.EnableVerbose(TimeSpan.Zero);
+
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.False(LoggerService.IsVerbose);
+                Assert.Null(LoggerService.VerboseUntil);
+            }
+        }
+
         // 꺼져 있으면 메시지를 만들지도 않는다
         [Fact]
         public void WhenOff_MessageIsNotBuilt()

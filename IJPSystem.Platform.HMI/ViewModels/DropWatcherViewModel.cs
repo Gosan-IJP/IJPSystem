@@ -1325,6 +1325,16 @@ namespace IJPSystem.Platform.HMI.ViewModels
             bool running = _trigger.IsRunning;
             double expected = _trigger.EffectiveFrameRateHz;
 
+            // 상세 로그가 켜져 있으면 <b>도는 동안</b>의 펄스 실적을 500ms 마다 남긴다.
+            // 지금은 멈출 때 한 번만 읽어서, 9/29 에 "0발" 이라는 결과만 있고 그것이
+            // 처음부터 0 이었는지 중간에 끊긴 것인지 가릴 수가 없었다.
+            if (running)
+                LoggerService.WriteVerbose(() =>
+                {
+                    try { return $"[VISION] DW 트리거 실적 — {_trigger.ActivityText() ?? "읽기 없음"}"; }
+                    catch (Exception ex) { return $"[VISION] DW 트리거 실적 — 읽기 실패({ex.GetType().Name})"; }
+                });
+
             // ── 체인 ──
             ChainLamp = running ? TriggerLamp.Ok
                       : _chainStartFailed ? TriggerLamp.Fail

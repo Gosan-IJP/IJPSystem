@@ -149,9 +149,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
             if (LoggerService.IsVerbose) LoggerService.DisableVerbose(SessionUser.Tag);
             else                         LoggerService.EnableVerbose(VerboseWindow, SessionUser.Tag);
 
+            RefreshVerboseUi();
+            Refresh();
+        }
+
+        // ★스스로 꺼지는 스위치라서 화면도 스스로 따라와야 한다.
+        //   예전에는 누를 때만 갱신해, 시한이 지나도 버튼이 주황색 "ON (14:19 까지)" 로 남아 있었다.
+        //   그 상태에서 끄려고 누르면 내부는 이미 OFF 라 <b>다시 켜진다</b> — 끄려다 켜는 셈이다.
+        //   여기서 IsVerbose 를 읽는 것은 만료를 알아채는 역할도 한다(로그에 OFF 줄이 남는다).
+        private readonly System.Windows.Threading.DispatcherTimer _verboseTick =
+            new() { Interval = TimeSpan.FromSeconds(20) };
+
+        private void RefreshVerboseUi()
+        {
             OnPropertyChanged(nameof(IsVerbose));
             OnPropertyChanged(nameof(VerboseButtonText));
-            Refresh();
         }
 
         /// <summary>리포트가 읽을 로그 총량 상한. x86 이라 로그를 문자열로 올리면 크기의 두 배 넘게 먹는다.</summary>
@@ -203,6 +215,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 ActiveCategory = (p as string) ?? "ALL";
                 Refresh();
             });
+
+            // 상세 로그가 시한이 지나 스스로 꺼진 것을 화면이 따라가게 한다. 이 VM 은 앱과 수명이
+            // 같은 단일 인스턴스라(MainViewModel 의 LogVM) 멈출 자리를 따로 두지 않는다.
+            _verboseTick.Tick += (_, __) => RefreshVerboseUi();
+            _verboseTick.Start();
         }
 
         public void Refresh()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using IJPSystem.Platform.Common.Utilities;
 using Ttp.Meteor;   // PrinterInterfaceCLS(정적), eRET, TAppStatus
 
 namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
@@ -227,6 +228,14 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
                             ? $"PCC {st.PccsAttached}/{st.PccsRequired} · {st.PrinterState} · HeadPower {st.HeadPowerState}"
                             : $"PCC 미부착 {st.PccsAttached}/{st.PccsRequired} · {st.PrinterState}" +
                               " — 어댑터 이름·DHCP 서버를 확인하세요";
+
+                        // 상세 로그가 켜져 있을 때만 폴링 한 바퀴를 남긴다. 사건 로그는 <b>바뀐 뒤</b>에야
+                        // 한 줄이 남아서, 상태가 언제 어떤 순서로 넘어갔는지는 지금 어디에도 안 보인다
+                        // (헤드 전원 램프업·엔진 전이를 9/29 에 손으로 재어 봐야 했다).
+                        LoggerService.WriteVerbose(() =>
+                            $"[PCC] 상태 — {st.PrinterState} · HeadPower {st.HeadPowerState} · " +
+                            $"PCC {st.PccsAttached}/{st.PccsRequired} · Doc {st.DocCount} Job {st.JobCount} · " +
+                            $"PD {st.PdCount} Print {st.PrintCount} Speed {st.PrintSpeed}");
                     }
                     else
                     {

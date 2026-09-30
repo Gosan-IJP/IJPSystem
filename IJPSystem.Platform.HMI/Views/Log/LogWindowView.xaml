@@ -377,7 +377,7 @@
                      시한을 둔 이유: 켜 둔 채 잊으면 하루 만에 총량 상한에 걸려 옛 로그가 먼저 지워진다. -->
                 <Button Content="{Binding VerboseButtonText}" Command="{Binding ToggleVerboseCommand}"
                         Width="170" Height="38" Margin="12,0,0,0"
-                        ToolTip="폴링·통신 상세 줄을 30분 동안 남깁니다. 시한이 지나면 스스로 꺼집니다 — 켜 둔 채 두면 로그가 빨리 차서 옛 로그가 먼저 지워집니다.">
+                        ToolTip="메니스커스 폴링·Modbus 쓰기, 드랍와처 트리거 실적, PCC 상태 전이를 30분 동안 줄마다 남깁니다. 시한이 지나면 스스로 꺼지고 로그에 그 사실이 남습니다 — 켜 둔 채 두면 로그가 빨리 차서 옛 로그가 먼저 지워집니다.">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource ModernActionButton}">
                             <Setter Property="Background"  Value="#334155"/>

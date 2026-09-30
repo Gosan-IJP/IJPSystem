@@ -39,16 +39,43 @@ namespace IJPSystem.Platform.Common.Utilities
 
         private static DateTime _verboseUntil = DateTime.MinValue;
 
+        // 시한이 지나 스스로 꺼진 것을 <b>한 번만</b> 적기 위한 표시.
+        // 안 적으면 로그를 읽는 사람이 "여기서 상세가 뚝 끊겼는데 사람이 끈 건가, 시간이 된 건가"
+        // 를 가릴 수 없다 — 켠 기록만 있고 끈 기록이 없는 로그가 된다.
+        private static bool _verboseOnRecorded;
+
         /// <summary>지금 DEBUG 줄을 파일에 쓰는가.</summary>
+        /// <remarks>
+        /// ★읽기만 하는 속성이 아니다 — <b>시한 만료를 처음 발견한 호출</b>이 OFF 한 줄을 남긴다.
+        /// 끄는 타이머를 따로 두지 않기 때문에(앱이 멈춰 있어도 시각만 지나면 꺼져야 한다),
+        /// "꺼졌다" 를 알아챌 수 있는 자리가 여기뿐이다. 파일 쓰기는 락 밖에서 한 번만 한다.
+        /// </remarks>
         public static bool IsVerbose
         {
-            get { lock (_sync) return DateTime.Now < _verboseUntil; }
+            get
+            {
+                bool justExpired;
+                lock (_sync)
+                {
+                    if (DateTime.Now < _verboseUntil) return true;
+                    justExpired = _verboseOnRecorded;
+                    _verboseOnRecorded = false;
+                }
+                if (justExpired)
+                    WriteToFile("INFO", "[LOG] 상세 로그 OFF — 시한이 지나 스스로 꺼졌습니다.");
+                return false;
+            }
         }
 
         /// <summary>상세 로그가 꺼지는 시각. 꺼져 있으면 null.</summary>
         public static DateTime? VerboseUntil
         {
-            get { lock (_sync) return DateTime.Now < _verboseUntil ? _verboseUntil : null; }
+            get
+            {
+                // IsVerbose 를 거쳐야 만료 기록이 남는다 — 화면만 열어 둬도 OFF 줄이 찍히게.
+                if (!IsVerbose) return null;
+                lock (_sync) return _verboseUntil;
+            }
         }
 
         /// <summary>
@@ -61,7 +88,12 @@ namespace IJPSystem.Platform.Common.Utilities
             if (window < TimeSpan.Zero)    window = TimeSpan.Zero;
 
             DateTime until;
-            lock (_sync) { _verboseUntil = DateTime.Now + window; until = _verboseUntil; }
+            lock (_sync)
+            {
+                _verboseUntil = DateTime.Now + window;
+                until = _verboseUntil;
+                _verboseOnRecorded = window > TimeSpan.Zero;   // 이 켜짐에 대응하는 OFF 를 한 번 적는다
+            }
 
             WriteToFile("INFO", $"[LOG] 상세 로그 ON — {until:HH:mm:ss} 까지 " +
                                 $"({window.TotalMinutes:F0}분){(who == null ? "" : $" · {who}")}. " +
@@ -73,7 +105,12 @@ namespace IJPSystem.Platform.Common.Utilities
         public static void DisableVerbose(string? who = null)
         {
             bool wasOn;
-            lock (_sync) { wasOn = DateTime.Now < _verboseUntil; _verboseUntil = DateTime.MinValue; }
+            lock (_sync)
+            {
+                wasOn = DateTime.Now < _verboseUntil;
+                _verboseUntil = DateTime.MinValue;
+                _verboseOnRecorded = false;   // 사람이 껐다 — 만료 줄까지 두 번 적지 않는다
+            }
 
             if (wasOn) WriteToFile("INFO", $"[LOG] 상세 로그 OFF{(who == null ? "" : $" · {who}")}");
         }
