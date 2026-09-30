@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using IJPSystem.Platform.Common.Utilities;
 
 namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 {
@@ -21,6 +24,9 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         private string _writeProbeNote = ""; // 검증에 쓴 방법과 결과(로그에 근거를 남긴다)
 
         public DmdState State { get; } = new DmdState();
+
+        /// <summary>레지스터 맵·스케일 설정. 로그에 raw 를 두 해석으로 적을 때 화면 쪽에서도 쓴다.</summary>
+        public DmdConfig Config => _cfg;
 
         /// <summary>압력/상태 갱신 알림(UI 바인딩용).</summary>
         public event Action<DmdState>? StateChanged;
@@ -97,6 +103,13 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
 
                         State.HasError = false;
                         WatchArrival();
+
+                        // 상세 로그가 켜져 있을 때만 폴링 한 바퀴를 한 줄로 남긴다(200ms → 30분에 9천 줄).
+                        // 평소 추이 로그는 1분에 한 줄이라, 압력이 <b>어느 순간</b> 꺾였는지는 안 보인다.
+                        LoggerService.WriteVerbose(() =>
+                            $"[MENISCUS] PV {_cfg.DescribeRaw(State.RawPressure)} · " +
+                            $"RUN {(State.Running ? 1 : 0)} · 에러 {(State.DeviceAlarm ? 1 : 0)}");
+
                         Notify();
                     }
                     // 사유를 주소까지 붙여 적는다 — 현장 로그 한 줄로 "통신이 안 되는 것"과
@@ -135,8 +148,18 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             if (!State.Connected) { Fault("연결 안 됨"); return false; }
             SetWorkState(DmdWorkState.Set);
 
-            try { _client.WritePressureSetpoint(pressure); }
+            // ★상한에 걸린 것은 <b>통신 실패가 아니다</b> — 우리가 일부러 막은 것이다.
+            //   Explain() 으로 흘려보내면 화면에 "압력 설정 실패(ArgumentOutOfRangeException)" 이
+            //   떠서 현장에서 배선·주소를 뒤지게 된다. 막은 사유를 그대로 올린다.
+            if (!_cfg.TryMakeSetpointRaw(pressure, out ushort raw, out string? reject))
+            {
+                Fault("목표압력을 보내지 않았습니다 — " + reject);
+                return false;
+            }
+
+            try { _client.WriteSetpointRaw(raw); }
             catch (Exception ex) { Fault(Explain("압력 설정", _cfg.PressureSetAddress, ex)); return false; }
+            State.RawSetpoint = raw;
 
             // SV 를 래치할 틈을 준다 — 랩뷰는 두 쓰기가 다른 루프 반복이라 자연히 벌어져 있다.
             if (_cfg.WriteGapMs > 0) Thread.Sleep(_cfg.WriteGapMs);
@@ -144,7 +167,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             try { _client.WriteControl(true); }
             catch (Exception ex) { Fault(Explain("RUN", _cfg.ControlAddress, ex)); return false; }
 
-            ConfirmApplied(pressure);
+            ConfirmApplied(pressure, raw);
 
             // 설정 후 다시 Read 상태로 복귀(폴링 유지)
             if (_readLoop != null && !_readLoop.IsCompleted) SetWorkState(DmdWorkState.Read);
@@ -163,7 +186,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// (2026-09-21 10호기). SV 는 되읽을 수 없으므로 <see cref="DmdState.LastSetpoint"/> 에
         /// 기억해 둘 뿐이다.</para>
         /// </summary>
-        private void ConfirmApplied(double pressure)
+        private void ConfirmApplied(double pressure, ushort rawWrote)
         {
             bool running = false, alarm = false, readOk = false;
             ushort rawRun = 0, rawErr = 0;
@@ -218,7 +241,7 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                     catch { /* 진단 실패가 판정을 막지 않는다 */ }
                 }
 
-                Fault(DescribeStop(pressure, _cfg.ToRaw(pressure), rawRun, rawErr, _cfg,
+                Fault(DescribeStop(pressure, rawWrote, rawRun, rawErr, _cfg,
                                    _writeAddrVerified, _writeProbeNote));
                 return;
             }
@@ -287,7 +310,9 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                                           ushort rawErr, DmdConfig cfg,
                                           bool? writeVerified = null, string probeNote = "")
         {
-            string wrote = $"{wroteKpa * 1000:F1}Pa";
+            // 스케일이 미확정이라 "몇 Pa 를 보냈다" 는 말은 아직 반쪽이다 — 두 해석을 같이 적어야
+            // 나중에 압력계로 가린 뒤 이 로그를 소급해서 읽을 수 있다.
+            string wrote = $"{wroteKpa * 1000:F1}Pa({cfg.DescribeRaw(rawWrote)})";
             string raw   = $"[쓰기 {cfg.PressureSetAddress}번={rawWrote}, {cfg.ControlAddress}번=1 · " +
                            $"되읽기 {cfg.RunStateAddress}번={rawRun}(RUN상태), {cfg.ErrorStateAddress}번={rawErr}(에러)]";
 
@@ -347,6 +372,176 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
                        "두 프로그램이 같은 포트를 동시에 쓰고 있지 않은지 확인하세요(한 포트는 한 프로그램만 씁니다).";
 
             return $"{what} 실패({ex.GetType().Name}): {ex.Message}";
+        }
+
+        // ── 자가진단 ─────────────────────────────────────────────────────
+        //
+        // ★설비 앞에서 시간이 녹은 이유는 코드가 없어서가 아니라, 어느 가설이 맞는지를 그 자리에서
+        //   가릴 수 없어서였다. 9/21~9/22 에 손으로 하던 판정 순서 — 포트가 대답하는가 → 어느 주소가
+        //   사는가 → 쓰기 응답을 믿어도 되는가 → 작은 SV 로는 RUN 이 걸리는가 — 를 한 번에 돌리고
+        //   결론을 한 줄로 낸다. 설비가 잡히면 1분이면 끝나야 한다.
+
+        /// <summary>
+        /// 진단이 RUN 시험에 쓸 SV 의 raw 값.
+        ///
+        /// <para>스케일이 미확정이라 "몇 Pa" 로는 시험값을 정할 수 없다 — 확실한 것은 raw 뿐이다.
+        /// 500 은 어느 해석으로 읽어도 50~500Pa 라 양쪽 다 장비 범위 안이고, 그래서 "값이 커서
+        /// 거부당한 것" 이라는 갈래를 지울 수 있다.</para>
+        /// </summary>
+        public ushort DiagnoseSetpointRaw { get; set; } = 500;
+
+        /// <summary>RUN 전환을 기다리는 시간 [ms]. 압력 도달(최대 15초)을 기다리는 것이 아니다.</summary>
+        public int DiagnoseRunWaitMs { get; set; } = 3000;
+
+        /// <summary>
+        /// 통신부터 RUN 까지 순서대로 짚고 <b>판정 한 줄</b>로 끝낸다.
+        /// </summary>
+        /// <param name="allowWrites">
+        /// false 면 읽기만 한다. true 면 쓰기 검증과 RUN 시험까지 한다 — 장비를 잠깐 돌리므로
+        /// 정비 권한에서만 부를 것. 시험 끝에는 반드시 STOP 을 보낸다.
+        /// </param>
+        public IReadOnlyList<string> Diagnose(bool allowWrites)
+        {
+            var r = new List<string>
+            {
+                $"DMD 자가진단 — {_cfg.ComPort} @ {_cfg.BaudRate} · UnitId {_cfg.UnitId} · " +
+                $"맵 RUN={_cfg.ControlAddress}/SV={_cfg.PressureSetAddress}, " +
+                $"상태={_cfg.RunStateAddress}/PV={_cfg.PressureReadAddress}/에러={_cfg.ErrorStateAddress} · " +
+                (allowWrites ? "쓰기 시험 포함" : "읽기만")
+            };
+
+            if (!State.Connected)
+            {
+                r.Add("연결 안 됨 — 포트가 열리지 않았습니다. AppConfig.json 의 DriverMode.Meniscus 와 "
+                      + "MeniscusConfig.json 의 ComPort 를 먼저 보세요.");
+                return r;
+            }
+
+            // ① 어느 주소가 어느 함수코드로 대답하는가
+            string probe;
+            try { probe = _client.Probe(); }
+            catch (Exception ex) { probe = $"진단 실패({ex.GetType().Name})"; }
+            r.Add("① 읽기 스캔 — " + probe);
+
+            // ② 지금 값
+            ushort runNow = 0, errNow = 0;
+            try
+            {
+                runNow = _client.ReadHolding(_cfg.RunStateAddress, 1)[0];
+                ushort pv = _client.ReadHolding(_cfg.PressureReadAddress, 1)[0];
+                errNow = _client.ReadHolding(_cfg.ErrorStateAddress, 1)[0];
+                r.Add($"② 현재 상태 — RUN={runNow} · PV={_cfg.DescribeRaw(pv)} · 에러={errNow}");
+            }
+            catch (Exception ex)
+            {
+                r.Add($"② 현재 상태 — 읽기 실패({ex.GetType().Name}). 회선·UnitId 부터입니다 — "
+                      + "주소가 문제라면 무응답이 아니라 '예외2' 가 납니다.");
+                return r;
+            }
+
+            if (!allowWrites)
+            {
+                r.Add("③~⑤ 쓰기 시험은 하지 않았습니다. 정비 권한에서 누르면 RUN 까지 가립니다.");
+                return r;
+            }
+
+            // ③ 쓰기 응답을 믿어도 되는 장비인가
+            if (_cfg.WriteProbeAddress != 0)
+            {
+                string v;
+                try { v = _client.ProbeWriteValidation(_cfg.WriteProbeAddress); }
+                catch (Exception ex) { v = ex.GetType().Name; }
+                // 여기서 가린 결과를 [Set Value] 실패 설명이 그대로 쓴다 — 같은 검증을 두 번 하지 않는다.
+                _writeProbed = true;
+                _writeAddrVerified = v.StartsWith("거절");
+                _writeProbeNote = $"없는 주소 {_cfg.WriteProbeAddress} 에 0 쓰기 → {v}";
+                r.Add($"③ 쓰기 주소 검증 — {_writeProbeNote}. " + (_writeAddrVerified == true
+                    ? $"주소를 검사하는 장비입니다 — {_cfg.ControlAddress}·{_cfg.PressureSetAddress}번이 "
+                      + "받아들여진다는 것이 곧 그 둘이 실재한다는 증거입니다."
+                    : "없는 주소에도 정상 응답합니다 — FC06 응답은 아무 증거도 되지 못합니다."));
+            }
+            else
+            {
+                r.Add("③ 쓰기 주소 검증 — 건너뜀(WriteProbeAddress 가 0). "
+                      + "읽기 스캔에서 없는 것으로 확인된 주소를 적어 두면 이 갈래가 갈립니다.");
+            }
+
+            // ④ 제조사 소스의 '구형0->신형1' 주석이 이 장비에 해당하는가.
+            //    쓰는 값은 0 이라, 신형이면 SV=0(무해)이고 구형이면 없는 주소라 거절된다.
+            ushort newMap = (ushort)(_cfg.PressureSetAddress + 1);
+            if (_writeAddrVerified == true)
+            {
+                string nm;
+                try { nm = _client.ProbeWriteValidation(newMap); }
+                catch (Exception ex) { nm = ex.GetType().Name; }
+                r.Add($"④ 신형 맵 갈래 — 주소 {newMap} 에 0 쓰기 → {nm}. " + (nm.StartsWith("거절")
+                    ? $"{newMap}번은 없습니다. 지금 맵이 맞습니다 — 제조사 소스의 '구형0->신형1' 주석은 이 장비 얘기가 아닙니다."
+                    : $"{newMap}번도 존재합니다. 이 장비가 신형 맵(RUN={_cfg.PressureSetAddress}, SV={newMap})일 가능성이 남습니다."));
+            }
+            else
+            {
+                r.Add($"④ 신형 맵 갈래 — 건너뜀. 주소를 검사하지 않는(또는 확인 안 된) 장비에서는 "
+                      + $"{newMap}번이 받아들여져도 아무 뜻이 없습니다.");
+            }
+
+            // ⑤ 작은 SV 로는 RUN 이 걸리는가 — 값(스케일) 갈래를 가른다
+            try
+            {
+                _client.WriteSetpointRaw(DiagnoseSetpointRaw);
+                if (_cfg.WriteGapMs > 0) Thread.Sleep(_cfg.WriteGapMs);
+                _client.WriteControl(true);
+            }
+            catch (Exception ex)
+            {
+                r.Add($"⑤ RUN 시험 — 쓰기 실패({ex.GetType().Name}): {ex.Message}");
+                return r;
+            }
+
+            bool ran = false;
+            ushort runAfter = runNow, errAfter = errNow;
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < DiagnoseRunWaitMs)
+            {
+                Thread.Sleep(Math.Max(20, ConfirmIntervalMs));
+                try
+                {
+                    runAfter = _client.ReadHolding(_cfg.RunStateAddress, 1)[0];
+                    errAfter = _client.ReadHolding(_cfg.ErrorStateAddress, 1)[0];
+                }
+                catch { continue; }
+                if (runAfter != 0) { ran = true; break; }
+            }
+            r.Add($"⑤ RUN 시험 — SV {_cfg.DescribeRaw(DiagnoseSetpointRaw)} + RUN, "
+                  + $"{sw.ElapsedMilliseconds}ms 뒤 RUN={runAfter} 에러={errAfter}");
+
+            try { _client.WriteControl(false); r.Add("   시험 종료 — STOP 을 보냈습니다."); }
+            catch { r.Add("   시험 종료 — STOP 쓰기에 실패했습니다. 장비 상태를 직접 확인하세요."); }
+
+            r.Add("판정 — " + Verdict(ran, errAfter != 0, _writeAddrVerified));
+            return r;
+        }
+
+        /// <summary>
+        /// 진단 결과를 <b>다음에 할 일 한 문장</b>으로 바꾼다. 통신에서 떼어 두어 장비 없이 시험한다.
+        /// </summary>
+        public static string Verdict(bool ran, bool alarm, bool? writeVerified)
+        {
+            if (ran)
+                return "작은 SV 에서는 RUN 이 걸립니다. 통상값(수백~1,600Pa)에서 안 걸렸다면 원인은 "
+                     + "값의 크기, 즉 스케일입니다 — 실제 압력계로 PV 를 대조해 PressureScale 을 확정하고 "
+                     + "MaxSetpointRaw 를 그에 맞게 올리세요.";
+
+            if (alarm)
+                return "RUN 은 들어갔고 장비가 에러를 세웠습니다 — 통신·주소·값은 정상이고 압력을 "
+                     + "못 만든 것입니다. 진공원·펌프 가동과 배관 누설을 보세요. 해제는 RUN 재전송입니다.";
+
+            if (writeVerified == false)
+                return "RUN 도 에러도 서지 않았는데, 이 장비는 없는 주소에도 응답합니다 — 쓰기 응답이 "
+                     + "증거가 못 되므로 RUN 주소부터 다시 확인해야 합니다.";
+
+            return "작은 SV 에서도 RUN 이 안 걸리고 에러도 없습니다 — 값 문제가 아닙니다. "
+                 + "장비가 RUN 을 거부하는 조건을 보세요: 진공원·펌프 미가동, 전면 인터록 또는 LOCAL, 래치된 알람. "
+                 + "매뉴얼상 Modbus 맵은 네 개뿐이라 '아직 못 찾은 원격 허가 레지스터' 는 없습니다.";
         }
 
         /// <summary>

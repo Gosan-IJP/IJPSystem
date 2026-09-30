@@ -713,6 +713,13 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
+                            <!-- 자가진단 — 통신·주소·쓰기·RUN 을 순서대로 짚고 판정을 로그에 남긴다.
+                                 RUN 시험이 장비를 잠깐 돌리므로 정비 권한에서만 보인다. -->
+                            <Button Style="{StaticResource ActionBtn}" Height="24" Margin="0,5,0,0"
+                                    FontSize="11" Content="DMD 자가진단"
+                                    Command="{Binding DiagnoseMeniscusCommand}"
+                                    Visibility="{Binding ShowMeniscusDiagnose,
+                                                 Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         </StackPanel>
                     </Border>
                 </Grid>

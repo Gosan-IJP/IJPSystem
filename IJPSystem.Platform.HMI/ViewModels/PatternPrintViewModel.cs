@@ -188,6 +188,22 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public ICommand MeniscusStepDownCommand { get; private set; } = null!;
         private const double MeniscusStep = 10.0;   // Pa
 
+        // ── DMD 자가진단 ──────────────────────────────────────────────
+        // 통신 → 주소 → 쓰기 검증 → 작은 SV 로 RUN 까지 한 번에 짚고 판정 한 줄을 로그에 남긴다.
+        // 장비를 잠깐 돌리므로 정비 권한에서만 보인다.
+        public ICommand DiagnoseMeniscusCommand { get; private set; } = null!;
+
+        /// <summary>정비 권한에서만 보인다 — RUN 시험이 장비를 잠깐 돌린다.</summary>
+        public bool ShowMeniscusDiagnose => _mainVM.IsEngineerMode;
+
+        private bool _isMeniscusDiagnosing;
+        /// <summary>진단 중 — 버튼을 잠가 두 번 돌지 않게 한다(포트 락을 서로 뺏는다).</summary>
+        public bool IsMeniscusDiagnosing
+        {
+            get => _isMeniscusDiagnosing;
+            private set => SetProperty(ref _isMeniscusDiagnosing, value);
+        }
+
         // ── 메니스커스 DMD 실장치(Modbus RTU / 시리얼 상태머신) ────────
         // 연결 성공 시 상태머신이 백그라운드 폴링/쓰기를 실제 장치로 수행, 실패 시 mock.
         // UI 는 Pa, 상태머신은 kPa → 1 kPa = 1000 Pa 환산.
@@ -785,6 +801,15 @@ namespace IJPSystem.Platform.HMI.ViewModels
             ToggleMeniscusCommand = new RelayCommand(_ => ToggleMeniscus());
             MeniscusStepUpCommand   = new RelayCommand(_ => MeniscusSetpoint = Math.Round(MeniscusSetpoint + MeniscusStep, 0));
             MeniscusStepDownCommand = new RelayCommand(_ => MeniscusSetpoint = Math.Round(MeniscusSetpoint - MeniscusStep, 0));
+            DiagnoseMeniscusCommand = new RelayCommand(_ => DiagnoseMeniscus(), _ => !IsMeniscusDiagnosing);
+
+            // 권한이 바뀌면 진단 버튼이 같이 나타나고 사라져야 한다. 이 화면은 한 번 만들어 계속
+            // 쓰는 인스턴스라(MainViewModel 의 ??=) 구독을 끊을 자리가 따로 없다.
+            _mainVM.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.IsEngineerMode))
+                    OnPropertyChanged(nameof(ShowMeniscusDiagnose));
+            };
 
             // Valve L/R (디지털 출력 토글)
             ToggleValveLCommand = new RelayCommand(_ => ToggleValve(DoValveL, !IsValveLOn, v => IsValveLOn = v, "Valve L"));
@@ -947,8 +972,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 System.Threading.Tasks.Task.Run(() =>
                 {
                     bool ok = sm.SetPressure(kpa);
+                    // ★raw 를 두 해석으로 같이 적는다. 스케일이 확정되기 전의 로그라도,
+                    //   나중에 압력계로 가리고 나면 지난 줄까지 소급해서 읽을 수 있다.
                     _mainVM.AddLog(
-                        ok ? $"[MENISCUS] setpoint = {MeniscusSetpoint:F0} Pa ({kpa:F3} kPa) + RUN"
+                        ok ? $"[MENISCUS] setpoint = {MeniscusSetpoint:F0} Pa + RUN — 내보낸 값 {sm.Config.DescribeRaw(sm.State.RawSetpoint)}"
                            : $"[MENISCUS] setpoint {MeniscusSetpoint:F0} Pa 적용 실패 — {sm.State.ErrorMessage}",
                         ok ? LogLevel.Info : LogLevel.Warning);
                 });
@@ -959,6 +986,44 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 if (IsMeniscusOn) MeniscusCurrent = _meniscusApplied;
                 _mainVM.AddLog($"[PRESSURE] Meniscus setpoint = {MeniscusSetpoint:F0} Pa (mock)", LogLevel.Info);
             }
+        }
+
+        /// <summary>
+        /// DMD 자가진단 — 통신·주소·쓰기·RUN 을 순서대로 짚고 판정을 로그에 남긴다.
+        ///
+        /// <para>현장에서 되돌아오는 말은 늘 "음압이 안 걸린다" 한 줄이고, 그 한 줄로는 회선·주소·
+        /// 값·장비 조건 중 무엇인지 가릴 수가 없다. 9/21~9/22 에 그것을 손으로 가리느라 이틀을 썼다.
+        /// 같은 순서를 버튼 하나로 돌리고, 마지막 줄에 <b>다음에 할 일</b>을 적는다.</para>
+        /// </summary>
+        private void DiagnoseMeniscus()
+        {
+            var sm = _meniscus;
+            if (sm == null || !sm.State.Connected)
+            {
+                _mainVM.AddLog("[MENISCUS] 자가진단 — DMD 가 붙어 있지 않습니다(mock). " +
+                               "AppConfig.json 의 DriverMode.Meniscus 와 MeniscusConfig.json 의 ComPort 를 보세요.",
+                               LogLevel.Warning);
+                return;
+            }
+            if (IsMeniscusDiagnosing) return;
+
+            // 쓰기 시험(장비를 잠깐 돌린다)은 정비 권한에서만. 그 밖에는 읽기까지만 하고 끝낸다.
+            bool allowWrites = _mainVM.IsEngineerMode;
+            IsMeniscusDiagnosing = true;
+
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    foreach (string line in sm.Diagnose(allowWrites))
+                        _mainVM.AddLog("[MENISCUS] " + line, LogLevel.Info);
+                }
+                catch (Exception ex)
+                {
+                    _mainVM.AddLog($"[MENISCUS] 자가진단 실패 — {ex.GetType().Name}: {ex.Message}", LogLevel.Warning);
+                }
+                finally { IsMeniscusDiagnosing = false; }
+            });
         }
 
         /// <summary>

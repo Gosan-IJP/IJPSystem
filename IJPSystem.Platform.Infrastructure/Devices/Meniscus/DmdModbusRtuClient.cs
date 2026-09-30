@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO.Ports;
+using IJPSystem.Platform.Common.Utilities;
 using NModbus;
 using NModbus.Serial;
 
@@ -159,15 +160,37 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             catch (Exception ex)       { return ex.GetType().Name; }
         }
 
-        /// <summary>단일 레지스터 쓰기 (FC06).</summary>
+        /// <summary>
+        /// 단일 레지스터 쓰기 (FC06).
+        ///
+        /// <para>상세 로그가 켜져 있으면 <b>주소·값·결과</b>를 한 줄씩 남긴다. 쓰기 주소는 write-only 라
+        /// 되읽을 수 없어서, 명령이 어떻게 오갔는지는 이 줄 말고는 확인할 길이 없다 — 9/22 에
+        /// "RUN 이 안 걸린다" 를 가리느라 이 정보를 손으로 만들어 냈다.</para>
+        /// </summary>
         public void WriteSingle(ushort address, ushort value)
         {
             lock (_io)
             {
                 EnsureConnected();
-                _master!.WriteSingleRegister(_cfg.UnitId, address, value);
+                try
+                {
+                    _master!.WriteSingleRegister(_cfg.UnitId, address, value);
+                    LoggerService.WriteVerbose(() => $"[MENISCUS] FC06 주소 {address} = {value} → 정상응답");
+                }
+                catch (Exception ex)
+                {
+                    LoggerService.WriteVerbose(() => $"[MENISCUS] FC06 주소 {address} = {value} → {Describe(ex)}");
+                    throw;
+                }
             }
         }
+
+        private static string Describe(Exception ex) => ex switch
+        {
+            SlaveException se    => $"거절(Modbus 예외 {se.SlaveExceptionCode})",
+            TimeoutException     => "무응답(timeout)",
+            _                    => ex.GetType().Name
+        };
 
         /// <summary>
         /// 마지막으로 읽은 PV 의 <b>원시 레지스터 값</b>.
@@ -186,9 +209,42 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
             return _cfg.ToPressure(regs[0]);
         }
 
-        /// <summary>메니스커스 목표 압력 설정.</summary>
+        /// <summary>
+        /// 마지막으로 <b>내보낸</b> SV 의 원시 레지스터 값. 막혀서 못 내보냈으면 갱신하지 않는다.
+        /// </summary>
+        public ushort LastRawSetpoint { get; private set; }
+
+        /// <summary>
+        /// 메니스커스 목표 압력 설정. <b>상한을 넘거나 음수면 쓰지 않고</b> 사유와 함께 던진다.
+        ///
+        /// <para>스케일이 미확정인 동안 큰 raw 가 나가면 과도한 음압이 걸리고, 그러면 잉크 충전부터
+        /// 다시 해야 한다. 판정은 <see cref="DmdConfig.TryMakeSetpointRaw"/> 가 한다 — 통신에서
+        /// 떼어 두어야 장비 없이 시험할 수 있다.</para>
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">상한·범위에 걸려 보내지 않았을 때.</exception>
         public void WritePressureSetpoint(double pressure)
-            => WriteSingle(_cfg.PressureSetAddress, _cfg.ToRaw(pressure));
+        {
+            if (!_cfg.TryMakeSetpointRaw(pressure, out ushort raw, out string? reject))
+                throw new ArgumentOutOfRangeException(nameof(pressure), reject);
+
+            WriteSetpointRaw(raw);
+        }
+
+        /// <summary>
+        /// SV 를 <b>raw 로 바로</b> 쓴다. 상한은 그대로 지킨다.
+        ///
+        /// <para>자가진단이 쓴다 — 스케일이 미확정이라 "몇 Pa" 로는 시험값을 정할 수 없고,
+        /// 확실한 것은 raw 뿐이기 때문이다.</para>
+        /// </summary>
+        public void WriteSetpointRaw(ushort raw)
+        {
+            if (_cfg.MaxSetpointRaw > 0 && raw > _cfg.MaxSetpointRaw)
+                throw new ArgumentOutOfRangeException(nameof(raw),
+                    $"raw {raw} 는 상한 {_cfg.MaxSetpointRaw} 를 넘습니다.");
+
+            WriteSingle(_cfg.PressureSetAddress, raw);
+            LastRawSetpoint = raw;
+        }
 
         /// <summary>압력 제어 on/off (제어 레지스터 쓰기).</summary>
         public void WriteControl(bool enabled)

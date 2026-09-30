@@ -58,6 +58,12 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// 표시가 0.0Pa 여도 원시값이 0 인지, 스케일이 작아 0 으로 보이는지는 여기서만 갈린다.
         /// </summary>
         public ushort RawPressure { get; set; }
+
+        /// <summary>
+        /// 마지막으로 <b>내보낸</b> SV 의 원시 레지스터 값. PV 와 같은 이유로 남긴다 —
+        /// 스케일이 미확정인 동안에는 "몇 Pa 를 넣었나" 보다 "raw 몇을 보냈나" 가 사실이다.
+        /// </summary>
+        public ushort RawSetpoint { get; set; }
     }
 
     /// <summary>
@@ -180,8 +186,94 @@ namespace IJPSystem.Platform.Infrastructure.Devices.Meniscus
         /// <summary>레지스터 값 → 압력[kPa]. 음압이 있으므로 부호 있는 정수로 읽는다.</summary>
         public double ToPressure(ushort raw) => (short)raw * PressureScale + PressureOffset;
 
-        /// <summary>압력[kPa] → 레지스터 값.</summary>
+        /// <summary>압력[kPa] → 레지스터 값. <b>범위 검사를 하지 않는다</b> — 내보내기 전에는
+        /// <see cref="TryMakeSetpointRaw"/> 를 쓸 것.</summary>
         public ushort ToRaw(double pressureKpa)
             => (ushort)Math.Round((pressureKpa - PressureOffset) / PressureScale);
+
+        // ── SV 상한 ──────────────────────────────────────────────────────
+        //
+        // ★스케일이 확정되지 않은 동안에는 <b>얼마를 보냈는지</b>를 우리도 모른다.
+        //   제조사 매뉴얼("음압 1pa 단위")과 제조사 시험 프로그램은 raw 를 그대로 Pa 로 쓰고,
+        //   우리 PressureScale(0.0001 = 0.1Pa/LSB)은 그 10분의 1로 본다. 둘 중 어느 쪽이 맞든
+        //   <b>장비가 받는 값은 raw 뿐</b>이고, 최악의 해석에서 raw 는 곧 Pa 다.
+        //
+        //   그래서 상한을 raw 에 건다 — "어떤 해석이 맞든 이 Pa 를 넘기지 않는다" 는 뜻이 된다.
+        //   화면에 1,600Pa 를 넣으면 지금 스케일로는 raw 16000 이 나가고, 매뉴얼이 맞다면 그것은
+        //   16,000Pa(16kPa) 음압이다 — 과도한 음압은 잉크 충전부터 다시 해야 한다.
+
+        /// <summary>
+        /// SV 로 내보낼 수 있는 raw 상한. <b>0 이면 제한하지 않는다.</b>
+        ///
+        /// <para>최악의 해석(1Pa/LSB)에서 raw 가 곧 Pa 이므로, 이 값이 사실상 "장비에 걸릴 수 있는
+        /// 최대 음압[Pa]" 이다. 기본 3000 은 통상 메니스커스(1,600Pa)의 약 두 배로, 정상 운전은
+        /// 막지 않으면서 자릿수 사고만 잡는다.</para>
+        ///
+        /// <para>★스케일이 실측으로 확정되면 <see cref="PressureScale"/> 과 함께 다시 볼 것.</para>
+        /// </summary>
+        public ushort MaxSetpointRaw { get; set; } = 3000;
+
+        /// <summary>
+        /// 목표압력[kPa] → 내보낼 raw. 막아야 할 값이면 <c>false</c> 와 <b>사람이 읽을 사유</b>를 준다.
+        ///
+        /// <para>막는 것은 셋이다 — ① 음수(현재 UI 는 음압을 양수 크기로 넣는다. 음수를 그대로
+        /// <c>ushort</c> 로 캐스팅하면 -1,600Pa 가 raw 49936 이 되어 <b>최대 음압</b>이 나간다),
+        /// ② 레지스터 범위(0~65535) 밖, ③ <see cref="MaxSetpointRaw"/> 초과.</para>
+        /// </summary>
+        public bool TryMakeSetpointRaw(double pressureKpa, out ushort raw, out string? reject)
+        {
+            raw = 0;
+            reject = null;
+
+            if (double.IsNaN(pressureKpa) || double.IsInfinity(pressureKpa))
+            {
+                reject = "목표압력이 숫자가 아닙니다.";
+                return false;
+            }
+
+            double r = Math.Round((pressureKpa - PressureOffset) / PressureScale);
+
+            if (r < 0)
+            {
+                reject = $"목표압력 {pressureKpa * 1000:F0}Pa 는 음수입니다 — 음압은 양수 크기로 넣습니다. " +
+                         "음수를 그대로 보내면 장비에는 최대 음압에 가까운 값이 들어갑니다.";
+                return false;
+            }
+
+            if (r > ushort.MaxValue)
+            {
+                reject = $"목표압력 {pressureKpa * 1000:F0}Pa 는 레지스터 범위(0~65535)를 벗어납니다(raw {r:F0}).";
+                return false;
+            }
+
+            var candidate = (ushort)r;
+
+            if (MaxSetpointRaw > 0 && candidate > MaxSetpointRaw)
+            {
+                reject = $"목표압력 {pressureKpa * 1000:F0}Pa → raw {candidate} 는 상한 {MaxSetpointRaw} 를 넘습니다. " +
+                         $"스케일이 아직 확정되지 않아, 이 raw 는 장비에서 최대 {candidate}Pa 까지 될 수 있습니다" +
+                         $"(매뉴얼 '음압 1pa 단위' 기준). 더 작은 값으로 시험하거나, 실제 압력계로 스케일을 " +
+                         $"확정한 뒤 MeniscusConfig.json 의 MaxSetpointRaw 를 올리세요.";
+                return false;
+            }
+
+            raw = candidate;
+            return true;
+        }
+
+        /// <summary>
+        /// raw 한 값을 <b>두 해석으로 함께</b> 적는다. 스케일이 확정되면 두 값이 같아지고 한 번만 적힌다.
+        ///
+        /// <para>로그에 이렇게 남겨 두면, 나중에 압력계로 스케일을 가린 뒤 <b>지난 로그까지 소급해서</b>
+        /// 읽을 수 있다. 확정 전의 기록을 버리지 않기 위한 것이다.</para>
+        /// </summary>
+        public string DescribeRaw(ushort raw)
+        {
+            double byScale = raw * PressureScale * 1000.0;   // 현재 스케일 해석 [Pa]
+            double byManual = raw;                            // 매뉴얼 음압 1Pa/LSB [Pa]
+            return Math.Abs(byScale - byManual) < 0.5
+                ? $"raw {raw} = {byManual:F0}Pa"
+                : $"raw {raw} → {byScale:F0}Pa(현재 스케일 {PressureScale:G}) 또는 {byManual:F0}Pa(매뉴얼 1Pa/LSB)";
+        }
     }
 }

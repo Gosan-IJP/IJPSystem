@@ -11,6 +11,7 @@
   "_map4": "★★쓰기 주소 0·1 은 write-only 다. 읽으면 Illegal Data Address 가 난다. 읽기로 훑는 스캐너에는 write-only 레지스터가 원리적으로 안 보인다.",
 
   "_scale1": "★장비 레지스터는 0.1Pa 단위다. 클라이언트 바깥 규약이 kPa 이므로 PressureScale 은 0.1Pa→kPa 인 0.0001 이다.",
+  "_scale2": "★★2026-09-30 제조사 문서·소스는 <b>음압 1Pa/LSB</b> 라고 적는다(스케일 0.001). 11호기의 위 값은 실측(raw 138 = 13.8Pa)에서 나온 것이라 서로 어긋난다 — 압력계로 대조하기 전에는 양쪽 다 바꾸지 않는다. 자세한 근거는 MeniscusConfig.json 의 _scale3b 참고.",
 
   "_comment4": "★11호기 실측(2026-09-07 SerialScan): COM10 @ 115200 · UnitId 3. COM6 은 'Intel(R) Active Management Technology - SOL' 가상 포트라 DMD 가 아니다.",
   "_comment5": "VV 패널의 Meni/Pump 출력은 이 계통이 아니라 EtherCAT DO 코일(ComiEcatDigitalIo)이다.",
@@ -33,5 +34,8 @@
   "ErrorStateAddress": 52,
 
   "PressureScale": 0.0001,
-  "PressureOffset": 0.0
+  "PressureOffset": 0.0,
+
+  "_guard1": "★SV 상한(raw). 0 이면 제한 없음. 최악의 해석(1Pa/LSB)에서 raw 가 곧 Pa 이므로 '걸릴 수 있는 최대 음압[Pa]' 과 같다 — 스케일 미확정 동안의 자릿수 사고를 막는다. 근거는 MeniscusConfig.json 의 _guard1~4 참고.",
+  "MaxSetpointRaw": 3000
 }
