@@ -1,3 +1,4 @@
+using IJPSystem.Platform.Common.Utilities;
 using IJPSystem.Platform.HMI.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,8 @@ namespace IJPSystem.Platform.HMI.Views
         // ── 상태 ────────────────────────────────────────────────────
         private bool _isAnimating = false;
         private bool _isScanning  = false;
-        private readonly List<Ellipse> _particles  = new();
+        private readonly List<Ellipse> _particles  = new();   // 날아가는 중
+        private readonly Stack<Ellipse> _idleDrops = new();   // 쉬는 중 — 돌려 쓴다
         private readonly List<TranslateTransform> _nozzleXTransforms = new();
         // CompositionTarget.Rendering — V-sync 기반 프레임 콜백 (DispatcherTimer 대비 jitter 적음)
         private bool _renderingHooked;
@@ -47,6 +49,8 @@ namespace IJPSystem.Platform.HMI.Views
         // static readonly로 둬서 if (DiagEnabled) 블록이 컴파일 타임에 unreachable로 잡히지 않게 함
         private static readonly bool DiagEnabled = false;   // 헤드 매핑 이슈 재발 시 true로 켜면 [DASH] 진단 로그 출력
         private const double FrameSpikeMs      = 50;     // 16ms 정상, 50ms 초과 = 프레임 스킵
+        /// <summary>한 프레임(16.7ms)을 통째로 놓친 경계 [ms]. 상세 로그에 남기는 기준.</summary>
+        private const double FrameDropMs       = 33;
         private const double HeadJumpPx        = 40;     // 1프레임에 40px 이상 점프 = 의심
         private const double MotorJumpMm       = 20;     // 1프레임에 20mm 이상 점프 = 의심
         private DateTime _lastFrameAt;
@@ -181,8 +185,32 @@ namespace IJPSystem.Platform.HMI.Views
             Unloaded += OnUnloaded;
         }
 
+        /// <summary>
+        /// WPF 가 <b>그래픽 카드로 그리는지</b>를 앱 한 번에 한 줄 남긴다.
+        ///
+        /// <para>티어 0 이면 전부 CPU 로 그린다 — 그러면 그림자·반투명·많은 도형이 통째로 느려져,
+        /// 코드를 아무리 고쳐도 끊김이 남는다. 원격 데스크톱·가상머신·드라이버 미설치에서 그렇게 된다.
+        /// 끊김을 쫓기 전에 이 줄부터 봐야 헛수고를 안 한다.</para>
+        /// </summary>
+        private static bool _tierLogged;
+        private static void LogRenderTierOnce()
+        {
+            if (_tierLogged) return;
+            _tierLogged = true;
+
+            int tier = RenderCapability.Tier >> 16;
+            string what = tier switch
+            {
+                0 => "소프트웨어 렌더링 — 그래픽 가속이 없습니다(원격 데스크톱·드라이버 미설치 의심). 애니메이션 끊김의 원인일 수 있습니다.",
+                1 => "부분 가속",
+                _ => "전체 가속",
+            };
+            LoggerService.WriteToFile(tier == 0 ? "WARN" : "INFO", $"[DASH] WPF 렌더 티어 {tier} — {what}");
+        }
+
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            LogRenderTierOnce();
             CreateNozzleDots();
             // 이미 가동 중인 VM 에 재진입한 경우(정지→다른 화면→복귀) 애니메이션을 이어서 복원.
             ResumeAnimationIfRunning();
@@ -264,6 +292,9 @@ namespace IJPSystem.Platform.HMI.Views
         private void UnsubscribeFromViewModel()
         {
             if (_vm == null) return;
+            // 이 VM 과 인연을 끊기 전에 폴러부터 세운다 — 안 그러면 주인 없는 타이머가
+            // 계속 EtherCAT 을 두드린다.
+            _vm.StopLivePolling();
             _vm.AutoPrintStarted     -= OnAutoPrintStarted;
             _vm.AutoPrintStepChanged -= OnStepChanged;
             _vm.AutoPrintAborted     -= StopAnimation;
@@ -340,6 +371,18 @@ namespace IJPSystem.Platform.HMI.Views
         }
 
         // ── 노즐 점 생성 ────────────────────────────────────────────
+        //
+        // 붓과 그림자는 여섯 점이 <b>같은 것 하나</b>를 나눠 쓰고, 얼려 둔다. 점마다 따로 만들면
+        // 그림자 효과가 여섯 개가 되고, 안 얼린 Freezable 은 매 프레임 변경 추적을 탄다.
+        private static readonly SolidColorBrush NozzleFill = Frozen(new SolidColorBrush(Color.FromRgb(167, 139, 250)));
+        private static readonly DropShadowEffect NozzleGlow = Frozen(new DropShadowEffect
+        {
+            Color = Color.FromRgb(124, 58, 237),
+            BlurRadius = 4, ShadowDepth = 0, Opacity = 0.8
+        });
+
+        private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
+
         private void CreateNozzleDots()
         {
             const int    count    = 6;
@@ -351,14 +394,10 @@ namespace IJPSystem.Platform.HMI.Views
                 var dot = new Ellipse
                 {
                     Width = 5, Height = 5,
-                    Fill = new SolidColorBrush(Color.FromRgb(167, 139, 250)),
+                    Fill = NozzleFill,
                     Opacity = 0.85,
                     RenderTransform = tX,
-                    Effect = new DropShadowEffect
-                    {
-                        Color = Color.FromRgb(124, 58, 237),
-                        BlurRadius = 4, ShadowDepth = 0, Opacity = 0.8
-                    }
+                    Effect = NozzleGlow
                 };
                 Canvas.SetLeft(dot, NozzleCenterX - 25 + i * spacingX);
                 Canvas.SetTop(dot, NozzleBaseY);
@@ -391,6 +430,9 @@ namespace IJPSystem.Platform.HMI.Views
         private void HookRendering()
         {
             if (_renderingHooked) return;
+            // 모터 읽기는 이 콜백 <b>밖</b>에서 돈다 — 여기서 읽으면 그 시간이 그대로 프레임
+            // 지연이 되어, 인쇄 이송이 주기적으로 끊겨 보였다(2026-10-02).
+            _vm?.StartLivePolling();
             CompositionTarget.Rendering += OnFrameTick;
             _renderingHooked = true;
         }
@@ -400,6 +442,7 @@ namespace IJPSystem.Platform.HMI.Views
             if (!_renderingHooked) return;
             CompositionTarget.Rendering -= OnFrameTick;
             _renderingHooked = false;
+            _vm?.StopLivePolling();   // 화면이 안 그리면 하드웨어를 두드릴 이유가 없다
         }
 
         /// <summary>
@@ -480,12 +523,22 @@ namespace IJPSystem.Platform.HMI.Views
             DateTime now = DateTime.Now;
             double elapsed = (now - _animStart).TotalSeconds;
 
-            // [진단] 프레임 간격 스파이크 감지
-            if (DiagEnabled && _lastFrameAt != default)
+            // [진단] 프레임이 밀린 것을 기록한다.
+            //
+            // ★끊김의 원인을 가르려면 이 숫자가 있어야 한다 — 위치가 계단인 것(보간 문제)과
+            //   프레임이 빠진 것(스레드 문제)은 눈으로는 똑같이 "끊긴다" 로 보인다.
+            //   상세 로그가 켜져 있을 때만 남으므로 평소 부담이 없다. 축 읽기 지연은
+            //   MainDashboardViewModel.PollAxes 가 같은 로그에 적는다 — 둘을 나란히 보면 된다.
+            if (_lastFrameAt != default)
             {
                 double frameMs = (now - _lastFrameAt).TotalMilliseconds;
-                if (frameMs > FrameSpikeMs)
-                    Debug.WriteLine($"[DASH] FRAME SPIKE  +{frameMs:F0}ms  step={_currentStepNo} elapsed={elapsed:F2}s");
+                if (frameMs > FrameDropMs)
+                {
+                    LoggerService.WriteVerbose(() =>
+                        $"[DASH] 프레임 지연 +{frameMs:F0}ms (스텝 {_currentStepNo}, {elapsed:F2}s)");
+                    if (DiagEnabled && frameMs > FrameSpikeMs)
+                        Debug.WriteLine($"[DASH] FRAME SPIKE  +{frameMs:F0}ms  step={_currentStepNo} elapsed={elapsed:F2}s");
+                }
             }
             _lastFrameAt = now;
 
@@ -818,6 +871,32 @@ namespace IJPSystem.Platform.HMI.Views
         }
 
         // ── 파티클 시스템 ──────────────────────────────────────────
+        //
+        // ★만들고 버리지 않고 <b>돌려 쓴다</b>.
+        //
+        //   예전에는 초당 약 120개의 Ellipse 와 SolidColorBrush 를 새로 만들어 Canvas 에 넣고
+        //   다시 뺐다. x86 이라 그 할당과 시각트리 변경이 가볍지 않고, 하필 <b>인쇄 중에만</b>
+        //   일어나서 "인쇄할 때만 끊긴다"로 나타난다. 모터 읽기를 프레임 밖으로 뺀 뒤에도
+        //   남는 끊김이 있다면 여기가 다음 후보다(2026-10-02).
+        //
+        //   이제 방울은 한 번 만들어 Canvas 에 두고, 다 쓰면 숨겨서 통에 넣는다. 붓도 몇 개를
+        //   미리 얼려(Freeze) 돌려 쓴다 — 언 Freezable 은 WPF 가 변경 추적을 건너뛴다.
+
+        /// <summary>알파만 다른 잉크 붓. 얼려 두고 돌려 쓴다.</summary>
+        private static readonly SolidColorBrush[] InkBrushes = CreateInkBrushes();
+
+        private static SolidColorBrush[] CreateInkBrushes()
+        {
+            var list = new SolidColorBrush[8];
+            for (int i = 0; i < list.Length; i++)
+            {
+                var b = new SolidColorBrush(Color.FromArgb((byte)(140 + i * 9), 80, 50, 220));
+                b.Freeze();
+                list[i] = b;
+            }
+            return list;
+        }
+
         private void UpdateParticles()
         {
             for (int i = _particles.Count - 1; i >= 0; i--)
@@ -827,8 +906,10 @@ namespace IJPSystem.Platform.HMI.Views
                 p.Opacity -= 0.04;
                 if (p.Opacity <= 0 || Canvas.GetTop(p) > 285)
                 {
-                    MainCanvas.Children.Remove(p);
+                    // 트리에서 빼지 않는다 — 숨겨서 통에 넣고 다음 분사에 다시 쓴다.
+                    p.Visibility = Visibility.Collapsed;
                     _particles.RemoveAt(i);
+                    _idleDrops.Push(p);
                 }
             }
         }
@@ -845,17 +926,24 @@ namespace IJPSystem.Platform.HMI.Views
                 double y = NozzleBaseY + HeadXTransform.Y + _rng.NextDouble() * 4;
                 if (x < 133 || x > 667) continue;
 
-                byte alpha = (byte)_rng.Next(140, 210);
-                var drop = new Ellipse
+                Ellipse drop;
+                if (_idleDrops.Count > 0)
                 {
-                    Width = _rng.Next(2, 5),
-                    Height = _rng.Next(3, 6),
-                    Fill = new SolidColorBrush(Color.FromArgb(alpha, 80, 50, 220)),
-                    Opacity = 0.95
-                };
+                    drop = _idleDrops.Pop();
+                    drop.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    drop = new Ellipse();
+                    MainCanvas.Children.Add(drop);   // 트리에 넣는 것은 평생 한 번뿐
+                }
+
+                drop.Width   = _rng.Next(2, 5);
+                drop.Height  = _rng.Next(3, 6);
+                drop.Fill    = InkBrushes[_rng.Next(InkBrushes.Length)];
+                drop.Opacity = 0.95;
                 Canvas.SetLeft(drop, x);
                 Canvas.SetTop(drop, y);
-                MainCanvas.Children.Add(drop);
                 _particles.Add(drop);
             }
         }
@@ -1077,8 +1165,12 @@ namespace IJPSystem.Platform.HMI.Views
                 _isScanning  = false;
                 UnhookRendering();
 
+                // 날던 방울은 숨겨서 통에 넣는다 — 다음 사이클에 그대로 다시 쓴다.
                 foreach (var p in _particles)
-                    MainCanvas.Children.Remove(p);
+                {
+                    p.Visibility = Visibility.Collapsed;
+                    _idleDrops.Push(p);
+                }
                 _particles.Clear();
 
                 SetStatus("⏹  STOPPED  ·  PRESS START TO RESTART", "#F59E0B");
