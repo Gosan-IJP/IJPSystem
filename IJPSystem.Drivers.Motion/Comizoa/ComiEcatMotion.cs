@@ -94,10 +94,21 @@ namespace IJPSystem.Drivers.Motion.Comizoa
         private bool _init;
         // 축별 원점복귀 방향(+1/-1)을 SetHomeParameters 에서 저장 → Home() 에서 사용(안전값 확정용).
         private readonly System.Collections.Generic.Dictionary<AxisId, int> _homeDir = new();
-        // 알람 진단: 축별 마지막으로 로깅한 상태 워드(변화 시에만 1회 로깅 — 폴링 스팸 방지).
-        private readonly System.Collections.Generic.Dictionary<AxisId, ushort> _lastAlarmFlags = new();
-        // 센서(DI) 진단: 축별 마지막 DI 워드(변화 시에만 로깅). 비트 매핑 실장 검증용.
-        private readonly System.Collections.Generic.Dictionary<AxisId, ushort> _lastDi = new();
+        // 알람·센서 진단 — 축별 마지막으로 로깅한 워드(변화 시에만 1회 로깅).
+        //
+        // ★ConcurrentDictionary 인 이유: GetState 는 한 스레드만 부르지 않는다. 화면 타이머,
+        //   대시보드 축 폴러, 시퀀스 스레드, 상태 기록기가 모두 같은 객체를 지난다. 일반
+        //   Dictionary 를 여러 스레드가 쓰면 내부 버킷이 깨져 <b>읽기가 무한 루프에 빠질 수</b> 있다.
+        //
+        // ★로깅 간격을 둔 이유: 이 줄들은 파일 쓰기다. 센서 비트가 떨면(배선 노이즈·경계 통과)
+        //   폴링마다 동기 파일 쓰기가 나고, 그 폴링이 화면 스레드면 그대로 프레임이 밀린다.
+        //   변화를 놓치지 않으면서 폭주만 막도록 축당 최소 간격을 둔다.
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<AxisId, ushort> _lastAlarmFlags = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<AxisId, ushort> _lastDi = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<AxisId, long> _lastDiLogAt = new();
+
+        /// <summary>같은 축의 DI 진단을 다시 적기까지의 최소 간격 [ms].</summary>
+        private const long DiLogMinGapMs = 2000;
 
         // 축 전용 DI 비트 매핑. 실장 확인 결과 물리 배선 기준으로 표기:
         //   bit0 = 하한(Lower, -EL),  bit1 = 상한(Upper, +EL),  bit2 = ORG(원점/HOME)
@@ -541,7 +552,7 @@ namespace IJPSystem.Drivers.Motion.Comizoa
             }
             else if (_lastAlarmFlags.Count > 0)
             {
-                _lastAlarmFlags.Remove(a);
+                _lastAlarmFlags.TryRemove(a, out _);
             }
 
             // 축 전용 DI(±하드리밋 / 원점) 읽기 — GetFlags(상태워드)엔 없으므로 ecmSxSt_GetDI 사용.
@@ -555,8 +566,17 @@ namespace IJPSystem.Drivers.Motion.Comizoa
             if (!_lastDi.TryGetValue(a, out var prevDi) || prevDi != di)
             {
                 _lastDi[a] = di;
-                LoggerService.WriteToFile("INFO",
-                    $"[ComiEcat] Axis {(int)a} DI raw=0x{di:X4} (상한={(upperLimit ? 1 : 0)}, 하한={(lowerLimit ? 1 : 0)}, HOME={(orgSns ? 1 : 0)})");
+
+                // 떠는 센서가 폴링마다 파일 쓰기를 부르지 않게 간격을 둔다 — 그 쓰기가
+                // 화면 스레드에서 나면 프레임이 밀린다. 값 자체는 늘 최신으로 갱신하므로,
+                // 간격 뒤 첫 변화에서 지금 상태가 그대로 적힌다.
+                long nowMs = Environment.TickCount64;
+                if (!_lastDiLogAt.TryGetValue(a, out long prevAt) || nowMs - prevAt >= DiLogMinGapMs)
+                {
+                    _lastDiLogAt[a] = nowMs;
+                    LoggerService.WriteToFile("INFO",
+                        $"[ComiEcat] Axis {(int)a} DI raw=0x{di:X4} (상한={(upperLimit ? 1 : 0)}, 하한={(lowerLimit ? 1 : 0)}, HOME={(orgSns ? 1 : 0)})");
+                }
             }
 
             return new AxisState

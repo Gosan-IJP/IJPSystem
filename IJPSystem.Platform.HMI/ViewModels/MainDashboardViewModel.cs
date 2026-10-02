@@ -128,62 +128,168 @@ namespace IJPSystem.Platform.HMI.ViewModels
                                      && !double.IsNaN(StepSpanMm)
                                      && Math.Abs(StepSpanMm) > 0.001;
 
-        // View 60fps 프레임 콜백이 매 프레임 호출. 예전엔 매 호출마다 GetActualPosition(=EtherCAT 상태읽기)을
-        // 수행해, 프린팅(Y 이송) 중 모션제어와 버스 경합으로 프레임 스파이크(버벅임)가 발생했다.
-        // → 하드웨어 실측을 스로틀(≈25Hz)해 캐시로 반환한다. 60fps 애니메이션엔 충분히 매끄럽고
-        //   하드웨어 부하는 1/2 이하로 줄어든다.
-        // 읽기 주기를 둘로 나눈다 — GetAllStatus()/GetActualPosition 은 모두 하드웨어를 실제로
-        // 읽으므로(EtherCAT), 4축을 전부 25Hz 로 읽으면 스캔 중 버스 경합이 4배가 된다.
-        //   · 스캔축(Y) : 40ms(≈25Hz) — 애니메이션이 매 프레임 따라가야 하는 유일한 축
-        //   · X/Z/T     : 200ms(5Hz)  — 스텝오버·승강·정렬은 이산적이고 느려 5Hz 로 충분
-        // 결과: 초당 읽기 25 → 40 회. 예전(25)보다 늘지만 4배(100)는 피한다.
-        private readonly Dictionary<string, double> _livePos = new();
-        private double _scanReadTick;
-        private double _slowReadTick;
-        private const double LiveScanThrottleMs = 40;    // 스캔축 ≈25Hz
-        private const double SlowAxisThrottleMs = 200;   // 그 외 축 5Hz
+        // ── 축 실측 샘플 ─────────────────────────────────────────────────
+        //
+        // ★읽기를 <b>화면 스레드 밖</b>에서 한다.
+        //
+        //   예전에는 View 의 프레임 콜백(CompositionTarget.Rendering)이 GetLiveScanMm() 을 부르면
+        //   그 안에서 곧바로 EtherCAT 을 읽었다. 그 콜백은 WPF 가 프레임을 <b>합성하기 직전</b>에
+        //   도는 자리라, 읽기에 걸린 시간이 그대로 프레임 지연이 된다 — 한 번이 16.7ms 를 넘으면
+        //   그 프레임은 사라진다. GetActualPosition 한 번은 네이티브 호출 네 개다
+        //   (GetPosition·GetFlags·IsBusy·GetDI).
+        //
+        //   2026-09-20 에 넣은 위치 보간(GetSmoothScanMm)은 <b>계단</b>을 고치는 것이지
+        //   빠진 프레임을 되살리지 못한다. 그래서 "덜 끊기지만 여전히 끊긴다" 였다(2026-10-02).
+        //
+        //   이제 폴러가 따로 돌며 샘플을 만들어 두고, 화면은 <b>캐시만</b> 읽는다.
+        //   화면 쪽 호출은 어느 것도 하드웨어를 건드리지 않는다.
+        //
+        //   읽기 주기는 둘로 나눈다 — 4축을 전부 25Hz 로 읽으면 스캔 중 버스 경합이 4배가 된다.
+        //     · 스캔축(Y) : 40ms(≈25Hz) — 애니메이션이 매 프레임 따라가야 하는 유일한 축
+        //     · X/Z       : 200ms(5Hz)  — 스텝오버·승강은 이산적이고 느려 5Hz 로 충분
 
-        private static readonly string[] SlowAxes = { StepAxis, LiftAxis };
+        /// <summary>스캔축 폴링 주기 [ms].</summary>
+        private const double ScanPollMs = 40;
+
+        /// <summary>느린 축은 이 배수마다 한 번 읽는다(40ms × 5 = 200ms).</summary>
+        private const int SlowEveryNth = 5;
+
+        /// <summary>
+        /// 속도 평활 계수(0~1). 1 이면 평활 없음.
+        ///
+        /// <para>두 표본만으로 낸 속도는 폴링 지터를 그대로 탄다 — 40ms 주기가 42ms 로만 벌어져도
+        /// 속도가 5% 흔들리고, 그 흔들림이 앞질러 그리는 양에 곱해져 화면이 떤다.</para>
+        /// </summary>
+        private const double VelocityBlend = 0.35;
+
+        /// <summary>
+        /// 한 번에 통째로 갈아 끼우는 스캔축 샘플. 불변으로 쓰므로 락 없이 건네도 찢어지지 않는다
+        /// (만들어 채운 뒤 <see cref="_scan"/> 에 한 번 대입한다).
+        /// </summary>
+        private sealed class ScanSample
+        {
+            public double Mm;           // 실측 위치
+            public double AtMs;         // 그 값을 <b>읽고 난</b> 시각
+            public double MmPerMs;      // 평활된 속도
+            public double IntervalMs;   // 직전 샘플과의 간격 — 앞질러 그릴 한도
+        }
+
+        private sealed class SlowSample
+        {
+            public double StepMm;
+            public double LiftMm;
+        }
+
+        private volatile ScanSample? _scan;
+        private volatile SlowSample? _slow;
 
         // 시각은 Stopwatch 로 잰다. Environment.TickCount64 는 분해능이 ~15.6ms 라
-        // 스로틀 간격도 보간량도 15.6ms 단위로만 변해, 애써 메워 넣은 위치가 다시
+        // 폴링 간격도 보간량도 15.6ms 단위로만 변해, 애써 메워 넣은 위치가 다시
         // 계단이 된다(초당 60프레임 중 실제로는 3~4가지 위치만 나옴).
         private static double NowMs() => System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0
                                          / System.Diagnostics.Stopwatch.Frequency;
 
-        // 스캔축 직전 샘플 — 샘플 사이를 속도로 메우는 데 쓴다(GetSmoothScanMm).
-        private double _scanPrevMm = double.NaN;
-        private double _scanPrevTick;
+        private Timer? _axisPoll;
+        private int    _polling;        // 재진입 방지 — 한 주기가 40ms 를 넘으면 다음 콜백이 겹친다
+        private int    _slowTick;
+        private double _prevMm = double.NaN;
+        private double _prevAtMs;
 
-        private void RefreshLivePositions()
+        /// <summary>
+        /// 축 폴링 시작. View 가 프레임 콜백을 걸 때 같이 켠다 — 화면이 안 그리는 동안
+        /// 하드웨어를 두드릴 이유가 없다.
+        /// </summary>
+        public void StartLivePolling()
         {
-            var motion = _machine.Motion;
-            if (motion == null) return;
-            double now = NowMs();
+            if (_axisPoll != null) return;
+            _prevMm   = double.NaN;
+            _slowTick = SlowEveryNth;        // 첫 주기에 느린 축도 함께 채운다
 
-            if (now - _scanReadTick >= LiveScanThrottleMs || _scanReadTick == 0)
-            {
-                if (_livePos.TryGetValue(ScanAxis, out var last))
-                {
-                    _scanPrevMm   = last;
-                    _scanPrevTick = _scanReadTick;
-                }
-                _scanReadTick = now;
-                _livePos[ScanAxis] = motion.GetActualPosition(ScanAxis);
-            }
-
-            if (now - _slowReadTick >= SlowAxisThrottleMs || _slowReadTick == 0)
-            {
-                _slowReadTick = now;
-                foreach (var ax in SlowAxes) _livePos[ax] = motion.GetActualPosition(ax);
-            }
+            // 첫 샘플은 여기서 바로 만든다 — 폴러를 기다리면 첫 프레임이 0 으로 그려져 튄다.
+            PollAxes();
+            _axisPoll = new Timer(_ => PollAxes(), null, (int)ScanPollMs, (int)ScanPollMs);
         }
 
-        /// <summary>축 실측 위치[mm 또는 deg]. View 프레임 콜백에서 매 프레임 호출해도 안전(스로틀 캐시).</summary>
+        /// <summary>축 폴링 정지.</summary>
+        public void StopLivePolling()
+        {
+            var t = _axisPoll;
+            _axisPoll = null;
+            t?.Dispose();
+        }
+
+        private void PollAxes()
+        {
+            // 앞 주기가 아직 안 끝났으면 건너뛴다. 겹쳐 돌면 같은 포트를 두 스레드가 두드린다.
+            if (Interlocked.Exchange(ref _polling, 1) == 1) return;
+            try
+            {
+                var motion = _machine.Motion;
+                if (motion == null) return;
+
+                // ★시각은 읽고 <b>난 뒤</b>에 찍는다. 읽기 전에 찍으면 읽는 데 걸린 시간만큼
+                //   위치와 시각이 어긋나고, 그 편차가 흔들리면 속도 추정이 그대로 흔들린다.
+                double t0 = NowMs();
+                double mm = motion.GetActualPosition(ScanAxis);
+                double at = NowMs();
+
+                double interval = double.IsNaN(_prevMm) ? ScanPollMs : at - _prevAtMs;
+                double v = 0.0;
+                if (!double.IsNaN(_prevMm) && interval > 0)
+                {
+                    double raw = (mm - _prevMm) / interval;
+                    var prev = _scan;
+                    v = prev == null ? raw : prev.MmPerMs + (raw - prev.MmPerMs) * VelocityBlend;
+                }
+                _prevMm   = mm;
+                _prevAtMs = at;
+
+                _scan = new ScanSample { Mm = mm, AtMs = at, MmPerMs = v, IntervalMs = interval };
+
+                if (++_slowTick >= SlowEveryNth)
+                {
+                    _slowTick = 0;
+                    _slow = new SlowSample
+                    {
+                        StepMm = motion.GetActualPosition(StepAxis),
+                        LiftMm = motion.GetActualPosition(LiftAxis),
+                    };
+                }
+
+                // 상세 로그가 켜져 있을 때만 — 읽기가 얼마나 걸리고 주기가 얼마나 흔들리는지는
+                // 현장에서 이 줄 말고는 알 길이 없다. 끊김의 원인이 읽기인지 그리기인지 가른다.
+                LoggerService.WriteVerbose(() =>
+                    $"[DASH] 축 읽기 {at - t0:F1}ms · 주기 {interval:F1}ms · " +
+                    $"Y {mm:F3}mm ({v * 1000:F1}mm/s)");
+            }
+            catch (Exception ex)
+            {
+                LoggerService.WriteVerbose(() => $"[DASH] 축 읽기 실패 — {ex.GetType().Name}: {ex.Message}");
+            }
+            finally { Interlocked.Exchange(ref _polling, 0); }
+        }
+
+        /// <summary>
+        /// 축 실측 위치[mm]. <b>캐시만 읽는다</b> — 프레임 콜백에서 매 프레임 불러도 안전하다.
+        /// 폴러가 아직 안 돌았으면(화면 밖 호출) 그때 한 번만 직접 읽는다.
+        /// </summary>
         public double GetLiveAxisPos(string axisNo)
         {
-            RefreshLivePositions();
-            return _livePos.TryGetValue(axisNo, out var v) ? v : 0.0;
+            if (axisNo == ScanAxis)
+            {
+                var s = _scan;
+                if (s != null) return s.Mm;
+            }
+            else
+            {
+                var s = _slow;
+                if (s != null)
+                {
+                    if (axisNo == StepAxis) return s.StepMm;
+                    if (axisNo == LiftAxis) return s.LiftMm;
+                }
+            }
+            return _machine.Motion?.GetActualPosition(axisNo) ?? 0.0;
         }
 
         public double GetLiveScanMm()   => GetLiveAxisPos(ScanAxis);
@@ -193,8 +299,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
         ///
         /// <para>실측은 25Hz(40ms)인데 화면은 60fps 다. 실측값을 그대로 그리면 같은 자리에서
         /// 2~3프레임 멈췄다 한 번에 튀어, 인쇄 이송(Y)이 계단처럼 끊겨 보인다. 읽기를 60Hz 로
-        /// 올리면 스캔 중 EtherCAT 버스 경합이 늘어 더 끊기므로(위 주석), 읽는 횟수는 두고
-        /// <b>직전 두 샘플의 속도로 사이를 메운다</b>.</para>
+        /// 올리면 스캔 중 EtherCAT 버스 경합이 늘어 더 끊기므로, 읽는 횟수는 두고
+        /// <b>직전 샘플의 속도로 사이를 메운다</b>.</para>
         ///
         /// <para>앞질러 그리는 양은 한 샘플 주기로 제한한다. 축이 갑자기 서면 그만큼만 넘어갔다가
         /// 다음 샘플에서 제자리로 돌아온다 — 등속 구간(인쇄 이송)에서는 어긋남이 없다.
@@ -202,21 +308,15 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// </summary>
         public double GetSmoothScanMm()
         {
-            double last = GetLiveScanMm();
-            if (double.IsNaN(_scanPrevMm)) return last;
+            var s = _scan;
+            if (s == null) return GetLiveScanMm();
+            if (Math.Abs(s.MmPerMs) < 1e-9) return s.Mm;      // 정지 — 메울 것이 없다
 
-            double dtSample = _scanReadTick - _scanPrevTick;
-            if (dtSample <= 0) return last;
-
-            double mmPerMs = (last - _scanPrevMm) / dtSample;
-            if (Math.Abs(mmPerMs) < 1e-9) return last;             // 정지 — 메울 것이 없다
-
-            // 메우는 한도는 '실제 샘플 간격'이다. 상수(40ms)로 묶으면 스로틀이 프레임 경계에
-            // 걸려 간격이 50ms 로 벌어질 때 남는 10ms 동안 그림이 멈췄다 다음 샘플에서 튄다.
-            // 프레임이 한 번 크게 밀린 경우까지 따라가지는 않도록 위쪽은 막아 둔다.
-            double limit = Math.Min(dtSample, LiveScanThrottleMs * 3);
-            double ahead = Math.Clamp(NowMs() - _scanReadTick, 0.0, limit);
-            return last + mmPerMs * ahead;
+            // 한도는 '실제 샘플 간격'이다. 상수로 묶으면 주기가 조금만 벌어져도 남는 시간 동안
+            // 그림이 멈췄다 다음 샘플에서 튄다. 폴러가 한 번 크게 밀린 경우까지 따라가지는 않는다.
+            double limit = Math.Clamp(s.IntervalMs, ScanPollMs, ScanPollMs * 3);
+            double ahead = Math.Clamp(NowMs() - s.AtMs, 0.0, limit);
+            return s.Mm + s.MmPerMs * ahead;
         }
         public double GetLiveStepMm()   => GetLiveAxisPos(StepAxis);
         public double GetLiveLiftMm()   => GetLiveAxisPos(LiftAxis);

@@ -965,7 +965,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         private void StartTimers()
         {
-            _fastTimer = new DispatcherTimer(DispatcherPriority.Render);
+            // ★우선순위를 Render 에서 Input 으로 낮춘다.
+            //
+            //   이 Tick 은 6축을 돌며 하드웨어를 읽는다 — 축마다 네이티브 EtherCAT 호출 네 개라
+            //   한 번에 24회다. Render 우선순위면 그 뭉치가 <b>프레임 합성과 같은 자리</b>에서
+            //   처리돼, 100ms 마다(60fps 기준 여섯 프레임마다) 화면이 걸린다. 메인 화면
+            //   애니메이션의 주기적인 끊김이 여기서도 왔다(2026-10-02).
+            //
+            //   Input 으로 내리면 프레임이 먼저 나가고 그 뒤에 읽는다. 100ms 표시 갱신이
+            //   한 프레임 늦는 것은 눈에 띄지 않는다 — 시퀀스의 위치 판정은 이 캐시가 아니라
+            //   IsDriverInPosition() 으로 드라이버를 직접 본다.
+            _fastTimer = new DispatcherTimer(DispatcherPriority.Input);
             _fastTimer.Interval = TimeSpan.FromMilliseconds(100);
             _fastTimer.Tick += (s, e) =>
             {
