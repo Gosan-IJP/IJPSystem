@@ -408,6 +408,15 @@ namespace IJPSystem.Platform.HMI
                 string ver     = asm.GetName().Version?.ToString() ?? "?";
                 string bitness = Environment.Is64BitProcess ? "x64(64bit)" : "x86(32bit)";
 
+                // ★빌드 도장(InformationalVersion = "1.0.0+20261006-0805")을 같이 남긴다.
+                //   어셈블리 버전은 1.0.0.0 으로 고정이라 <b>어느 빌드가 올라가 있는지</b>를 못 가린다 —
+                //   현장 로그만 받아 보는 쪽에서는 이것이 유일한 단서다. 핫픽스를 올리고도
+                //   적용됐는지 확인할 길이 없어 빌드 시각을 손으로 대조해 왔다.
+                string stamp = asm
+                    .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                    .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+                    .FirstOrDefault()?.InformationalVersion ?? "?";
+
                 bool admin = false;
                 try
                 {
@@ -418,7 +427,7 @@ namespace IJPSystem.Platform.HMI
                 catch { /* 권한 조회 실패는 무시 */ }
 
                 LoggerService.WriteToFile("INFO",
-                    $"[BOOT] IJPSystem HMI v{ver} | {bitness} | Admin={admin} | " +
+                    $"[BOOT] IJPSystem HMI v{ver} (빌드 {stamp}) | {bitness} | Admin={admin} | " +
                     $".NET {Environment.Version} | OS {Environment.OSVersion.Version} | PC {Environment.MachineName}");
 
                 // 어셈블리 버전은 빌드마다 안 바뀌어 "새 DLL 이 적용됐는지"를 못 가린다 —
