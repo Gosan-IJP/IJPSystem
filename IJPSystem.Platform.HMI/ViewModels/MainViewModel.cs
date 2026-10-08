@@ -610,6 +610,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 SessionUser.Role = value.ToString();   // 레시피·알람·IO 로그가 "누가" 를 읽는 자리
                 OnPropertyChanged(nameof(UserStatusText));
                 OnPropertyChanged(nameof(IsEngineerMode)); // 누락 수정
+                OnPropertyChanged(nameof(IsAdminMode));
                 OnPropertyChanged(nameof(LoginButtonText));
                 (ExitCommand as RelayCommand)?.RaiseCanExecuteChanged(); // 권한 게이트 재평가
                 LogVM.CanClearAll = value == UserRole.Admin;             // 로그 창이 떠 있는 채로 권한이 바뀌어도
@@ -681,6 +682,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public bool IsEngineerMode =>
             CurrentUserRole == UserRole.Engineer ||
             CurrentUserRole == UserRole.Admin;
+
+        /// <summary>
+        /// 관리자만. <see cref="IsEngineerMode"/> 보다 한 칸 위다 — <b>장비를 실제로 움직이거나
+        /// 쓰기를 내보내는</b> 진단에 쓴다(예: DMD 자가진단은 RUN 을 걸었다 끈다).
+        /// </summary>
+        public bool IsAdminMode => CurrentUserRole == UserRole.Admin;
 
         private string[] _languages = { "KO", "EN", "JP" };
         private int _langIndex = 0;          // 초기 언어 = KO

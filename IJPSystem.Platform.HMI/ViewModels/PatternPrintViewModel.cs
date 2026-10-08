@@ -193,8 +193,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
         // 장비를 잠깐 돌리므로 정비 권한에서만 보인다.
         public ICommand DiagnoseMeniscusCommand { get; private set; } = null!;
 
-        /// <summary>정비 권한에서만 보인다 — RUN 시험이 장비를 잠깐 돌린다.</summary>
-        public bool ShowMeniscusDiagnose => _mainVM.IsEngineerMode;
+        /// <summary>
+        /// <b>관리자</b>에게만 보인다. 정비 권한보다 한 칸 위로 둔 이유는, 이 버튼이 보기만 하는 것이
+        /// 아니라 <b>장비에 쓰고 RUN 까지 걸었다 끄기</b> 때문이다 — 운전 중에 눌리면 안 된다.
+        /// </summary>
+        public bool ShowMeniscusDiagnose => _mainVM.IsAdminMode;
 
         private bool _isMeniscusDiagnosing;
         /// <summary>진단 중 — 버튼을 잠가 두 번 돌지 않게 한다(포트 락을 서로 뺏는다).</summary>
@@ -807,7 +810,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             // 쓰는 인스턴스라(MainViewModel 의 ??=) 구독을 끊을 자리가 따로 없다.
             _mainVM.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(MainViewModel.IsEngineerMode))
+                if (e.PropertyName == nameof(MainViewModel.IsAdminMode))
                     OnPropertyChanged(nameof(ShowMeniscusDiagnose));
             };
 
@@ -1007,8 +1010,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
             if (IsMeniscusDiagnosing) return;
 
-            // 쓰기 시험(장비를 잠깐 돌린다)은 정비 권한에서만. 그 밖에는 읽기까지만 하고 끝낸다.
-            bool allowWrites = _mainVM.IsEngineerMode;
+            // 쓰기 시험(장비를 잠깐 돌린다)은 관리자에게만. 그 밖에는 읽기까지만 하고 끝낸다.
+            bool allowWrites = _mainVM.IsAdminMode;
             IsMeniscusDiagnosing = true;
 
             System.Threading.Tasks.Task.Run(() =>

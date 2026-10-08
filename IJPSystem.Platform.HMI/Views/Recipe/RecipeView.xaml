@@ -808,7 +808,31 @@
                                                       Style="{StaticResource ModernEditableComboBoxStyle}"
                                                       ItemsSource="{Binding MeteorConfigOptions}"
                                                       Text="{Binding MeteorConfigPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                      ToolTip="{DynamicResource Tip_MeteorConfig}"/>
+                                                      ToolTip="{DynamicResource Tip_MeteorConfig}">
+                                                <!-- 첫 항목은 빈 문자열이다("AppConfig 값을 쓴다"). 그대로 두면
+                                                     목록 맨 위가 <b>빈 줄</b>로 보여 고장처럼 읽힌다 — 목록에서만
+                                                     이름을 붙인다. 고르면 입력칸은 그대로 빈 칸이 되므로 뜻은 같다.
+                                                     ★Text 를 속성으로 주면 안 된다 — 로컬값이 트리거보다 세서
+                                                     아래 DataTrigger 가 먹지 않는다. 둘 다 Setter 로 둔다. -->
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock>
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="{Binding}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding}" Value="">
+                                                                            <Setter Property="Text"       Value="{DynamicResource Opt_MeteorConfigNone}"/>
+                                                                            <Setter Property="FontStyle"  Value="Italic"/>
+                                                                            <Setter Property="Foreground" Value="#94A3B8"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
                                             <TextBlock Grid.Row="1" Grid.Column="1"
                                                        Text="{DynamicResource Hint_MeteorConfig}"
                                                        Foreground="#475569" FontSize="11"

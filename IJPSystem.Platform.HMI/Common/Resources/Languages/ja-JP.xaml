@@ -388,6 +388,7 @@
     <system:String x:Key="Lbl_MeteorConfig">PCC 設定(.cfg)</system:String>
     <system:String x:Key="Tip_MeteorConfig">このヘッドが使う PCC エンジン設定。Config フォルダ基準の相対パス(例: PccE/DefaultEpsonS3200_PccE.cfg)。空なら AppConfig.json の値を使います。&#10;&#10;★エンジンはこのファイルを起動時に一度だけ読みます — 変更後はアプリを再起動してください。</system:String>
     <system:String x:Key="Hint_MeteorConfig">空なら AppConfig の値 · 変更後は再起動が必要</system:String>
+    <system:String x:Key="Opt_MeteorConfigNone">(未指定 — AppConfig の値を使用)</system:String>
     <system:String x:Key="Lbl_ChipSeam">チップ重なり</system:String>
     <system:String x:Key="Hint_ChipSeam">DropLater=後ろのチップを外す(既定) · Blend=重みで分ける · Both=確認用(その帯だけインク 2 倍)</system:String>
     <system:String x:Key="Lbl_ScanStagger">スタガ補償</system:String>
