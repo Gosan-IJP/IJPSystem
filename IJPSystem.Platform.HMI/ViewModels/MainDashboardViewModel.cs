@@ -456,6 +456,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
             set => SetProperty(ref _isBidirectional, value);
         }
 
+        /// <summary>
+        /// 패스 한 번에 스캔축이 <b>실제로 지나갈 거리</b>[mm]. 0 이면 티칭된 PRINT END 까지 간다.
+        ///
+        /// <para><b>화면 눈금과 다른 값이다.</b> 대시보드는 티칭된 PRINT ORIGIN↔PRINT END 로
+        /// 눈금을 만드는데, Print Run 의 주행 거리는 <b>패턴 길이</b>가 정한다 — 2026-10-08 실장에서
+        /// 티칭 150mm 구간에 패턴은 100.03mm 였다. 둘을 같다고 보면 인쇄 영역 표시가 안 찍은
+        /// 자리까지 덮는다. 찍지 않은 곳을 찍은 것처럼 보여 주는 것이 이 장비에서 가장 나쁜 표시다.</para>
+        /// </summary>
+        private double _printTravelMm;
+        public double PrintTravelMm
+        {
+            get => _printTravelMm;
+            set => SetProperty(ref _printTravelMm, value);
+        }
+
         public double TactTime
         {
             get => _tactTime;
@@ -908,6 +923,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             // (센서 100ms 폴링으로 매번 읽지 않음 — 값은 사이클 시작 때만 바뀌므로 폴링 불필요)
             SwathCount = Math.Max(1, opts.SwathCount);
             IsBidirectional = opts.Bidirectional;
+            // 부호는 방향이고, 화면은 길이만 쓴다. Dry Run 은 0 = 티칭 끝까지.
+            PrintTravelMm = Math.Abs(opts.ScanTravelMm);
             foreach (var def in AutoPrintSequence.Build(_machine, _motion, opts))
             {
                 Steps.Add(new SequenceStep
@@ -953,6 +970,33 @@ namespace IJPSystem.Platform.HMI.ViewModels
             foreach (var s in Steps)
                 if (string.Equals(s.NameKey, nameKey, StringComparison.Ordinal)) return s.Number;
             return 0;
+        }
+
+        /// <summary>스텝 번호 → 번역 키. 없으면 null.</summary>
+        public string? StepKeyOf(int number)
+        {
+            foreach (var s in Steps)
+                if (s.Number == number) return s.NameKey;
+            return null;
+        }
+
+        /// <summary>
+        /// 주행(인쇄 스캔) 스텝 번호 — 나온 순서대로. 한 칸이 패스 하나다.
+        ///
+        /// <para><b>패스 한 묶음이 몇 스텝인지는 운전 모드가 정한다.</b> Print Run 은 패스마다
+        /// Step_Print_StartSwath 가 하나 더 붇고(단방향 7스텝), 인터레이스는 Step_Print_PassStep
+        /// 둘이 더 붇는다. 화면이 묶음 크기를 가정하고 나누면 그중 하나만 달라져도 주행 스텝을
+        /// 못 알아본다 — 2026-10-08 실장에서 두 번째 패스부터 인쇄 밴드가 시작과 동시에 꽉
+        /// 찼다. 몇 번 주행하며 어디서 주행하는가는 이 목록이 그 자체로 말해 준다.</para>
+        /// </summary>
+        public int[] ScanStepNumbers()
+        {
+            var list = new List<int>();
+            foreach (var s in Steps)
+                if (string.Equals(s.NameKey, "Step_Print_Scan", StringComparison.Ordinal))
+                    list.Add(s.Number);
+            list.Sort();
+            return list.ToArray();
         }
 
         private bool _isAligning;

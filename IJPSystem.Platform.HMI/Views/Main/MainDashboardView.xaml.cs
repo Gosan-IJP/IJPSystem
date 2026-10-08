@@ -27,8 +27,12 @@ namespace IJPSystem.Platform.HMI.Views
 
         // 시퀀스 진행 상태 추적 — 잉크 분사 / 스캔라인 가시성 제어
         private int _currentStepNo;
-        private double _passFill;                  // 현재 스와스 밴드의 채움률(0..1) — 패스 내 단조 증가
-        private int    _currentPassIndex;          // 진행 중인 패스(0-based). 바뀌면 _passFill 리셋
+        // 현재 스와스 밴드의 채움률(0..1) — 단조 증가. 한도는 1.0 이 아니라 '실제로 주행한 만큼'
+        // 이다(패턴 길이 ÷ 티칭 구간). 안 찍은 자리까지 칠하지 않으려고 그렇게 둔다.
+        private double _passFill;
+        // 진행 중인 스와스 밴드(0-based). 바뀌면 _passFill 리셋 — <b>패스</b>가 아니라
+        // 스와스 기준이다. 양방향·인터레이스는 같은 자리를 되짚으므로 칠할 곳이 늘지 않는다.
+        private int    _currentBandIndex;
         // ── 애니메이션 기준 스텝 — <b>번호를 코드에 박지 않는다</b> ─────────────
         //
         // 예전에는 8(인쇄)·6(헤드다운)·10(헤드업)·4(시작이동)을 상수로 뒀다. 그러면 시퀀스 앞에
@@ -38,6 +42,23 @@ namespace IJPSystem.Platform.HMI.Views
         private int _headDownStepNo  = 6;
         private int _headUpStepNo    = 10;
         private int _moveStartStepNo = 4;
+
+        /// <summary>
+        /// 주행(Step_Print_Scan) 스텝 번호 — 오름차순. 한 칸이 패스 하나다.
+        ///
+        /// <para>패스 한 묶음이 몇 스텝인지는 운전 모드에 따라 달라지므로(Print Run 의
+        /// StartSwath, 인터레이스의 PassStep) 산수로 가르지 않고 이 목록으로 가른다.
+        /// 사이클마다 <see cref="ResolveStepNumbers"/> 에서 다시 받는다.</para>
+        /// </summary>
+        private int[] _scanSteps = Array.Empty<int>();
+
+        /// <summary>이 스텝이 몇 번째 주행에 속하는가(0부터). 첫 주행 전이면 −1.</summary>
+        private int PassIndexAt(int stepNo)
+        {
+            int idx = -1;
+            for (int i = 0; i < _scanSteps.Length && _scanSteps[i] <= stepNo; i++) idx = i;
+            return idx;
+        }
         // 각 step 진입 시각 (animStart 기준 초) — 스크립트 모드 phase 애니메이션 기점
         private readonly Dictionary<int, double> _stepTimes = new();
         // 파티클 분사 throttle — V-sync ~60fps 환경에서 매 프레임 분사 시 GC 압력 큼
@@ -273,7 +294,7 @@ namespace IJPSystem.Platform.HMI.Views
             _isScanning       = false;
             _currentStepNo    = _vm.CurrentStepNumber;
             _passFill         = 0;
-            _currentPassIndex = 0;
+            _currentBandIndex = 0;
             _stepTimes.Clear();       // 시간기반 phase 는 비움 → 완료(1.0)로 간주(헤드 이미 하강 등)
             _animStart        = DateTime.Now;
             _lastFrameAt      = default;
@@ -542,26 +563,42 @@ namespace IJPSystem.Platform.HMI.Views
             }
             _lastFrameAt = now;
 
-            // ── 진행 상태 판정 (프린팅수 swath + 방향에 따라 스텝 구성이 달라짐) ──
-            // 스텝 구성: 1~7 준비/헤드다운, 8~ 패스 루프, 이후 HeadUp/HeadUpDone/VacuumOff/MoveReady/MoveReadyDone.
-            //   양방향 패스블록(4): 0:Print 1:PrintDone 2:SwathStep 3:SwathStepDone
-            //   단방향 패스블록(6): 0:Print 1:PrintDone 2:Return 3:ReturnDone 4:SwathStep 5:SwathStepDone
-            //   (마지막 패스는 스텝오버가 없어 2칸 짧음 — headUpStep 식이 이를 흡수)
-            //   ※ 멀티 스와스는 headLength>0 전제(스텝오버 존재). 이 전제는 시퀀스와 동일.
+            // ── 진행 상태 판정 ───────────────────────────────────────────
+            //
+            // ★주행 스텝을 <b>목록에서 찾는다</b> — 묶음 크기로 나누지 않는다.
+            //
+            //   예전에는 패스 한 묶음이 양방향 4 · 단방향 6 스텝이라고 보고
+            //   (현재 − 첫주행) % 묶음 == 0 을 주행으로 쳤다. 그런데 묶음 크기는 고정이 아니다:
+            //     · Print Run 은 패스마다 Step_Print_StartSwath 가 하나 더 붇는다(단방향 7)
+            //     · 인터레이스(PassCount>1)는 Step_Print_PassStep 둘이 더 붇는다
+            //   2026-10-08 실장에서 단방향 3스와스가 7스텝 묶음으로 나와(주행 26·33·40),
+            //   두 번째 패스부터 주행 스텝을 못 알아봤다. 그러면 주행 내내 "인쇄 외 구간"으로
+            //   떨어져 밴드가 <b>시작과 동시에 꽉 차</b> 버린다 — 이미 인쇄한 것처럼 보였다.
+            //
+            //   시퀀스가 패스를 어떻게 쪼개든 Step_Print_Scan 의 개수와 번호는 그 자체로
+            //   "몇 번 주행하며 어디서 주행하는가" 다. 그것만 본다.
             int swath          = Math.Max(1, _vm?.SwathCount ?? 1);
             bool bidi          = _vm?.IsBidirectional ?? true;
-            int stepsPerPass   = bidi ? 4 : 6;
             // 헤드업 스텝은 이름으로 찾은 값을 쓴다 — 식으로 계산하면 앞에 단계가 끼는 순간 어긋난다.
             int headUpStep     = _headUpStepNo;
             // 헤드 UP 과 READY 복귀가 한 스텝에서 동시에 시작한다(AutoPrintSequence 참조).
             // 꼬리 구성: [HeadUpAndMoveReady] → Done → VacuumOff.
             int moveReadyStep  = headUpStep;
-            bool inPassRegion  = _currentStepNo >= _printScanStepNo && _currentStepNo < headUpStep;
-            int within         = inPassRegion ? (_currentStepNo - _printScanStepNo) % stepsPerPass : -1;
-            bool isPrintStep   = inPassRegion && within == 0;   // 잉크 토출(스캔) 진행
-            // 단방향 복귀(within==2)는 isPrintStep=false 라 스캔선/잉크가 자동으로 꺼진다(별도 처리 불필요).
+            bool inPassRegion  = _scanSteps.Length > 0
+                              && _currentStepNo >= _scanSteps[0]
+                              && _currentStepNo < headUpStep;
+            // 0-based 주행 번호 = 지나온 주행 수 − 1. 주행 사이의 스텝(복귀·스텝오버·다음 StartSwath)은
+            // 직전 주행에 속한 것으로 센다 — 그 밴드는 이미 다 찬 밴드다.
+            int passIndex      = Math.Max(0, PassIndexAt(_currentStepNo));
+            bool isPrintStep   = inPassRegion && Array.IndexOf(_scanSteps, _currentStepNo) >= 0;
+            // 단방향 복귀·스텝오버는 isPrintStep=false 라 스캔선/잉크가 자동으로 꺼진다(별도 처리 불필요).
             // 글라스는 복귀 구간에도 실모터 위치(t)를 따라가므로 End→Start 로 자연히 되돌아간다.
             bool afterAllPasses = _currentStepNo >= headUpStep;  // 모든 패스 종료(헤드업~복귀)
+
+            // 화면 세로 밴드는 <b>스와스</b> 단위다 — 인터레이스 패스는 같은 자리를 촘촘하게
+            // 만들 뿐 옆으로 가지 않으므로, 패스마다 밴드를 쪼개면 덮인 폭이 거짓이 된다.
+            int passesPerSwath = Math.Max(1, _scanSteps.Length / swath);
+            int bandIndex      = Math.Min(swath - 1, passIndex / passesPerSwath);
 
             // ── 인쇄 진행률 t (0..1) — 스캔축(Y) 모터 위치 기준. 패스 방향(정/역)은 t가 0↔1로 자연 반영 ──
             // 그리는 값은 프레임 시각으로 보간한 것을 쓴다 — 실측은 25Hz 라 그대로 그리면
@@ -809,31 +846,52 @@ namespace IJPSystem.Platform.HMI.Views
             // 상수 정합상 스캔선 화면X = 132 + t·PrintAreaMaxW + glassX = 고정 헤드 토출점(t 무관).
             //
             // 스와스마다 글라스 폭(화면 세로)의 1/swath 씩 아래에서 위로 쌓인다.
-            //   완료 밴드(PrintedDoneArea): 전폭 × (완료 패스수/swath) — 바닥 고정, 위로 성장
+            //   완료 밴드(PrintedDoneArea): 전폭 × (완료 스와스수/swath) — 바닥 고정, 위로 성장
             //   현재 밴드(PrintedArea)    : 1/swath 높이 × 스캔 진행률 — 해당 밴드 위치로 이동
-            // 0-based 패스 번호. 예전에는 헤드 크로스스캔 계산이 먼저 구해 뒀는데, 그 표시를
-            // 없앴으므로(헤드는 Z 만 그린다) 필요한 이 자리에서 직접 센다.
-            int passIndex = inPassRegion ? (_currentStepNo - _printScanStepNo) / stepsPerPass : 0;
-            if (passIndex != _currentPassIndex)
+            // ── 칠할 한도 — <b>실제로 인쇄가 지나간 만큼까지</b> ──────────────
+            //
+            // ★화면 눈금과 주행 거리는 서로 다른 값이다.
+            //
+            //   눈금은 티칭된 PRINT ORIGIN↔PRINT END 이고(여기서 t 가 나온다), Print Run 의
+            //   주행 거리는 <b>패턴 길이</b>가 정한다. 2026-10-08 실장에서 티칭 150mm 구간에
+            //   패턴은 100.03mm 였다 — t 는 0.667 까지만 올라간다. 그런데 예전에는 패스가
+            //   끝나면 밴드를 1.0 으로 밀어, <b>안 찍은 1/3 까지 색이 입혀졌다</b>.
+            //   잉크가 안 나간 자리를 찍은 것처럼 보여 주는 것이 이 장비에서 가장 나쁜 표시다.
+            //
+            //   Dry Run 은 거리가 0 이다 — 티칭된 끝까지 가므로 한도가 1.0 이다.
+            double fillLimit = 1.0;
+            if (_vm != null && _vm.PrintTravelMm > 0 && _vm.HasPrintRange)
             {
-                _currentPassIndex = passIndex;
-                _passFill = 0;                       // 새 패스 시작 → 현재 밴드 채움 초기화
+                double teachSpan = Math.Abs(_vm.PrintEndScanMm - _vm.PrintStartScanMm);
+                if (teachSpan > 1e-6)
+                    fillLimit = Math.Clamp(_vm.PrintTravelMm / teachSpan, 0.0, 1.0);
             }
 
-            // 인쇄 주행 방향: 양방향은 패스마다 교대(짝수 패스=역방향), 단방향은 항상 정방향(Start→End).
-            // 역방향은 t 가 1→0 이므로 채움은 (1−t), 우측에서 자란다.
-            bool passForward = bidi ? (passIndex % 2 == 0) : true;
-            if (isPrintStep)
+            // 밴드 초기화는 <b>스와스</b>가 바뀔 때다 — 패스가 바뀔 때가 아니다.
+            // 인터레이스·양방향은 같은 자리를 다시 지나가므로, 패스마다 비우면 이미 찍힌
+            // 잉크가 화면에서 사라졌다 다시 차는 것으로 보인다.
+            if (bandIndex != _currentBandIndex)
             {
-                double fill = passForward ? t : 1.0 - t;
-                _passFill = Math.Max(_passFill, fill);       // 패스 내 단조 증가
+                _currentBandIndex = bandIndex;
+                _passFill = 0;
             }
-            else if (inPassRegion) _passFill = 1.0;          // 인쇄 외 구간(PrintDone/Return/SwathStep) — 해당 밴드는 다 찼다
+
+            // 채움은 늘 <b>패턴 시작 쪽</b>에서 자란다(RenderTransformOrigin 0,1 고정).
+            //
+            // ★역방향 패스를 반대편에서 채우지 않는다. 양방향은 같은 strip 을 되짚어 오므로
+            //   칠할 곳이 늘지 않는다 — 이미 찍힌 잉크가 글라스 반대편으로 옮겨 가지 않는다.
+            //   예전에는 (1−t) 로 우측에서 채웠는데, 패턴이 티칭 구간보다 짧으면 그 우측이
+            //   <b>한 번도 지나가지 않은 자리</b>라 엉뚱한 곳에 색이 입혀졌다.
+            if (isPrintStep)
+                _passFill = Math.Max(_passFill, Math.Min(t, fillLimit));
+            else if (inPassRegion)
+                _passFill = Math.Max(_passFill, fillLimit);  // 지나간 만큼까지 — 1.0 이 아니다
 
             double bandH   = PrintedAreaH / swath;
-            int donePasses = afterAllPasses ? swath : passIndex;
+            int doneBands  = afterAllPasses ? swath : bandIndex;
 
-            PrintedDoneScale.ScaleY = (double)donePasses / swath;
+            PrintedDoneScale.ScaleX = fillLimit;             // 완료 밴드도 패턴 길이까지만
+            PrintedDoneScale.ScaleY = (double)doneBands / swath;
 
             if (afterAllPasses)
             {
@@ -841,16 +899,16 @@ namespace IJPSystem.Platform.HMI.Views
             }
             else
             {
-                PrintedArea.RenderTransformOrigin = new Point(passForward ? 0 : 1, 1);
                 PrintedAreaScale.ScaleY = 1.0 / swath;
                 PrintedAreaScale.ScaleX = _passFill;
-                PrintedAreaOffset.Y     = -passIndex * bandH;
+                PrintedAreaOffset.Y     = -bandIndex * bandH;
             }
 
             if (isPrintStep)
             {
                 ScanLineTransform.X = t * PrintAreaMaxW;
-                bool inScanRange = t > 0.001 && t < 0.999;
+                // 스캔선과 잉크는 패턴이 끝나는 자리에서 꺼진다 — 1.0 이 아니라 한도 기준이다.
+                bool inScanRange = t > 0.001 && t < fillLimit * 0.999;
                 ScanLine.Opacity = inScanRange ? 1.0 : 0.0;
                 _isScanning = inScanRange;
             }
@@ -980,6 +1038,7 @@ namespace IJPSystem.Platform.HMI.Views
             CamZTransform.Y         = HeadZUp;        // 카메라는 헤드와 같은 플레이트
             PrintedAreaScale.ScaleX = 0;
             PrintedAreaOffset.Y     = 0;
+            PrintedDoneScale.ScaleX = 0;      // 칠할 한도는 사이클 시작 때 다시 받는다
             PrintedDoneScale.ScaleY = 0;      // 쌓인 스와스 밴드도 비운다
             ScanLineTransform.X     = 0;
             ScanLine.Opacity        = 0;
@@ -1041,9 +1100,15 @@ namespace IJPSystem.Platform.HMI.Views
             _printScanStepNo = Find("Step_Print_Scan", _printScanStepNo);
             _headUpStepNo    = Find("Step_AutoPrint_HeadUpAndMoveReady", _headUpStepNo);
 
+            // 주행이 어디에 몇 번 있는지는 목록으로 받는다 — 묶음 크기를 가정하지 않는다.
+            // 못 받으면 첫 주행 하나만 있는 것으로 둔다(애니메이션이 멈추는 것보다 낫다).
+            var scans = _vm.ScanStepNumbers();
+            _scanSteps = scans.Length > 0 ? scans : new[] { _printScanStepNo };
+
             if (DiagEnabled && (before != _moveStartStepNo + _headDownStepNo + _printScanStepNo + _headUpStepNo))
                 Debug.WriteLine($"[DASH] STEPS  moveStart={_moveStartStepNo} headDown={_headDownStepNo} " +
-                                $"print={_printScanStepNo} headUp={_headUpStepNo}");
+                                $"print={_printScanStepNo} headUp={_headUpStepNo} " +
+                                $"scans=[{string.Join(",", _scanSteps)}]");
         }
         private void OnAutoPrintStarted()
         {
@@ -1054,7 +1119,7 @@ namespace IJPSystem.Platform.HMI.Views
                 _isScanning     = false;
                 _currentStepNo  = 0;
                 _passFill       = 0;
-                _currentPassIndex = 0;
+                _currentBandIndex = 0;
                 _stepTimes.Clear();
                 UnhookRendering();
 
@@ -1118,40 +1183,98 @@ namespace IJPSystem.Platform.HMI.Views
                 // step 전환 시각의 기대 위치를 즉시 스냅해 첫 프레임의 시작점을 정렬
                 SnapHeadForStep(stepNumber);
 
-                // 상태 배너 — 프린팅수 swath 에 따라 스텝 구성이 달라지므로 역할을 동적으로 계산
-                int swath        = Math.Max(1, _vm?.SwathCount ?? 1);
-                int headUpStep   = 4 * swath + 6;      // S=1→10, S=2→14
-                int vacuumOffStep = headUpStep + 2;
-                int moveReadyStep = headUpStep + 3;
+                // ── 상태 배너 — 스텝 <b>이름</b>으로 가른다 ─────────────────────
+                //
+                // ★번호 산수로 가르지 않는다. 예전에는 헤드업 자리를 4×swath+6 으로 계산했는데,
+                //   글라스 정렬 16단계와 Print Run 의 StartJob/StartSwath 가 붇은 실제 시퀀스에서는
+                //   45 인 자리를 18 로 봤다. 그래서 인쇄하는 내내 배너가 "RETURN TO READY" 였다
+                //   (2026-10-08 실장 로그). 이름은 시퀀스가 길어져도 변하지 않는다.
+                string key   = _vm?.StepKeyOf(stepNumber) ?? "";
+                int    swath = Math.Max(1, _vm?.SwathCount ?? 1);
+                int    passes = Math.Max(1, _scanSteps.Length);
+                int    passNo = PassIndexAt(stepNumber);     // 0-based, 첫 주행 전이면 −1
+                bool   bidi   = _vm?.IsBidirectional ?? true;
+                int    perSwath = Math.Max(1, _scanSteps.Length / swath);
 
-                if (stepNumber == 1)
-                    SetStatus("▶  LOADING  ·  GLASS SUBSTRATE ENTERING ...", "#38BDF8");
-                else if (stepNumber <= 3)
-                    SetStatus("⊙  VACUUM ON  ·  GLASS CLAMPED", "#22C55E");
-                else if (stepNumber <= 5)
-                    SetStatus("⬇  PRINT HEAD  ·  POSITIONING TO SCAN START", "#60A5FA");
-                else if (stepNumber <= 7)
-                    SetStatus("⬇  PRINT HEAD  ·  HEAD DOWN", "#60A5FA");
-                else if (stepNumber < headUpStep)
+                switch (key)
                 {
-                    // 패스 구간: within 0:Print 1:PrintDone 2:SwathStep 3:SwathStepDone
-                    int offset = stepNumber - 8;
-                    int pass   = offset / 4 + 1;
-                    int within = offset % 4;
-                    if (within == 2 || within == 3)
-                        SetStatus($"⇄  SWATH STEP-OVER  ·  X + HEAD LENGTH  (pass {pass}→{pass + 1})", "#F59E0B");
-                    else
+                    case "Step_AutoPrint_WaitGlass":
+                        SetStatus("▶  LOADING  ·  GLASS SUBSTRATE ENTERING ...", "#38BDF8");
+                        break;
+
+                    case "Step_AutoPrint_VacuumOn":
+                    case "Step_AutoPrint_VacuumStabilize":
+                        SetStatus("⊙  VACUUM ON  ·  GLASS CLAMPED", "#22C55E");
+                        break;
+
+                    case "Step_AutoPrint_MoveStart":
+                    case "Step_AutoPrint_MoveStartDone":
+                        SetStatus("⬇  PRINT HEAD  ·  POSITIONING TO SCAN START", "#60A5FA");
+                        break;
+
+                    case "Step_AutoPrint_HeadDown":
+                    case "Step_AutoPrint_HeadDownDone":
+                        SetStatus("⬇  PRINT HEAD  ·  HEAD DOWN", "#60A5FA");
+                        break;
+
+                    case "Step_Print_StartJob":
+                    case "Step_Print_StartSwath":
+                    case "Step_Print_Scan":
+                    case "Step_Print_ScanDone":
                     {
-                        string dir = (pass % 2 == 1) ? "START → END" : "END → START";
-                        SetStatus($"◉  PRINTING  ·  PASS {pass}/{swath}  ({dir})", "#A78BFA");
+                        // 데이터를 보내는 자리(StartJob/StartSwath)는 <b>다음</b> 주행을 준비한다 —
+                        // 그 주행 번호로 읽어야 배너가 주행과 같은 숫자를 말한다.
+                        bool onScan = key == "Step_Print_Scan" || key == "Step_Print_ScanDone";
+                        int  p = onScan ? Math.Max(0, passNo) : Math.Max(0, passNo + 1);
+                        // 방향 교대는 시퀀스의 traverse 와 같은 셈이다(PrintPassSequence 참고).
+                        string dir = (!bidi || p % 2 == 0) ? "START → END" : "END → START";
+                        SetStatus($"◉  PRINTING  ·  PASS {p + 1}/{passes}  ({dir})", "#A78BFA");
+                        break;
                     }
+
+                    case "Step_Print_Return":
+                    case "Step_Print_ReturnDone":
+                        SetStatus("◂  SCAN RETURN  ·  BACK TO PRINT START", "#60A5FA");
+                        break;
+
+                    case "Step_Print_PassStep":
+                    case "Step_Print_PassStepDone":
+                    {
+                        int p = Math.Max(0, passNo);
+                        SetStatus($"⇄  INTERLACE STEP  ·  X + PASS PITCH  (pass {p + 1}→{p + 2})", "#F59E0B");
+                        break;
+                    }
+
+                    case "Step_Print_SwathStep":
+                    case "Step_Print_SwathStepDone":
+                    {
+                        int band = Math.Max(0, passNo) / perSwath;
+                        SetStatus($"⇄  SWATH STEP-OVER  ·  X + HEAD LENGTH  " +
+                                  $"(swath {band + 1}→{Math.Min(swath, band + 2)})", "#F59E0B");
+                        break;
+                    }
+
+                    case "Step_Print_EndJob":
+                        SetStatus("◉  PRINTING  ·  JOB END", "#A78BFA");
+                        break;
+
+                    case "Step_AutoPrint_HeadUpAndMoveReady":
+                    case "Step_AutoPrint_HeadUpAndMoveReadyDone":
+                        // 헤드업과 READY 복귀가 한 스텝에서 같이 시작한다 — 둘 다 말한다.
+                        SetStatus("⬆  PRINT HEAD UP  ·  RETURN TO READY ...", "#60A5FA");
+                        break;
+
+                    case "Step_AutoPrint_VacuumOff":
+                        SetStatus("⊘  VACUUM OFF  ·  GLASS RELEASED", "#F59E0B");
+                        break;
+
+                    default:
+                        if (key.StartsWith("Step_GlassAlign_", StringComparison.Ordinal))
+                            SetStatus("◎  GLASS ALIGN  ·  FIDUCIAL MEASURE", "#38BDF8");
+                        else
+                            SetStatus("◀  RETURN TO READY ...", "#38BDF8");
+                        break;
                 }
-                else if (stepNumber < vacuumOffStep)
-                    SetStatus("⬆  PRINT HEAD  ·  HEAD UP", "#60A5FA");
-                else if (stepNumber < moveReadyStep)
-                    SetStatus("⊘  VACUUM OFF  ·  GLASS RELEASED", "#F59E0B");
-                else
-                    SetStatus("◀  RETURN TO READY ...", "#38BDF8");
             });
         }
 
