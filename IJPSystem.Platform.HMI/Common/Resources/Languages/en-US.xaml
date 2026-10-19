@@ -508,6 +508,70 @@
     <system:String x:Key="Tip_Dw_Stop">Stops any running measurement, live view and jetting. This is a software stop, not an emergency stop.</system:String>
     <system:String x:Key="Tip_Dw_MotorJog">Opens the jog window so you can move axes while watching the Drop Watcher screen.</system:String>
     <system:String x:Key="Btn_Dw_MotorJog">Motor jog</system:String>
+    <!-- PccE 화면 (2026-10-19) -->
+    <system:String x:Key="Lbl_Pcc_WaveformFolder">Waveform folder · {0}</system:String>
+    <system:String x:Key="Lbl_Pcc_Default">Default</system:String>
+    <system:String x:Key="Lbl_Pcc_NoFile">No file</system:String>
+    <system:String x:Key="Lbl_Pcc_Heavy">Heavy</system:String>
+    <system:String x:Key="Lbl_Pcc_VirtualData">Virtual data</system:String>
+    <system:String x:Key="Note_Pcc_SettingsOwnedByMeteor">These settings belong to the Meteor installation — only the log items are changed here</system:String>
+    <system:String x:Key="Tip_Pcc_StartEngine">Starts the Meteor PrintEngine. PCC and head status can only be read once the engine is up.</system:String>
+    <system:String x:Key="Btn_Pcc_StartEngine">Start engine</system:String>
+    <system:String x:Key="Btn_Pcc_Refresh">Refresh</system:String>
+    <system:String x:Key="Btn_Pcc_OpenFolder">Open folder</system:String>
+    <system:String x:Key="Msg_Pcc_NoPccDetail">Could not read the PCC details.</system:String>
+    <system:String x:Key="Warn_Pcc_TransferError">⚠ Data transfer error (self-clearing)</system:String>
+    <system:String x:Key="Msg_Pcc_NoHeadDetail">Could not read the head details. Heads only appear once a PCC is connected.</system:String>
+    <system:String x:Key="Lbl_Pcc_VirtualState">Virtual state</system:String>
+    <system:String x:Key="Note_Pcc_VirtualState">The values below are not real. A ticking counter just confirms the screen is refreshing.</system:String>
+    <system:String x:Key="Lbl_Pcc_HeadPower">Head power</system:String>
+    <system:String x:Key="Lbl_Pcc_HeadPowerControl">Head power control</system:String>
+    <system:String x:Key="Tip_Pcc_HeadPowerOn">PiSetHeadPower(HPS_HEAD) — it takes a few seconds to come up.</system:String>
+    <system:String x:Key="Btn_Pcc_PowerOn">Power ON</system:String>
+    <system:String x:Key="Btn_Pcc_PowerOff">Power OFF</system:String>
+    <system:String x:Key="Note_Pcc_PowerAutoOnPrint">Printing raises the power by itself at start — there is no need to press this beforehand.</system:String>
+    <system:String x:Key="Note_Pcc_StillMissing">Force PD, Aux PD and ReInit are still absent — those actions have to go through a sequence.</system:String>
+    <system:String x:Key="Note_Pcc_DocsVsPrints">If the documents-sent count rises while the print counter does not, the data went out but nothing is being printed.</system:String>
+    <system:String x:Key="Lbl_Pcc_PccType">PCC type</system:String>
+    <system:String x:Key="Lbl_Pcc_Head">Head</system:String>
+    <system:String x:Key="Tip_Pcc_HeadSection">The section with this name holds the head-specific settings. Change the head and the section name changes too.</system:String>
+    <system:String x:Key="Lbl_Pcc_GreyLevels">Grey levels</system:String>
+    <system:String x:Key="Tip_Pcc_GreyLevels">Must match the number of cells in the GL assignment table on the waveform screen.</system:String>
+    <system:String x:Key="Lbl_Pcc_ResolutionX">Resolution (X)</system:String>
+    <system:String x:Key="Lbl_Pcc_PlaneLayout">Plane layout</system:String>
+    <system:String x:Key="Tip_Pcc_PlaneLayout">Plane1 = PCC:HDC(:Head) — which head prints plane 1.</system:String>
+    <system:String x:Key="Lbl_Pcc_Encoder">Encoder</system:String>
+    <system:String x:Key="Tip_Pcc_Encoder">With 600 dpi and a 1 µm encoder, 3/127 is the normal value.</system:String>
+    <system:String x:Key="Lbl_Pcc_Network">Network</system:String>
+    <system:String x:Key="Tip_Pcc_Network">A network adapter with this exact name must exist for the PCC to be found.</system:String>
+    <system:String x:Key="Lbl_Pcc_DriverMode">Driver mode</system:String>
+    <system:String x:Key="Tip_Pcc_DriverMode">DriverMode.Head in AppConfig.json.</system:String>
+    <system:String x:Key="Note_Pcc_EngineFirst">Nothing below means anything until the engine is up — if it is not, press [Start engine] above first.</system:String>
+    <system:String x:Key="Note_Pcc_NotHardware">When the PCC does not connect, it is usually not the hardware but one of these three.</system:String>
+    <system:String x:Key="Note_Pcc_Cause1">① The DHCP server is not running — a PCC-E only appears once it has an IP (the PCC table shows 'no address').</system:String>
+    <system:String x:Key="Note_Pcc_Cause2">② The network adapter name differs from the [Network] value above.</system:String>
+    <system:String x:Key="Note_Pcc_Cause3">③ Another program (LabVIEW, MeteorConnect) owns the printer — only one process can hold it.</system:String>
+    <system:String x:Key="Msg_Pcc_NoWaveform">No waveform is registered.</system:String>
+    <system:String x:Key="Btn_Pcc_ErrorsOnly">Errors only</system:String>
+    <system:String x:Key="Tip_Pcc_ErrorsOnly">This filters the same log rather than collecting a separate one. The engine prefixes error lines with ***.</system:String>
+    <system:String x:Key="Btn_Pcc_Reload">Reload</system:String>
+    <system:String x:Key="Btn_Pcc_ClearView">Clear view</system:String>
+    <system:String x:Key="Tip_Pcc_ClearView">Clears only the screen buffer. The file is left alone.</system:String>
+    <system:String x:Key="Btn_Pcc_ClearFile">Clear file</system:String>
+    <system:String x:Key="Tip_Pcc_ClearFile">Empties the log on disk. Past error records are lost.</system:String>
+    <system:String x:Key="Tip_Pcc_LogCtrlBits">The [Test] LogCtrlBits value from the cfg.</system:String>
+    <system:String x:Key="Warn_Pcc_HeavyOn">A 'Heavy' item is on. Leaving it on during operation loads the host PC, which can delay the data feed and cause a FIFO under-run.</system:String>
+    <system:String x:Key="Btn_Pcc_SaveToCfg">Save to cfg</system:String>
+    <system:String x:Key="Lbl_Pcc_SaveMethod">How it is saved</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod1">Only the single [Test] LogCtrlBits line in the cfg is replaced. Hand-written comments and line order are left as they are</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod2">— this file gets edited by hand in the field, so rewriting it wholesale would leave the next person unable to tell what was changed and why.</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod3">It writes to a temporary file and then swaps, so the existing cfg survives even if the write dies partway.</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod4">The changed value takes effect the next time the engine starts.</system:String>
+    <system:String x:Key="Lbl_Pcc_BitCheckNeeded">Bit positions need checking</system:String>
+    <system:String x:Key="Note_Pcc_BitCheck1">The manual does not say which bit each item is. They are numbered from 0 in the order they are listed on the Meteor Monitor screen.</system:String>
+    <system:String x:Key="Note_Pcc_BitCheck2">To check, turn the items on one at a time, save, and in the LOG tab</system:String>
+    <system:String x:Key="Note_Pcc_BitCheck3">compare the values. Even if they are off, you only get more or less logging — machine behaviour is unaffected.</system:String>
+
 
 
 </ResourceDictionary>

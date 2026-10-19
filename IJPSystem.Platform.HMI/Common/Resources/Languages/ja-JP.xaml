@@ -507,6 +507,70 @@
     <system:String x:Key="Step_Print_SwathStep">スワスステップオーバー — X 軸をヘッド長ぶん移動</system:String>
     <system:String x:Key="Step_Print_SwathStepDone">ステップオーバー InPosition 確認</system:String>
     <system:String x:Key="Step_Print_EndJob">印刷ジョブ終了</system:String>
+    <!-- PccE 화면 (2026-10-19) -->
+    <system:String x:Key="Lbl_Pcc_WaveformFolder">波形フォルダ · {0}</system:String>
+    <system:String x:Key="Lbl_Pcc_Default">既定</system:String>
+    <system:String x:Key="Lbl_Pcc_NoFile">ファイルなし</system:String>
+    <system:String x:Key="Lbl_Pcc_Heavy">重い</system:String>
+    <system:String x:Key="Lbl_Pcc_VirtualData">仮想データ</system:String>
+    <system:String x:Key="Note_Pcc_SettingsOwnedByMeteor">設定は Meteor のインストールが管理します — ここで変更できるのはログ項目だけです</system:String>
+    <system:String x:Key="Tip_Pcc_StartEngine">Meteor PrintEngine を起動します。エンジンが起動していないと PCC・ヘッドの状態は読めません。</system:String>
+    <system:String x:Key="Btn_Pcc_StartEngine">エンジン開始</system:String>
+    <system:String x:Key="Btn_Pcc_Refresh">再読み込み</system:String>
+    <system:String x:Key="Btn_Pcc_OpenFolder">フォルダを開く</system:String>
+    <system:String x:Key="Msg_Pcc_NoPccDetail">PCC の詳細を読めませんでした。</system:String>
+    <system:String x:Key="Warn_Pcc_TransferError">⚠ データ転送エラー (self-clearing)</system:String>
+    <system:String x:Key="Msg_Pcc_NoHeadDetail">ヘッドの詳細を読めませんでした。ヘッドは PCC が接続された後に表示されます。</system:String>
+    <system:String x:Key="Lbl_Pcc_VirtualState">仮想状況</system:String>
+    <system:String x:Key="Note_Pcc_VirtualState">以下の値は実機のものではありません。カウンタが動くことで画面更新を確認します。</system:String>
+    <system:String x:Key="Lbl_Pcc_HeadPower">ヘッド電源</system:String>
+    <system:String x:Key="Lbl_Pcc_HeadPowerControl">ヘッド電源操作</system:String>
+    <system:String x:Key="Tip_Pcc_HeadPowerOn">PiSetHeadPower(HPS_HEAD) — 立ち上がるまで数秒かかります。</system:String>
+    <system:String x:Key="Btn_Pcc_PowerOn">電源 ON</system:String>
+    <system:String x:Key="Btn_Pcc_PowerOff">電源 OFF</system:String>
+    <system:String x:Key="Note_Pcc_PowerAutoOnPrint">印刷は開始時に自ら電源を上げます — ここで事前に押す必要はありません。</system:String>
+    <system:String x:Key="Note_Pcc_StillMissing">Force PD・Aux PD・ReInit は依然ありません (シーケンスを経る必要がある動作)。</system:String>
+    <system:String x:Key="Note_Pcc_DocsVsPrints">送信ドキュメント数は増えるのに印刷カウンタが変わらなければ、データは出たが印刷されていないという意味です。</system:String>
+    <system:String x:Key="Lbl_Pcc_PccType">PCC 種別</system:String>
+    <system:String x:Key="Lbl_Pcc_Head">ヘッド</system:String>
+    <system:String x:Key="Tip_Pcc_HeadSection">この名前のセクションにヘッド専用の設定が入っています。ヘッドを変えるとセクション名も変わります。</system:String>
+    <system:String x:Key="Lbl_Pcc_GreyLevels">階調</system:String>
+    <system:String x:Key="Tip_Pcc_GreyLevels">ウェーブフォーム画面の GL 割当表のマス数と一致している必要があります。</system:String>
+    <system:String x:Key="Lbl_Pcc_ResolutionX">解像度 (X)</system:String>
+    <system:String x:Key="Lbl_Pcc_PlaneLayout">面構成</system:String>
+    <system:String x:Key="Tip_Pcc_PlaneLayout">Plane1 = PCC:HDC(:Head) — どのヘッドが 1 番の面を印刷するか。</system:String>
+    <system:String x:Key="Lbl_Pcc_Encoder">エンコーダ</system:String>
+    <system:String x:Key="Tip_Pcc_Encoder">600dpi + 1µm エンコーダなら 3/127 が正常値です。</system:String>
+    <system:String x:Key="Lbl_Pcc_Network">ネットワーク</system:String>
+    <system:String x:Key="Tip_Pcc_Network">この名前と同じネットワークアダプタがないと PCC を見つけられません。</system:String>
+    <system:String x:Key="Lbl_Pcc_DriverMode">ドライバーモード</system:String>
+    <system:String x:Key="Tip_Pcc_DriverMode">AppConfig.json の DriverMode.Head。</system:String>
+    <system:String x:Key="Note_Pcc_EngineFirst">エンジンが起動していないと以下は意味がありません — 起動していなければ上の [エンジン開始] を先に押してください。</system:String>
+    <system:String x:Key="Note_Pcc_NotHardware">PCC が接続されない場合、たいていはハードウェアではなく次の 3 つのいずれかです。</system:String>
+    <system:String x:Key="Note_Pcc_Cause1">① DHCP サーバーが起動していない — PCC-E は IP を受け取って初めて現れます (PCC 表の IP が「アドレスなし」)。</system:String>
+    <system:String x:Key="Note_Pcc_Cause2">② ネットワークアダプタ名が上の [ネットワーク] の値と異なる。</system:String>
+    <system:String x:Key="Note_Pcc_Cause3">③ 他のプログラム (LabVIEW・MeteorConnect) がプリンタを占有している — 1 プロセスしか所有できません。</system:String>
+    <system:String x:Key="Msg_Pcc_NoWaveform">登録された波形がありません。</system:String>
+    <system:String x:Key="Btn_Pcc_ErrorsOnly">エラーのみ</system:String>
+    <system:String x:Key="Tip_Pcc_ErrorsOnly">別に集めているのではなく、同じログを絞り込んでいます。エンジンはエラー行の前に *** を付けます。</system:String>
+    <system:String x:Key="Btn_Pcc_Reload">再読み込み</system:String>
+    <system:String x:Key="Btn_Pcc_ClearView">画面をクリア</system:String>
+    <system:String x:Key="Tip_Pcc_ClearView">画面バッファのみを消します。ファイルはそのままです。</system:String>
+    <system:String x:Key="Btn_Pcc_ClearFile">ファイルを空にする</system:String>
+    <system:String x:Key="Tip_Pcc_ClearFile">ディスク上のログ内容を空にします。過去のエラー記録は失われます。</system:String>
+    <system:String x:Key="Tip_Pcc_LogCtrlBits">cfg の [Test] LogCtrlBits の値です。</system:String>
+    <system:String x:Key="Warn_Pcc_HeavyOn">「重い」項目がオンです。稼働中にオンのままだとホスト PC の負荷でデータ供給が遅れ、FIFO under-run が起きることがあります。</system:String>
+    <system:String x:Key="Btn_Pcc_SaveToCfg">cfg に保存</system:String>
+    <system:String x:Key="Lbl_Pcc_SaveMethod">保存方式</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod1">cfg の [Test] LogCtrlBits の 1 行だけを差し替えます。手で入れたコメントと行順はそのまま残します</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod2">— このファイルは現場で直接編集するものなので、こちらで丸ごと書き直すと、次の人が何をなぜ変えたのか分からなくなります。</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod3">一時ファイルに書き切ってから入れ替えるので、書き込み途中で落ちても既存の cfg は無事です。</system:String>
+    <system:String x:Key="Note_Pcc_SaveMethod4">変更した値はエンジンが再起動したときに適用されます。</system:String>
+    <system:String x:Key="Lbl_Pcc_BitCheckNeeded">ビット位置の確認が必要</system:String>
+    <system:String x:Key="Note_Pcc_BitCheck1">各項目が何番のビットかはマニュアルにありません。Meteor Monitor 画面の並び順どおりに 0 番から割り当ててあります。</system:String>
+    <system:String x:Key="Note_Pcc_BitCheck2">確認するには項目を 1 つずつオンにして保存し、LOG タブで</system:String>
+    <system:String x:Key="Note_Pcc_BitCheck3">値を照合します。ずれていてもログが増減するだけで、装置の動作には影響しません。</system:String>
+
 
 
 

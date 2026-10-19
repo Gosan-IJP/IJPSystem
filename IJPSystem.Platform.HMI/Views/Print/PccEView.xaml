@@ -126,9 +126,9 @@
                         <Border Background="#1E3A5F" BorderBrush="#3B82F6" BorderThickness="1"
                                 CornerRadius="4" Padding="6,2" Margin="0,0,6,0"
                                 Visibility="{Binding IsDefault, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="기본" Foreground="#93C5FD" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="{DynamicResource Lbl_Pcc_Default}" Foreground="#93C5FD" FontSize="10" FontWeight="Bold"/>
                         </Border>
-                        <TextBlock Text="파일 없음" Foreground="#F59E0B" FontSize="10" FontWeight="Bold">
+                        <TextBlock Text="{DynamicResource Lbl_Pcc_NoFile}" Foreground="#F59E0B" FontSize="10" FontWeight="Bold">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -207,7 +207,7 @@
                         <Border Background="#3F2D0F" BorderBrush="#F59E0B" BorderThickness="1"
                                 CornerRadius="4" Padding="5,1" Margin="8,0,0,0"
                                 Visibility="{Binding IsHeavy, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="무거움" Foreground="#FCD34D" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="{DynamicResource Lbl_Pcc_Heavy}" Foreground="#FCD34D" FontSize="10" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
                     <TextBlock Text="{Binding Description}" Foreground="#64748B" FontSize="10"/>
@@ -244,11 +244,11 @@
                         <Border Background="#3B2A63" BorderBrush="#A78BFA" BorderThickness="1"
                                 CornerRadius="4" Padding="7,2" Margin="10,0,0,0"
                                 Visibility="{Binding IsSimulated, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="가상 데이터" Foreground="#C4B5FD"
+                            <TextBlock Text="{DynamicResource Lbl_Pcc_VirtualData}" Foreground="#C4B5FD"
                                        FontSize="10" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="설정은 Meteor 설치가 관리합니다 — 여기서는 로그 항목만 바꿉니다"
+                    <TextBlock Text="{DynamicResource Note_Pcc_SettingsOwnedByMeteor}"
                                Foreground="#64748B" FontSize="10" Margin="0,2,0,0"/>
                 </StackPanel>
 
@@ -280,10 +280,10 @@
                             Width="120" Height="32" Margin="0,0,8,0"
                             Style="{StaticResource MutedActionButtonStyle}"
                             Background="#1E3A5F"
-                            ToolTip="Meteor PrintEngine 을 띄웁니다. 엔진이 떠야 PCC·헤드 상태를 읽을 수 있습니다.">
+                            ToolTip="{DynamicResource Tip_Pcc_StartEngine}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="▶" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#60A5FA"/>
-                            <TextBlock Text="엔진 시작" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Btn_Pcc_StartEngine}" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button Command="{Binding RefreshCommand}"
@@ -292,7 +292,7 @@
                             Background="#1E293B">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="↻" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#3B82F6"/>
-                            <TextBlock Text="새로고침" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Btn_Pcc_Refresh}" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button Command="{Binding OpenConfigFolderCommand}"
@@ -301,7 +301,7 @@
                             Background="#1E293B">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="□" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="폴더 열기" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Btn_Pcc_OpenFolder}" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -415,7 +415,7 @@
                                     <ItemsControl ItemsSource="{Binding PccRows}"
                                                   ItemTemplate="{StaticResource PccStatusRow}"/>
 
-                                    <TextBlock Text="PCC 상세를 읽지 못했습니다.">
+                                    <TextBlock Text="{DynamicResource Msg_Pcc_NoPccDetail}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource PccNote}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -439,7 +439,7 @@
                                     </ItemsControl>
 
                                     <!-- self-clearing 이라 폴링할 때마다 확인한다 -->
-                                    <TextBlock Text="⚠ 데이터 전송 오류(self-clearing)" Foreground="#FCD34D"
+                                    <TextBlock Text="{DynamicResource Warn_Pcc_TransferError}" Foreground="#FCD34D"
                                                FontSize="11" Margin="0,4,0,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -467,7 +467,7 @@
                                     <ItemsControl ItemsSource="{Binding HdcRows}"
                                                   ItemTemplate="{StaticResource PccStatusRow}"/>
 
-                                    <TextBlock Text="헤드 상세를 읽지 못했습니다. 헤드는 PCC 가 붙은 뒤에야 보입니다.">
+                                    <TextBlock Text="{DynamicResource Msg_Pcc_NoHeadDetail}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource PccNote}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -502,13 +502,13 @@
                                 </Style>
                             </Border.Style>
                             <StackPanel>
-                                <TextBlock Text="가상 상황" Foreground="#C4B5FD"
+                                <TextBlock Text="{DynamicResource Lbl_Pcc_VirtualState}" Foreground="#C4B5FD"
                                            FontSize="11" FontWeight="Bold" Margin="0,0,0,10"/>
                                 <ComboBox ItemsSource="{Binding Scenarios}"
                                           SelectedItem="{Binding SelectedScenario, Mode=TwoWay}"
                                           Style="{StaticResource ModernComboBoxStyle}"
                                           Width="150" Height="30" HorizontalAlignment="Left"/>
-                                <TextBlock Text="아래 값은 실물이 아닙니다. 카운터가 도는 것으로 화면 갱신을 확인합니다."
+                                <TextBlock Text="{DynamicResource Note_Pcc_VirtualState}"
                                            Foreground="#8B7BB8" FontSize="10" TextWrapping="Wrap"
                                            Margin="0,10,0,0"/>
                             </StackPanel>
@@ -556,7 +556,7 @@
                                         </Ellipse.Style>
                                     </Ellipse>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="헤드 전원" Foreground="#94A3B8" FontSize="11"/>
+                                        <TextBlock Text="{DynamicResource Lbl_Pcc_HeadPower}" Foreground="#94A3B8" FontSize="11"/>
                                         <TextBlock Text="{Binding HeadPowerLampText}" Foreground="#E2E8F0"
                                                    FontSize="13" FontWeight="Bold"/>
                                     </StackPanel>
@@ -571,22 +571,22 @@
                         <Border Style="{StaticResource PccCard}" Padding="12" Margin="0"
                                 Visibility="{Binding ShowHeadPower, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel>
-                                <TextBlock Text="헤드 전원 조작" Foreground="#94A3B8" FontSize="11"
+                                <TextBlock Text="{DynamicResource Lbl_Pcc_HeadPowerControl}" Foreground="#94A3B8" FontSize="11"
                                            FontWeight="Bold" Margin="0,0,0,8"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <Button Command="{Binding HeadPowerCommand}" CommandParameter="ON"
                                             Width="84" Height="30" Margin="0,0,8,0"
                                             Style="{StaticResource MutedActionButtonStyle}"
                                             Background="#14532D"
-                                            ToolTip="PiSetHeadPower(HPS_HEAD) — 올라오는 데 몇 초 걸립니다.">
-                                        <TextBlock Text="전원 ON" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                            ToolTip="{DynamicResource Tip_Pcc_HeadPowerOn}">
+                                        <TextBlock Text="{DynamicResource Btn_Pcc_PowerOn}" FontSize="12" FontWeight="Bold" Foreground="White"/>
                                     </Button>
                                     <Button Command="{Binding HeadPowerCommand}" CommandParameter="OFF"
                                             Width="84" Height="30"
                                             Style="{StaticResource MutedActionButtonStyle}"
                                             Background="#3F1D1D"
                                             ToolTip="PiSetHeadPower(HPS_OFF)">
-                                        <TextBlock Text="전원 OFF" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                        <TextBlock Text="{DynamicResource Btn_Pcc_PowerOff}" FontSize="12" FontWeight="Bold" Foreground="White"/>
                                     </Button>
                                 </StackPanel>
 
@@ -605,9 +605,9 @@
                                 </TextBlock>
 
                                 <TextBlock Style="{StaticResource PccNote}" Margin="0,6,0,0">
-                                    <Run Text="인쇄는 시작할 때 스스로 전원을 올립니다 — 여기서 미리 누를 필요는 없습니다."/>
+                                    <Run Text="{DynamicResource Note_Pcc_PowerAutoOnPrint}"/>
                                     <LineBreak/>
-                                    <Run Text="Force PD · Aux PD · ReInit 는 여전히 없습니다(시퀀스를 거쳐야 하는 동작)."/>
+                                    <Run Text="{DynamicResource Note_Pcc_StillMissing}"/>
                                 </TextBlock>
                             </StackPanel>
                         </Border>
@@ -626,7 +626,7 @@
                                     <ItemsControl ItemsSource="{Binding DatapathRows}"
                                                   ItemTemplate="{StaticResource PccStatusRow}"/>
                                     <TextBlock Style="{StaticResource PccNote}" Margin="0,6,0,0"
-                                               Text="보낸 문서 수는 느는데 인쇄 카운터가 그대로면, 데이터는 갔지만 찍히지 않고 있다는 뜻입니다."/>
+                                               Text="{DynamicResource Note_Pcc_DocsVsPrints}"/>
                                 </StackPanel>
                             </Border>
 
@@ -676,35 +676,35 @@
                                             <RowDefinition Height="Auto"/>   <!-- 7 드라이버 모드 -->
                                         </Grid.RowDefinitions>
 
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="PCC 종류" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_PccType}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PccTypeText}" Style="{StaticResource PccValue}"/>
 
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="헤드" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_Head}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding HeadTypeText}" Style="{StaticResource PccValue}"
-                                                   ToolTip="이 이름의 섹션에 헤드 전용 설정이 들어 있습니다. 헤드를 바꾸면 섹션 이름도 바뀝니다."/>
+                                                   ToolTip="{DynamicResource Tip_Pcc_HeadSection}"/>
 
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="계조" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_GreyLevels}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GreyLevelText}" Style="{StaticResource PccValue}"
-                                                   ToolTip="파형 화면의 GL 배정표 칸 수와 같아야 합니다."/>
+                                                   ToolTip="{DynamicResource Tip_Pcc_GreyLevels}"/>
 
-                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="해상도(X)" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_ResolutionX}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding XdpiText}" Style="{StaticResource PccValue}"/>
 
-                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="면 구성" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_PlaneLayout}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding PlaneText}" Style="{StaticResource PccValue}"
-                                                   ToolTip="Plane1 = PCC:HDC(:Head) — 어느 헤드가 1번 면을 찍는지."/>
+                                                   ToolTip="{DynamicResource Tip_Pcc_PlaneLayout}"/>
 
-                                        <TextBlock Grid.Row="5" Grid.Column="0" Text="인코더" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_Encoder}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding EncoderText}" Style="{StaticResource PccValue}"
-                                                   ToolTip="600dpi + 1µm 인코더면 3/127 이 정상값입니다."/>
+                                                   ToolTip="{DynamicResource Tip_Pcc_Encoder}"/>
 
-                                        <TextBlock Grid.Row="6" Grid.Column="0" Text="네트워크" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_Network}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding AdapterText}" Style="{StaticResource PccValue}"
-                                                   ToolTip="이 이름과 같은 네트워크 어댑터가 있어야 PCC 를 찾습니다."/>
+                                                   ToolTip="{DynamicResource Tip_Pcc_Network}"/>
 
-                                        <TextBlock Grid.Row="7" Grid.Column="0" Text="드라이버 모드" Style="{StaticResource PccLabel}"/>
+                                        <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Lbl_Pcc_DriverMode}" Style="{StaticResource PccLabel}"/>
                                         <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding DriverModeText}" Style="{StaticResource PccValue}"
-                                                   ToolTip="AppConfig.json 의 DriverMode.Head."/>
+                                                   ToolTip="{DynamicResource Tip_Pcc_DriverMode}"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>
@@ -734,15 +734,15 @@
                                     </Border>
 
                                     <TextBlock Style="{StaticResource PccNote}">
-                                        <Run Text="엔진이 떠 있어야 아래가 의미가 있습니다 — 안 떠 있으면 위의 [엔진 시작] 을 먼저 누르세요."/>
+                                        <Run Text="{DynamicResource Note_Pcc_EngineFirst}"/>
                                         <LineBreak/>
-                                        <Run Text="PCC 가 붙지 않으면 대개 하드웨어가 아니라 다음 셋 중 하나입니다."/>
+                                        <Run Text="{DynamicResource Note_Pcc_NotHardware}"/>
                                         <LineBreak/>
-                                        <Run Text="① DHCP 서버가 떠 있지 않다 — PCC-E 는 IP 를 받아야 나타납니다(PCC 표의 IP 가 '주소 없음')."/>
+                                        <Run Text="{DynamicResource Note_Pcc_Cause1}"/>
                                         <LineBreak/>
-                                        <Run Text="② 네트워크 어댑터 이름이 위 [네트워크] 값과 다르다."/>
+                                        <Run Text="{DynamicResource Note_Pcc_Cause2}"/>
                                         <LineBreak/>
-                                        <Run Text="③ 다른 프로그램(LabVIEW·MeteorConnect)이 프린터를 점유 중이다 — 한 프로세스만 소유할 수 있습니다."/>
+                                        <Run Text="{DynamicResource Note_Pcc_Cause3}"/>
                                     </TextBlock>
                                 </StackPanel>
                             </Border>
@@ -759,7 +759,7 @@
                                     <ItemsControl ItemsSource="{Binding Waveforms}"
                                                   ItemTemplate="{StaticResource PccWaveformRow}"/>
 
-                                    <TextBlock Text="등록된 파형이 없습니다.">
+                                    <TextBlock Text="{DynamicResource Msg_Pcc_NoWaveform}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource PccNote}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -787,7 +787,7 @@
                                         <TextBlock Text="{Binding WaveformGapText}" Style="{StaticResource PccWarnText}"/>
                                     </Border>
 
-                                    <TextBlock Text="{Binding OurWaveformRoot, StringFormat=파형 폴더 · {0}}"
+                                    <TextBlock Text="{Binding OurWaveformRootText}"
                                                Style="{StaticResource PccNote}" Margin="0,10,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -812,28 +812,28 @@
                         </Grid.ColumnDefinitions>
 
                         <CheckBox Grid.Column="0" IsChecked="{Binding ErrorsOnly, Mode=TwoWay}"
-                                  Content="오류만" Foreground="#94A3B8" FontSize="12"
+                                  Content="{DynamicResource Btn_Pcc_ErrorsOnly}" Foreground="#94A3B8" FontSize="12"
                                   VerticalAlignment="Center"
-                                  ToolTip="따로 모으는 게 아니라 같은 로그를 거른 것입니다. 엔진은 오류 줄 앞에 *** 를 붙입니다."/>
+                                  ToolTip="{DynamicResource Tip_Pcc_ErrorsOnly}"/>
 
                         <TextBlock Grid.Column="1" Text="{Binding LogStateText}" Foreground="#64748B"
                                    FontSize="11" VerticalAlignment="Center" Margin="16,0,0,0"/>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <Button Command="{Binding ReloadLogCommand}" Content="다시 읽기"
+                            <Button Command="{Binding ReloadLogCommand}" Content="{DynamicResource Btn_Pcc_Reload}"
                                     Width="90" Height="30" Margin="0,0,6,0"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#1E293B"
                                     Foreground="White" FontSize="11" FontWeight="Bold"/>
-                            <Button Command="{Binding ClearLogCommand}" Content="화면 지우기"
+                            <Button Command="{Binding ClearLogCommand}" Content="{DynamicResource Btn_Pcc_ClearView}"
                                     Width="96" Height="30" Margin="0,0,6,0"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#1E293B"
                                     Foreground="White" FontSize="11" FontWeight="Bold"
-                                    ToolTip="화면 버퍼만 비웁니다. 파일은 그대로입니다."/>
-                            <Button Command="{Binding PurgeLogCommand}" Content="파일 비우기"
+                                    ToolTip="{DynamicResource Tip_Pcc_ClearView}"/>
+                            <Button Command="{Binding PurgeLogCommand}" Content="{DynamicResource Btn_Pcc_ClearFile}"
                                     Width="96" Height="30"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#3F2D0F"
                                     Foreground="#FCD34D" FontSize="11" FontWeight="Bold"
-                                    ToolTip="디스크의 로그 내용을 비웁니다. 지난 오류 기록이 사라집니다."/>
+                                    ToolTip="{DynamicResource Tip_Pcc_ClearFile}"/>
                         </StackPanel>
                     </Grid>
 
@@ -874,7 +874,7 @@
                                 <TextBlock Text="PRINT ENGINE LOG MODULES" Style="{StaticResource PccSectionTitle}" Margin="0"/>
                                 <TextBlock Text="{Binding LogModuleValueText}" Foreground="#60A5FA"
                                            FontSize="11" FontFamily="Consolas" HorizontalAlignment="Right"
-                                           ToolTip="cfg 의 [Test] LogCtrlBits 값입니다."/>
+                                           ToolTip="{DynamicResource Tip_Pcc_LogCtrlBits}"/>
                             </DockPanel>
 
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -899,11 +899,11 @@
                                     </Style>
                                 </Border.Style>
                                 <TextBlock Style="{StaticResource PccWarnText}"
-                                           Text="'무거움' 항목이 켜져 있습니다. 가동 중에 켜 두면 호스트 PC 부하로 데이터 공급이 늦어져 FIFO under-run 이 날 수 있습니다."/>
+                                           Text="{DynamicResource Warn_Pcc_HeavyOn}"/>
                             </Border>
 
                             <Button Grid.Row="3" Command="{Binding SaveLogModulesCommand}"
-                                    Content="cfg 에 저장" Height="34" Margin="0,12,0,0"
+                                    Content="{DynamicResource Btn_Pcc_SaveToCfg}" Height="34" Margin="0,12,0,0"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#1E3A5F"
                                     Foreground="White" FontSize="12" FontWeight="Bold"/>
                         </Grid>
@@ -912,27 +912,27 @@
                     <StackPanel Grid.Column="1">
                         <Border Style="{StaticResource PccCard}">
                             <StackPanel>
-                                <TextBlock Text="저장 방식" Style="{StaticResource PccSectionTitle}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Pcc_SaveMethod}" Style="{StaticResource PccSectionTitle}"/>
                                 <TextBlock Style="{StaticResource PccNote}">
-                                    <Run Text="cfg 의 [Test] LogCtrlBits 한 줄만 갈아 끼웁니다. 손으로 넣은 주석과 줄 순서는 그대로 둡니다"/>
-                                    <Run Text="— 이 파일은 현장에서 직접 편집하는 파일이라, 우리가 통째로 다시 쓰면 다음 사람이 무엇을 왜 바꿨는지 알 수 없게 됩니다."/>
+                                    <Run Text="{DynamicResource Note_Pcc_SaveMethod1}"/>
+                                    <Run Text="{DynamicResource Note_Pcc_SaveMethod2}"/>
                                     <LineBreak/><LineBreak/>
-                                    <Run Text="임시 파일에 다 쓴 뒤 바꿔치기하므로, 쓰는 도중에 죽어도 기존 cfg 는 멀쩡합니다."/>
+                                    <Run Text="{DynamicResource Note_Pcc_SaveMethod3}"/>
                                     <LineBreak/><LineBreak/>
-                                    <Run Text="바뀐 값은 엔진이 다시 뜰 때 적용됩니다."/>
+                                    <Run Text="{DynamicResource Note_Pcc_SaveMethod4}"/>
                                 </TextBlock>
                             </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource PccCard}" Margin="0">
                             <StackPanel>
-                                <TextBlock Text="비트 위치 확인 필요" Style="{StaticResource PccSectionTitle}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Pcc_BitCheckNeeded}" Style="{StaticResource PccSectionTitle}"/>
                                 <TextBlock Style="{StaticResource PccNote}">
-                                    <Run Text="각 항목이 몇 번 비트인지는 매뉴얼에 없습니다. Meteor Monitor 화면의 나열 순서대로 0번부터 붙여 두었습니다."/>
+                                    <Run Text="{DynamicResource Note_Pcc_BitCheck1}"/>
                                     <LineBreak/><LineBreak/>
-                                    <Run Text="확인하려면 항목을 하나씩 켜서 저장하고, LOG 탭에서"/>
+                                    <Run Text="{DynamicResource Note_Pcc_BitCheck2}"/>
                                     <Run Text="UpdateDebugSettings() LogCtrlBits:0x…" Foreground="#94A3B8" FontFamily="Consolas"/>
-                                    <Run Text="값을 대조하면 됩니다. 어긋나 있어도 로그가 더/덜 나올 뿐 장비 동작에는 영향이 없습니다."/>
+                                    <Run Text="{DynamicResource Note_Pcc_BitCheck3}"/>
                                 </TextBlock>
                             </StackPanel>
                         </Border>

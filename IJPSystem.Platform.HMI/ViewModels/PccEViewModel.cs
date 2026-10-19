@@ -301,6 +301,15 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// <summary>우리가 편집·보관하는 파형 폴더. cfg 목록과는 다른 자리다.</summary>
         public string OurWaveformRoot => _repo.RootDirectory;
 
+        /// <summary>
+        /// 그 폴더를 화면에 적는 한 줄.
+        ///
+        /// <para>XAML 의 <c>StringFormat</c> 으로는 번역할 수 없어 여기서 만든다 —
+        /// <c>StringFormat</c> 은 <c>DynamicResource</c> 를 받지 못해, 그 자리에 적어 두면
+        /// 언어를 바꿔도 한국어가 남는다.</para>
+        /// </summary>
+        public string OurWaveformRootText => Common.Loc.T("Lbl_Pcc_WaveformFolder", OurWaveformRoot);
+
         private int _ourWaveformCount;
         public int OurWaveformCount
         {
@@ -370,7 +379,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 nameof(RawText), nameof(ConfiguredValueText), nameof(PccTypeText), nameof(HeadTypeText),
                 nameof(GreyLevelText), nameof(XdpiText), nameof(PlaneText), nameof(EncoderText),
                 nameof(AdapterText), nameof(DriverModeText), nameof(HasWaveforms), nameof(WaveformCountText),
-                nameof(OurWaveformRoot), nameof(HasWaveformGap), nameof(WaveformGapText),
+                nameof(OurWaveformRoot), nameof(OurWaveformRootText), nameof(HasWaveformGap), nameof(WaveformGapText),
                 nameof(LogPath), nameof(HasLogFile), nameof(LogStateText),
             })
                 OnPropertyChanged(p);
