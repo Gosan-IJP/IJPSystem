@@ -1854,9 +1854,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
         private void ExecuteToggleLanguage()
         {
             _langIndex = (_langIndex + 1) % _languages.Length;
-            CurrentLanguage = _languages[_langIndex];
+            string next = _languages[_langIndex];
 
-            var langFile = CurrentLanguage switch
+            var langFile = next switch
             {
                 "KO" => "Common/Resources/Languages/ko-KR.xaml",
                 "EN" => "Common/Resources/Languages/en-US.xaml",
@@ -1869,12 +1869,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 Source = new Uri(langFile, UriKind.Relative)
             };
 
+            // ★사전을 <b>먼저</b> 갈아 끼우고 나서 CurrentLanguage 를 알린다.
+            //
+            //   순서가 반대면, 알림을 받아 다시 읽는 쪽(Loc.T 로 문자열을 만드는 속성들 —
+            //   RecipeViewModel.SwathHint 등)이 <b>아직 안 바뀐 사전</b>을 읽는다. 그래서
+            //   한국어를 골랐는데 직전 언어(일본어)가 그대로 남아 있었다(2026-10-19).
+            //   XAML 의 DynamicResource 는 사전 교체 때 스스로 다시 풀려서 멀쩡했고,
+            //   코드로 만든 줄만 한 걸음 뒤처져 섞여 보였다.
             var mergedDicts = System.Windows.Application.Current.Resources.MergedDictionaries;
             var existing = mergedDicts.FirstOrDefault(d =>
                 d.Source?.OriginalString.Contains("Languages") == true);
 
             if (existing != null) mergedDicts.Remove(existing);
             mergedDicts.Add(newDict);
+
+            CurrentLanguage = next;
 
             // 언어 사전 교체 후 — Steps 의 Name (이미 번역된 캐시) 을 새 언어로 다시 풀어줘야 함.
             // 항상 살아있는 MainDashboardVM, 그리고 현재 CurrentView 에 있을 수 있는

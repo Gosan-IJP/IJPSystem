@@ -434,5 +434,81 @@
     <system:String x:Key="Tip_AlignToleranceX">この範囲内なら X を動かしません。ステージが出せない移動を指令しないようにします。</system:String>
     <system:String x:Key="Lbl_AlignToleranceY">許容誤差 Y</system:String>
     <system:String x:Key="Tip_AlignToleranceY">この範囲内なら Y を動かしません。軸ごとに真直度が異なるため X と分けています。</system:String>
+    <!-- 드랍와처 · 글라스뷰 화면 (2026-10-19) -->
+    <system:String x:Key="Tip_Gv_ResetExposure">設定値 {0}ms に戻す</system:String>
+    <system:String x:Key="Lbl_Light">照明</system:String>
+    <system:String x:Key="Tip_CaptureOne">1 枚キャプチャ</system:String>
+    <system:String x:Key="Tip_OpenImageFile">保存済み画像ファイルを開く</system:String>
+    <system:String x:Key="Btn_OpenImage">画像を開く</system:String>
+    <system:String x:Key="Msg_Measuring">測定中...</system:String>
+    <system:String x:Key="Tip_Gv_Light">グラスビュー照明の ON/OFF</system:String>
+    <system:String x:Key="Tip_Gv_Exposure">カメラ露光 [ms]。明るくするには上げ、ライブが途切れるなら下げます。&#x0a;今回の実行にのみ適用されます — 固定するには VisionConfig の DefaultExposureMs を変更してください。</system:String>
+    <system:String x:Key="Tip_Gv_CrossLine">クロスラインの表示/非表示 (ドラッグで移動)</system:String>
+    <system:String x:Key="Tip_Gv_CrossLineCenter">クロスラインを中央へ</system:String>
+    <system:String x:Key="Msg_Gv_NoFrame">ライブまたはキャプチャを押してください</system:String>
+    <system:String x:Key="Btn_Gv_ReanchorHere">現在位置を基準に</system:String>
+    <system:String x:Key="Tip_Gv_ReanchorHere">今マークが捉えられている位置を、このパターンの基準として取り直します (図柄はそのまま)。</system:String>
+    <system:String x:Key="Tip_Gv_RegisteredPos">登録時の位置が基準です。校正 (µm/px) が決まると、この値は mm 表示になります。</system:String>
+    <system:String x:Key="Tip_Gv_MinScoreFromRecipe">レシピの値です。変更するには レシピ画面 → グラス情報 → 整列合格スコア。</system:String>
+    <system:String x:Key="Tip_Gv_CalibScale">マーク1 の位置で X・Y を 300µm ずつ動かし、µm/px とカメラ傾きを測ります (約 10 秒)。</system:String>
+    <system:String x:Key="Tip_Gv_CalibTheta">2 つのマークで角度を測り、T を 0.05° 回して再測定します — +T 方向と目盛比を確認します (約 1 分)。先に倍率校正を行ってください。</system:String>
+    <system:String x:Key="Msg_Gv_AlignDisabled">適用中のレシピが自動整列を [未使用] にしています — パターン登録・探索を含む整列機能がすべてロックされます。レシピ画面 → 基本設定で [使用] に変更して APPLY してください。</system:String>
+    <system:String x:Key="Tip_Gv_AutoAlign">マーク1 探索 → マーク2 探索 → T 補正 → X・Y 補正 → 検証 を一度に実行します。</system:String>
+    <system:String x:Key="Tip_Gv_GotoMark1">レシピの GLASS ALIGN ティーチング位置へ移動し、マーク1 を測って基準とします。</system:String>
+    <system:String x:Key="Tip_Gv_GotoMark2">現在位置から フィデューシャル間隔 ぶん -Y 方向にのみ移動し、マーク1 と比べて整列可否を知らせます。</system:String>
+    <system:String x:Key="Tip_Gv_GotoReady">レシピの READY ティーチング位置へ移動します。先に Z が移動を終えてから、残りの軸が動きます。</system:String>
+    <system:String x:Key="Tip_Gv_TeachHere">現在の軸位置を、適用中のレシピの GLASS ALIGN ティーチング位置に上書きします (そのポイントに既にある軸のみ)。</system:String>
+    <system:String x:Key="Tip_Dw_Live">Live View の切り替え (連続キャプチャ)</system:String>
+    <system:String x:Key="Tip_Dw_Strobe">ストロボ照明 ON/OFF (StrobeConfig の EnableRegister 設定時に実動作)</system:String>
+    <system:String x:Key="Msg_Dw_PressMeasure">MEASURE VELOCITY または TIME INTERVAL MEASURE を押してください</system:String>
+    <system:String x:Key="Lbl_Dw_DetectedNozzles">検出ノズル</system:String>
+    <system:String x:Key="Lbl_Dw_AvgDiameter">平均直径</system:String>
+    <system:String x:Key="Lbl_Dw_AvgVolume">平均体積</system:String>
+    <system:String x:Key="Lbl_Dw_AvgVelocity">平均速度</system:String>
+    <system:String x:Key="Lbl_Dw_VelocityStdDev">速度ばらつき</system:String>
+    <system:String x:Key="Tip_Dw_StrobeDelay">ストロボに実際に設定されている遅延です。Measure Velocity はこの値から速度を計算します。'—' はまだ確認されていないことを示します。</system:String>
+    <system:String x:Key="Lbl_Dw_NozzlePitch">Nozzle Pitch (実測入力)</system:String>
+    <system:String x:Key="Lbl_Dw_GuidePitch">ガイド間隔</system:String>
+    <system:String x:Key="Tip_Dw_GuidePitch">測定ウィンドウ間隔 [px]。0 なら前回測定で実測した間隔を使います。</system:String>
+    <system:String x:Key="Lbl_Dw_FirstWindowX">1 番ウィンドウ X</system:String>
+    <system:String x:Key="Tip_Dw_FirstWindowX">一番左の測定ウィンドウの中心 X [px]。</system:String>
+    <system:String x:Key="Lbl_Dw_RoiMove">ROI 移動</system:String>
+    <system:String x:Key="Tip_Dw_RoiLeft">ROI を左へ</system:String>
+    <system:String x:Key="Tip_Dw_RoiRight">ROI を右へ</system:String>
+    <system:String x:Key="Tip_Dw_RoiUp">測定区間を上へ</system:String>
+    <system:String x:Key="Tip_Dw_RoiDown">測定区間を下へ</system:String>
+    <system:String x:Key="Tip_Dw_RoiStep">1 回に動かすピクセル数</system:String>
+    <system:String x:Key="Tip_Dw_AutoFitGrid">現在画面の液滴から間隔と開始位置を読み取り、ガイドラインをその位置に合わせます。保持するには [校正値を保存] を押してください。</system:String>
+    <system:String x:Key="Btn_Dw_AutoFitGrid">格子を自動調整</system:String>
+    <system:String x:Key="Tip_Dw_CalibUmPerPx">現在画面の検出液滴の平均ピッチから µm/px を自動算出</system:String>
+    <system:String x:Key="Btn_Dw_CalibUmPerPx">µm/px 校正</system:String>
+    <system:String x:Key="Tip_Dw_SaveCalib">現在の校正を DropWatcherConfig.json に保存</system:String>
+    <system:String x:Key="Btn_Dw_SaveCalib">校正値を保存</system:String>
+    <system:String x:Key="Tip_Dw_SaveFocusRef">ピントが合った状態で押すと、現在画像の鮮鋭度を基準として保存します。以降の測定はこの基準との比で焦点ずれを判定します。</system:String>
+    <system:String x:Key="Btn_Dw_SaveFocusRef">焦点基準を保存</system:String>
+    <system:String x:Key="Lbl_Dw_Chain">チェーン</system:String>
+    <system:String x:Key="Tip_Dw_LightState">iCore コントローラから直接読んだ運転モードです。点灯を命令したかではなく、実際に点いているかを示します。</system:String>
+    <system:String x:Key="Lbl_Dw_Frames">フレーム</system:String>
+    <system:String x:Key="Tip_Dw_Frames">ライブビューまたは測定が動いているときだけ数えられます。両方オフなら、フレームが来ないのが正常なので灰色です。</system:String>
+    <system:String x:Key="Warn_Dw_HeadVirtual">⚠  ヘッド = 仮想 (Meteor 準備失敗)</system:String>
+    <system:String x:Key="Warn_Dw_HeadVirtualSub">吐出コマンドは受け付けますが、インクは出ません。</system:String>
+    <system:String x:Key="Tip_Dw_Spit">Nozzle Select で指定したノズルを Frequency で連続吐出します。Duration が設定されていれば、その時間後に自動停止します。</system:String>
+    <system:String x:Key="Tip_Dw_Stop">進行中の測定・ライブ・吐出をすべて中断します。ソフトウェア中断であり、非常停止ではありません。</system:String>
+    <system:String x:Key="Tip_Dw_MotorJog">ジョグ画面を開きます。ドロップウォッチャ画面を見ながら軸を動かせます。</system:String>
+    <system:String x:Key="Btn_Dw_MotorJog">モータージョグ</system:String>
+    <!-- ko-KR 에만 있던 누락분 보충 (2026-10-19) -->
+    <system:String x:Key="Lbl_ContinuousModeDryOnly">Dry Run のみ — Print Run は同じ場所に重ね刷りになります</system:String>
+    <system:String x:Key="Step_Print_StartJob">印刷ジョブ開始 — 原点基準の設定 (SetHome)</system:String>
+    <system:String x:Key="Step_Print_StartSwath">スワスデータ送信 — 方向・画像の指定</system:String>
+    <system:String x:Key="Step_Print_Scan">印刷進行 — スキャン (Y) 吐出</system:String>
+    <system:String x:Key="Step_Print_ScanDone">印刷完了 InPosition 確認</system:String>
+    <system:String x:Key="Step_Print_Return">復帰 — 開始点へ移動 (非印刷)</system:String>
+    <system:String x:Key="Step_Print_ReturnDone">復帰完了 InPosition 確認</system:String>
+    <system:String x:Key="Step_Print_SwathStep">スワスステップオーバー — X 軸をヘッド長ぶん移動</system:String>
+    <system:String x:Key="Step_Print_SwathStepDone">ステップオーバー InPosition 確認</system:String>
+    <system:String x:Key="Step_Print_EndJob">印刷ジョブ終了</system:String>
+
+
+
 
 </ResourceDictionary>

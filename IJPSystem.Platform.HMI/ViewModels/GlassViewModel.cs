@@ -266,6 +266,16 @@ namespace IJPSystem.Platform.HMI.ViewModels
         /// <summary>설정값과 다른가 — 다르면 되돌리기 버튼이 켜진다.</summary>
         public bool IsExposureOverridden => Math.Abs(ExposureMs - ConfigExposureMs) > 0.005;
 
+        /// <summary>
+        /// [되돌리기] 버튼의 안내 — 설정값을 숫자로 같이 말한다.
+        ///
+        /// <para>XAML 의 <c>StringFormat</c> 으로는 번역할 수 없어 여기서 만든다 —
+        /// <c>StringFormat</c> 은 <c>DynamicResource</c> 를 받지 못해, 그 자리에 적어 두면
+        /// 언어를 바꿔도 한국어가 남는다.</para>
+        /// </summary>
+        public string ResetExposureTip =>
+            Common.Loc.T("Tip_Gv_ResetExposure", ConfigExposureMs.ToString("F2"));
+
         /// <summary>설정값(VisionConfig)으로 되돌린다.</summary>
         private void ResetExposure() => ExposureMs = ConfigExposureMs;
 
@@ -284,6 +294,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             ConfigExposureMs = Math.Clamp(cfg, MinExposureMs, MaxExposureMs);
             _exposureMs      = ConfigExposureMs;
+            OnPropertyChanged(nameof(ResetExposureTip));   // 안내에 이 숫자가 들어간다
         }
 
         // ── 처리 중 상태 ──────────────────────────────────────────────────────

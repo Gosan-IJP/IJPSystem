@@ -160,7 +160,7 @@
                     <StackPanel Orientation="Horizontal">
                         <!-- Live View 토글 -->
                         <Button Width="72" Height="26" Command="{Binding ToggleLiveViewCommand}"
-                                ToolTip="Live View 토글 (연속 캡쳐)">
+                                ToolTip="{DynamicResource Tip_Dw_Live}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                     <Setter Property="Background" Value="#0E7490"/>
@@ -176,7 +176,7 @@
 
                         <!-- 스트로브 조명 수동 토글 — 커미셔닝용 (발광 여부를 라이브 배경 밝기로 확인) -->
                         <Button Width="72" Height="26" Margin="8,0,0,0" Command="{Binding ToggleStrobeCommand}"
-                                ToolTip="스트로브 조명 ON/OFF (StrobeConfig 의 EnableRegister 설정 시 실동작)">
+                                ToolTip="{DynamicResource Tip_Dw_Strobe}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                     <Setter Property="Background" Value="#1E293B"/>
@@ -201,7 +201,7 @@
                     <Button HorizontalAlignment="Right" VerticalAlignment="Center"
                             Command="{Binding OpenImageCommand}"
                             Background="Transparent" BorderThickness="0"
-                            Cursor="Hand" ToolTip="저장된 이미지 파일 열기">
+                            Cursor="Hand" ToolTip="{DynamicResource Tip_OpenImageFile}">
                         <Border CornerRadius="6" Padding="10,5">
                             <Border.Style>
                                 <Style TargetType="Border">
@@ -221,7 +221,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IcoFolder}" Fill="#94A3B8" Width="14" Height="13"
                                       Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="이미지 열기" Foreground="#94A3B8"
+                                <TextBlock Text="{DynamicResource Btn_OpenImage}" Foreground="#94A3B8"
                                            FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
@@ -255,7 +255,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IcoDroplet}" Fill="#FCD34D" Width="13" Height="14"
                                       Stretch="Uniform" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="측정 중..." Foreground="#FCD34D"
+                                <TextBlock Text="{DynamicResource Msg_Measuring}" Foreground="#FCD34D"
                                            FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
@@ -274,7 +274,7 @@
                             <TextBlock Text="DROP WATCHER" Foreground="#1E3A5F"
                                        FontSize="13" FontWeight="Bold" FontFamily="Consolas"
                                        HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                            <TextBlock Text="MEASURE VELOCITY 또는 TIME INTERVAL MEASURE 를 누르세요"
+                            <TextBlock Text="{DynamicResource Msg_Dw_PressMeasure}"
                                        Foreground="#1E293B" FontSize="11"
                                        HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
@@ -285,37 +285,37 @@
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding ResultNozzles}" Style="{StaticResource DwMetricValue}"/>
-                                    <TextBlock Text="개" Style="{StaticResource DwMetricUnit}"/>
+                                    <TextBlock Text="{DynamicResource Unit_Count}" Style="{StaticResource DwMetricUnit}"/>
                                 </StackPanel>
-                                <TextBlock Text="검출 노즐" Style="{StaticResource DwMetricLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_DetectedNozzles}" Style="{StaticResource DwMetricLabel}"/>
                             </StackPanel>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding ResultDiameter}" Style="{StaticResource DwMetricValue}"/>
                                     <TextBlock Text="µm" Style="{StaticResource DwMetricUnit}"/>
                                 </StackPanel>
-                                <TextBlock Text="평균 직경" Style="{StaticResource DwMetricLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_AvgDiameter}" Style="{StaticResource DwMetricLabel}"/>
                             </StackPanel>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding ResultVolume}" Style="{StaticResource DwMetricValue}"/>
                                     <TextBlock Text="pL" Style="{StaticResource DwMetricUnit}"/>
                                 </StackPanel>
-                                <TextBlock Text="평균 부피" Style="{StaticResource DwMetricLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_AvgVolume}" Style="{StaticResource DwMetricLabel}"/>
                             </StackPanel>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding ResultVelocity}" Style="{StaticResource DwMetricValue}"/>
                                     <TextBlock Text="m/s" Style="{StaticResource DwMetricUnit}"/>
                                 </StackPanel>
-                                <TextBlock Text="평균 속도" Style="{StaticResource DwMetricLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_AvgVelocity}" Style="{StaticResource DwMetricLabel}"/>
                             </StackPanel>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding ResultSpread}" Style="{StaticResource DwMetricValue}"/>
                                     <TextBlock Text="m/s" Style="{StaticResource DwMetricUnit}"/>
                                 </StackPanel>
-                                <TextBlock Text="속도 편차" Style="{StaticResource DwMetricLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_VelocityStdDev}" Style="{StaticResource DwMetricLabel}"/>
                             </StackPanel>
                         </UniformGrid>
                     </Grid>
@@ -436,7 +436,7 @@
                                         <TextBlock DockPanel.Dock="Right" Text="us" Style="{StaticResource DwUnit}"/>
                                         <!-- 스트로브에서 되읽은 실제 지연. 모르면 "—" -->
                                         <TextBlock Text="{Binding AppliedDelayText}" Style="{StaticResource DwReadonlyBox}"
-                                                   ToolTip="스트로브에 실제로 걸려 있는 지연입니다. Measure Velocity 가 이 값으로 속도를 계산합니다. '—' 이면 아직 확인되지 않았습니다."/>
+                                                   ToolTip="{DynamicResource Tip_Dw_StrobeDelay}"/>
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
@@ -567,7 +567,7 @@
 
                             <!-- 노즐 피치(입력) -->
                             <StackPanel Grid.Row="0" Grid.Column="0">
-                                <TextBlock Text="Nozzle Pitch (실측 입력)" Style="{StaticResource DwFieldLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_NozzlePitch}" Style="{StaticResource DwFieldLabel}"/>
                                 <Border Background="#0F172A" CornerRadius="6" Height="32" BorderBrush="#334155" BorderThickness="1">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="um" Style="{StaticResource DwUnit}"/>
@@ -611,24 +611,24 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="가이드 간격" Style="{StaticResource DwFieldLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_GuidePitch}" Style="{StaticResource DwFieldLabel}"/>
                                 <Border Background="#0F172A" CornerRadius="6" Height="32" BorderBrush="#334155" BorderThickness="1">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="px" Style="{StaticResource DwUnit}"/>
                                         <TextBox Text="{Binding NozzlePitchPx, StringFormat={}{0:F1}, UpdateSourceTrigger=LostFocus}"
                                                  Style="{StaticResource DwTextBox}"
-                                                 ToolTip="측정창 간격[px]. 0 이면 마지막 측정에서 실측한 간격을 씁니다."/>
+                                                 ToolTip="{DynamicResource Tip_Dw_GuidePitch}"/>
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="1번 창 X" Style="{StaticResource DwFieldLabel}"/>
+                                <TextBlock Text="{DynamicResource Lbl_Dw_FirstWindowX}" Style="{StaticResource DwFieldLabel}"/>
                                 <Border Background="#0F172A" CornerRadius="6" Height="32" BorderBrush="#334155" BorderThickness="1">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="px" Style="{StaticResource DwUnit}"/>
                                         <TextBox Text="{Binding NozzleOriginXPx, StringFormat={}{0:F1}, UpdateSourceTrigger=LostFocus}"
                                                  Style="{StaticResource DwTextBox}"
-                                                 ToolTip="맨 왼쪽 측정창의 중심 X[px]."/>
+                                                 ToolTip="{DynamicResource Tip_Dw_FirstWindowX}"/>
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
@@ -644,7 +644,7 @@
                                 <ColumnDefinition Width="72"/>
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0" Text="ROI 이동" Style="{StaticResource DwFieldLabel}"
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lbl_Dw_RoiMove}" Style="{StaticResource DwFieldLabel}"
                                        VerticalAlignment="Center" Margin="0,0,10,0"/>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -657,19 +657,19 @@
                                     </Style>
                                 </StackPanel.Resources>
                                 <Button Style="{StaticResource NudgeBtn}" Command="{Binding NudgeGuideCommand}"
-                                        CommandParameter="L" ToolTip="ROI 를 왼쪽으로">
+                                        CommandParameter="L" ToolTip="{DynamicResource Tip_Dw_RoiLeft}">
                                     <TextBlock Text="←" Foreground="#EC4099" FontSize="15" FontWeight="Bold"/>
                                 </Button>
                                 <Button Style="{StaticResource NudgeBtn}" Command="{Binding NudgeGuideCommand}"
-                                        CommandParameter="R" ToolTip="ROI 를 오른쪽으로">
+                                        CommandParameter="R" ToolTip="{DynamicResource Tip_Dw_RoiRight}">
                                     <TextBlock Text="→" Foreground="#EC4099" FontSize="15" FontWeight="Bold"/>
                                 </Button>
                                 <Button Style="{StaticResource NudgeBtn}" Command="{Binding NudgeGuideCommand}"
-                                        CommandParameter="U" Margin="10,0,4,0" ToolTip="측정 구간을 위로">
+                                        CommandParameter="U" Margin="10,0,4,0" ToolTip="{DynamicResource Tip_Dw_RoiUp}">
                                     <TextBlock Text="↑" Foreground="#EC4099" FontSize="15" FontWeight="Bold"/>
                                 </Button>
                                 <Button Style="{StaticResource NudgeBtn}" Command="{Binding NudgeGuideCommand}"
-                                        CommandParameter="D" ToolTip="측정 구간을 아래로">
+                                        CommandParameter="D" ToolTip="{DynamicResource Tip_Dw_RoiDown}">
                                     <TextBlock Text="↓" Foreground="#EC4099" FontSize="15" FontWeight="Bold"/>
                                 </Button>
                             </StackPanel>
@@ -679,7 +679,7 @@
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="px" Style="{StaticResource DwUnit}"/>
                                     <TextBox Text="{Binding GuideStepPx, StringFormat={}{0:F0}, UpdateSourceTrigger=LostFocus}"
-                                             Style="{StaticResource DwTextBox}" ToolTip="한 번에 옮길 픽셀 수"/>
+                                             Style="{StaticResource DwTextBox}" ToolTip="{DynamicResource Tip_Dw_RoiStep}"/>
                                 </DockPanel>
                             </Border>
                         </Grid>
@@ -691,8 +691,8 @@
 
                         <Button Height="40" Margin="0,8,0,0" Command="{Binding AutoFitGridCommand}"
                                 Style="{StaticResource MutedActionButtonStyle}" Background="#1E3A8A"
-                                ToolTip="지금 화면의 액적에서 간격과 시작 위치를 읽어 가이드라인을 그 자리에 맞춥니다. 유지하려면 [교정값 저장]을 누르세요.">
-                            <TextBlock Text="격자 자동 맞춤" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                                ToolTip="{DynamicResource Tip_Dw_AutoFitGrid}">
+                            <TextBlock Text="{DynamicResource Btn_Dw_AutoFitGrid}" Foreground="White" FontSize="12" FontWeight="Bold"/>
                         </Button>
 
                         <!-- 교정 / 저장 버튼 -->
@@ -704,22 +704,22 @@
                             </Grid.ColumnDefinitions>
                             <Button Grid.Column="0" Height="40" Command="{Binding CalibrateScaleCommand}"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#1E3A8A"
-                                    ToolTip="현재 화면 이미지의 검출 액적 평균 피치로 µm/px 를 자동 산출">
-                                <TextBlock Text="µm/px 교정" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                                    ToolTip="{DynamicResource Tip_Dw_CalibUmPerPx}">
+                                <TextBlock Text="{DynamicResource Btn_Dw_CalibUmPerPx}" Foreground="White" FontSize="12" FontWeight="Bold"/>
                             </Button>
                             <Button Grid.Column="2" Height="40" Command="{Binding SaveCalibrationCommand}"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#334155"
-                                    ToolTip="현재 캘리브레이션을 DropWatcherConfig.json 에 저장">
-                                <TextBlock Text="교정값 저장" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                                    ToolTip="{DynamicResource Tip_Dw_SaveCalib}">
+                                <TextBlock Text="{DynamicResource Btn_Dw_SaveCalib}" Foreground="White" FontSize="12" FontWeight="Bold"/>
                             </Button>
                         </Grid>
 
                         <!-- 초점 기준 — 이후 측정의 초점 이탈 판정 기준이 된다. -->
                         <Button Height="40" Margin="0,8,0,0" Command="{Binding CaptureFocusReferenceCommand}"
                                 Style="{StaticResource MutedActionButtonStyle}" Background="#1E3A8A"
-                                ToolTip="초점이 맞은 상태에서 눌러 현재 이미지의 선명도를 기준으로 저장합니다. 이후 측정은 이 기준 대비 비율로 초점 이탈을 판정합니다.">
+                                ToolTip="{DynamicResource Tip_Dw_SaveFocusRef}">
                             <TextBlock Foreground="White" FontSize="12" FontWeight="Bold">
-                                <Run Text="초점 기준 저장"/>
+                                <Run Text="{DynamicResource Btn_Dw_SaveFocusRef}"/>
                                 <Run Text="{Binding ReferenceSharpness, StringFormat=' ({0:F0})', Mode=OneWay}"
                                      Foreground="#93C5FD"/>
                             </TextBlock>
@@ -753,7 +753,7 @@
                             <Ellipse Grid.Row="0" Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
                                      VerticalAlignment="Center"
                                      Fill="{Binding ChainLamp, Converter={StaticResource TriggerLampToBrushConverter}}"/>
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="체인"
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource Lbl_Dw_Chain}"
                                        Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center"/>
                             <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding ChainText}"
                                        Foreground="#E2E8F0" FontSize="11" FontFamily="Consolas"
@@ -763,9 +763,9 @@
                             <Ellipse Grid.Row="1" Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
                                      VerticalAlignment="Center"
                                      Fill="{Binding LightLamp, Converter={StaticResource TriggerLampToBrushConverter}}"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="조명"
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource Lbl_Light}"
                                        Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center"
-                                       ToolTip="iCore 컨트롤러에서 직접 읽은 운전 모드입니다. 켜라고 명령했는지가 아니라 실제로 켜져 있는지를 보여줍니다."/>
+                                       ToolTip="{DynamicResource Tip_Dw_LightState}"/>
                             <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding LightText}"
                                        Foreground="#E2E8F0" FontSize="11" FontFamily="Consolas"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -774,9 +774,9 @@
                             <Ellipse Grid.Row="2" Grid.Column="0" Width="9" Height="9" Margin="0,0,8,0"
                                      VerticalAlignment="Center"
                                      Fill="{Binding FrameLamp, Converter={StaticResource TriggerLampToBrushConverter}}"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="프레임"
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource Lbl_Dw_Frames}"
                                        Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center"
-                                       ToolTip="라이브 뷰나 측정이 돌고 있을 때만 셀 수 있습니다. 둘 다 꺼져 있으면 프레임이 안 오는 것이 정상이라 회색입니다."/>
+                                       ToolTip="{DynamicResource Tip_Dw_Frames}"/>
                             <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding FrameText}"
                                        Foreground="#E2E8F0" FontSize="11" FontFamily="Consolas"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -836,19 +836,19 @@
                                 Background="#450A0A" BorderBrush="#B91C1C" BorderThickness="1"
                                 ToolTip="{Binding HeadFallbackReason}">
                             <StackPanel>
-                                <TextBlock Text="⚠  헤드 = 가상 (Meteor 준비 실패)" Foreground="#FCA5A5"
+                                <TextBlock Text="{DynamicResource Warn_Dw_HeadVirtual}" Foreground="#FCA5A5"
                                            FontSize="11" FontWeight="Bold"/>
                                 <TextBlock Text="{Binding HeadFallbackReason}" Foreground="#94A3B8"
                                            FontSize="9.5" FontFamily="Consolas"
                                            TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                <TextBlock Text="토출 명령은 받지만 잉크는 나오지 않습니다." Foreground="#F87171"
+                                <TextBlock Text="{DynamicResource Warn_Dw_HeadVirtualSub}" Foreground="#F87171"
                                            FontSize="10" Margin="0,4,0,0"/>
                             </StackPanel>
                         </Border>
 
                         <!-- Spit DW — 선택 노즐을 Frequency 로 연속 토출(토글). 측정의 전제 조건. -->
                         <Button Height="46" Margin="0,0,0,8" Command="{Binding ToggleSpitCommand}"
-                                ToolTip="Nozzle Select 로 지정한 노즐을 Frequency 로 연속 토출합니다. Duration 이 설정돼 있으면 그 시간 뒤 자동 정지합니다.">
+                                ToolTip="{DynamicResource Tip_Dw_Spit}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                     <Setter Property="Background" Value="#7C2D12"/>
@@ -864,7 +864,7 @@
                         </Button>
                         <Button Height="46" Margin="0,0,0,8" Command="{Binding AbortCommand}"
                                 Style="{StaticResource MutedActionButtonStyle}" Background="#3B4A63"
-                                ToolTip="진행 중인 측정·라이브·토출을 모두 중단합니다. 소프트웨어 중단이며 비상정지가 아닙니다.">
+                                ToolTip="{DynamicResource Tip_Dw_Stop}">
                             <TextBlock Text="Abort" Foreground="White" FontSize="13" FontWeight="Bold"/>
                         </Button>
                         <Button Height="46" Margin="0,0,0,8" Command="{Binding MeasureVelocityCommand}"
@@ -879,8 +879,8 @@
                              모터 화면으로 나갔다 오면 보던 것을 놓친다. 이 화면을 나가면 같이 닫힌다. -->
                         <Button Height="46" Click="MotorJog_Click"
                                 Style="{StaticResource MutedActionButtonStyle}" Background="#334155"
-                                ToolTip="조그 창을 띄웁니다. 드랍와처 화면을 보면서 축을 움직일 수 있습니다.">
-                            <TextBlock Text="모터 조그" Foreground="White" FontSize="13" FontWeight="Bold"/>
+                                ToolTip="{DynamicResource Tip_Dw_MotorJog}">
+                            <TextBlock Text="{DynamicResource Btn_Dw_MotorJog}" Foreground="White" FontSize="13" FontWeight="Bold"/>
                         </Button>
                     </StackPanel>
                 </Border>

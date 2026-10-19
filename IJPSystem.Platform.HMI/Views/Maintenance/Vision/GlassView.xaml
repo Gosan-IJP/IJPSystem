@@ -90,7 +90,7 @@
                                  나눠 두면 지금 켜져 있는지 화면에서 알 수 없다. -->
                             <Button Margin="0,0,10,0" Width="92" Height="34"
                                     Command="{Binding ToggleLightCommand}"
-                                    ToolTip="글라스뷰 조명 켜기/끄기">
+                                    ToolTip="{DynamicResource Tip_Gv_Light}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                         <Setter Property="Background" Value="#1E293B"/>
@@ -103,7 +103,7 @@
                                 </Button.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="💡" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="조명" Foreground="White" FontSize="12"
+                                    <TextBlock Text="{DynamicResource Lbl_Light}" Foreground="White" FontSize="12"
                                                FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
@@ -114,7 +114,7 @@
                                    이번 실행에만 살고 저장되지 않는다. ↺ 로 설정값 복귀. -->
                             <Border Height="34" Margin="0,0,10,0" Padding="9,0" CornerRadius="6"
                                     Background="#0D1520" BorderBrush="#334155" BorderThickness="1"
-                                    ToolTip="카메라 노출[ms]. 밝게 하려면 올리고, 라이브가 끊기면 내리세요.&#x0a;이번 실행에만 적용됩니다 — 굳히려면 VisionConfig 의 DefaultExposureMs 를 고치세요.">
+                                    ToolTip="{DynamicResource Tip_Gv_Exposure}">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="EXP" Foreground="#64748B" FontSize="10"
                                                FontWeight="Bold" FontFamily="Consolas"
@@ -136,16 +136,16 @@
                                             Background="#1E293B" Foreground="#FBBF24"
                                             BorderBrush="#334155" BorderThickness="1"
                                             FontSize="12" Cursor="Hand"
-                                            ToolTip="{Binding ConfigExposureMs, StringFormat=설정값 {0:F2}ms 로 되돌리기}"/>
+                                            ToolTip="{Binding ResetExposureTip}"/>
                                 </StackPanel>
                             </Border>
 
                             <Button Margin="0,0,8,0" Width="76" Height="34"
-                                    Command="{Binding CaptureCommand}" Content="캡쳐"
+                                    Command="{Binding CaptureCommand}" Content="{DynamicResource Btn_Capture}"
                                     Style="{StaticResource MutedActionButtonStyle}"
                                     Background="#1E3A5F" Foreground="White"
                                     FontSize="12" FontWeight="Bold"
-                                    ToolTip="한 장 캡쳐"/>
+                                    ToolTip="{DynamicResource Tip_CaptureOne}"/>
 
                             <!-- 라이브는 상태가 곧 동작이라 토글 하나로 둔다 -->
                             <Button Margin="0,0,12,0" Width="76" Height="34"
@@ -168,7 +168,7 @@
                             <!-- 크로스라인 표시/숨김 — 켜져 있으면 색으로 상태를 알 수 있게 한다
                                  (패턴인쇄 화면의 Toggle Cross line 과 같은 규약). -->
                             <Button Command="{Binding ToggleCrossLineCommand}"
-                                    Content="✛ Cross" ToolTip="크로스라인 표시/숨김 (드래그로 이동)">
+                                    Content="✛ Cross" ToolTip="{DynamicResource Tip_Gv_CrossLine}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource GlassToolBtn}">
                                         <Style.Triggers>
@@ -183,13 +183,13 @@
                             <Button Style="{StaticResource GlassToolBtn}" Margin="0,0,12,0"
                                     Command="{Binding CenterCrossCommand}"
                                     IsEnabled="{Binding CrossLineVisible}"
-                                    Content="⊹ Center" ToolTip="크로스라인 중앙 정렬"/>
+                                    Content="⊹ Center" ToolTip="{DynamicResource Tip_Gv_CrossLineCenter}"/>
 
                             <!-- 이미지 열기 버튼 -->
                             <Button VerticalAlignment="Center"
                                     Command="{Binding OpenImageCommand}"
                                     Background="Transparent" BorderThickness="0"
-                                    Cursor="Hand" ToolTip="저장된 이미지 파일 열기">
+                                    Cursor="Hand" ToolTip="{DynamicResource Tip_OpenImageFile}">
                                 <Border CornerRadius="6" Padding="10,5">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -204,7 +204,7 @@
                                     </Border.Style>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="📂" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="이미지 열기" Foreground="#94A3B8"
+                                        <TextBlock Text="{DynamicResource Btn_OpenImage}" Foreground="#94A3B8"
                                                    FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
@@ -246,7 +246,7 @@
                                 <TextBlock Text="VIRTUAL MODE" Foreground="#1E3A5F"
                                            FontSize="13" FontWeight="Bold" FontFamily="Consolas"
                                            HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                <TextBlock Text="라이브 또는 캡쳐 버튼을 누르세요" Foreground="#1E293B"
+                                <TextBlock Text="{DynamicResource Msg_Gv_NoFrame}" Foreground="#1E293B"
                                            FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                             </StackPanel>
                         </Grid>
@@ -568,8 +568,8 @@
                                  무늬는 멀쩡한데 목표가 옛 자리라 "너무 많이 벗어났습니다"로
                                  서는 경우가 있다 — 그때 ROI 를 다시 그리지 않아도 되게. -->
                             <Button Command="{Binding SetReferenceHereCommand}"
-                                    Content="현재 위치를 기준으로" Height="34" Margin="0,0,0,12"
-                                    ToolTip="지금 마크가 잡히는 자리를 이 패턴의 기준으로 다시 잡습니다(무늬는 그대로)."
+                                    Content="{DynamicResource Btn_Gv_ReanchorHere}" Height="34" Margin="0,0,0,12"
+                                    ToolTip="{DynamicResource Tip_Gv_ReanchorHere}"
                                     IsEnabled="{Binding DataContext.AutoAlignEnabled,
                                                 RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     Style="{StaticResource MutedActionButtonStyle}"
@@ -614,7 +614,7 @@
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding OffsetText}"
                                            Foreground="#60A5FA" FontSize="12" FontFamily="Consolas"
                                            FontWeight="Bold"
-                                           ToolTip="등록할 때 있던 자리 기준. 교정(µm/px)이 서면 이 값이 mm 로 바뀝니다."/>
+                                           ToolTip="{DynamicResource Tip_Gv_RegisteredPos}"/>
                             </Grid>
 
                             <!-- 합격 점수 — 보여 주기만 한다. 값의 주인은 레시피(글라스 정보 → 정렬 합격 점수)다.
@@ -633,7 +633,7 @@
                                     <TextBlock Text="{Binding MinScore, StringFormat={}{0:F2}}"
                                                Foreground="#94A3B8" FontSize="12" FontFamily="Consolas"
                                                TextAlignment="Right"
-                                               ToolTip="레시피 값입니다. 바꾸려면 레시피 화면 → 글라스 정보 → 정렬 합격 점수."/>
+                                               ToolTip="{DynamicResource Tip_Gv_MinScoreFromRecipe}"/>
                                 </Border>
                                 <TextBlock Grid.Column="2" Text="from recipe" Foreground="#475569"
                                            FontSize="10" VerticalAlignment="Center" Margin="8,0,0,0"/>
@@ -661,13 +661,13 @@
                                         Style="{StaticResource MutedActionButtonStyle}"
                                         Background="#1E3A5F" Foreground="White"
                                         FontSize="11" FontWeight="Bold"
-                                        ToolTip="마크1 자리에서 X·Y 를 300µm 씩 밀어 보고 µm/px · 카메라 기울기를 잽니다(약 10초)."/>
+                                        ToolTip="{DynamicResource Tip_Gv_CalibScale}"/>
                                 <Button Command="{Binding CalibrateTCommand}"
                                         Content="Calibrate T" Height="34"
                                         Style="{StaticResource MutedActionButtonStyle}"
                                         Background="#1E293B" Foreground="#CBD5E1"
                                         FontSize="11" FontWeight="Bold"
-                                        ToolTip="마크 두 개로 각을 재고 T 를 0.05° 돌려 다시 잽니다 — +T 방향과 눈금비를 확인합니다(약 1분). 배율 교정이 먼저입니다."/>
+                                        ToolTip="{DynamicResource Tip_Gv_CalibTheta}"/>
                             </StackPanel>
 
                         </StackPanel>
@@ -689,7 +689,7 @@
                                     BorderBrush="#57534E" BorderThickness="1"
                                     Visibility="{Binding AutoAlignDisabled, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Foreground="#FBBF24" FontSize="10" TextWrapping="Wrap"
-                                           Text="적용된 레시피가 자동 정렬을 [미사용]으로 두었습니다 — 패턴 등록·찾기를 포함해 정렬 기능이 모두 잠깁니다. 레시피 화면 → 기본 설정에서 [사용]으로 바꾼 뒤 APPLY 하세요."/>
+                                           Text="{DynamicResource Msg_Gv_AlignDisabled}"/>
                             </Border>
 
                             <Grid>
@@ -704,7 +704,7 @@
                                         Style="{StaticResource MutedActionButtonStyle}"
                                         Background="#1E3A5F" Foreground="White"
                                         FontSize="12" FontWeight="Bold"
-                                        ToolTip="마크1 찾기 → 마크2 찾기 → T 보정 → X·Y 보정 → 검증을 한 번에 수행합니다."/>
+                                        ToolTip="{DynamicResource Tip_Gv_AutoAlign}"/>
 
                                 <!-- 스테이지가 도는 동안 세울 자리가 있어야 한다. -->
                                 <Button Grid.Column="2" Command="{Binding StopAutoAlignCommand}"
@@ -751,7 +751,7 @@
                                         Style="{StaticResource MutedActionButtonStyle}"
                                         Background="#1E293B" Foreground="#CBD5E1"
                                         FontSize="11" FontWeight="Bold"
-                                        ToolTip="레시피의 GLASS ALIGN 티칭 자리로 이동한 뒤 마크1 을 재서 기준으로 잡습니다."/>
+                                        ToolTip="{DynamicResource Tip_Gv_GotoMark1}"/>
 
                                 <!-- 마크2 는 마크1 에서 피듀셜 간격만큼 -Y 쪽이다(X 는 그대로). -->
                                 <Button Grid.Column="2" Command="{Binding MoveMark2Command}"
@@ -759,7 +759,7 @@
                                         Style="{StaticResource MutedActionButtonStyle}"
                                         Background="#1E293B" Foreground="#CBD5E1"
                                         FontSize="11" FontWeight="Bold"
-                                        ToolTip="지금 자리에서 피듀셜 간격만큼 -Y 로만 이동한 뒤, 마크1 과 견줘 정렬 여부를 알려 줍니다."/>
+                                        ToolTip="{DynamicResource Tip_Gv_GotoMark2}"/>
 
                                 <!-- 마크 자리에서 빠져나오는 길. 헤드가 글라스 가까이 있을 수 있어 Z 를 먼저 올린다. -->
                                 <Button Grid.Row="1" Grid.Column="2" Command="{Binding MoveReadyCommand}"
@@ -767,7 +767,7 @@
                                         Style="{StaticResource MutedActionButtonStyle}"
                                         Background="#1E293B" Foreground="#CBD5E1"
                                         FontSize="11" FontWeight="Bold"
-                                        ToolTip="레시피의 READY 티칭 자리로 이동합니다. Z 가 먼저 이동을 마친 뒤 나머지 축이 움직입니다."/>
+                                        ToolTip="{DynamicResource Tip_Gv_GotoReady}"/>
                             </Grid>
 
                             <!-- 조그로 마크를 시야 한가운데 맞춰 놓고 그 자리를 그대로 굳히는 자리.
@@ -779,7 +779,7 @@
                                     Style="{StaticResource MutedActionButtonStyle}"
                                     Background="#1E3A5F" Foreground="White"
                                     FontSize="11" FontWeight="Bold"
-                                    ToolTip="지금 축 위치를 적용된 레시피의 GLASS ALIGN 티칭 자리에 덮어씁니다(포인트에 이미 있는 축만)."/>
+                                    ToolTip="{DynamicResource Tip_Gv_TeachHere}"/>
                         </StackPanel>
                     </Border>
                     </StackPanel>
