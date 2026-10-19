@@ -524,7 +524,48 @@ namespace IJPSystem.Platform.HMI.Print
             if (string.IsNullOrEmpty(baseName)) baseName = "Pattern";
 
             var (bmp, pos, parp) = PrintDataSet.Save(folder, baseName, pattern, para, dropLevels);
+            SaveSwathBitmaps(folder, baseName, para, dropLevels);
             return new SavedPrintData(folder, bmp, pos, parp, pattern.Steps, pattern.Nozzles);
+        }
+
+        /// <summary>
+        /// 스와스(·패스)마다 그림을 한 장씩 더 내보낸다.
+        ///
+        /// <para>★<b>인쇄는 원래부터 전부 나간다</b> — <c>pattern.s1.bin</c>·<c>s2.bin</c> 을
+        /// 모두 읽어 버퍼를 스와스 수만큼 올린다. 모자랐던 것은 <b>눈으로 보는 그림</b>이다.
+        /// 지금껏 <c>{이름}.bmp</c> 한 장(첫 폭)뿐이라, 2폭짜리를 열면 절반만 보여
+        /// "덜 만들어졌다" 로 읽혔다.</para>
+        ///
+        /// <para>그리고 그림이 실제 인쇄 소스가 되는 길이 하나 있다 — <c>pattern.bin</c> 이 없는
+        /// 옛 폴더다(<c>PrintJob.LoadFolder</c> 의 비트맵 갈래). 그쪽으로 들어가면 첫 폭만
+        /// 찍히고, 덜 찍힌 것은 눈에 띄지 않는다.</para>
+        ///
+        /// <para>이름은 패턴 파일과 같은 규약을 쓴다(<c>pattern.s1.p1.bin</c> ↔
+        /// <c>{이름}.s1.p1.bmp</c>). <c>{이름}.bmp</c> 는 첫 장 그대로 남긴다 — 옛 폴더를 읽는
+        /// 쪽이 그 이름을 찾기 때문이다.</para>
+        /// </summary>
+        private void SaveSwathBitmaps(string folder, string baseName,
+                                      PrintDataSet.PrintPara para, int dropLevels)
+        {
+            var images = LastPasses;
+            if (images == null || images.Count <= 1) return;
+
+            int swaths = Math.Max(1, LastPrintInfo?.SwathCount ?? 1);
+            // 장 수가 스와스로 나누어떨어지지 않으면 어느 장이 어느 폭인지 알 수 없다 —
+            // 그때는 이름을 붙이지 않는다(틀린 이름이 붙은 그림이 없는 것보다 나쁘다).
+            if (images.Count % swaths != 0) return;
+            int passes = images.Count / swaths;
+
+            for (int s = 0; s < swaths; s++)
+                for (int p = 0; p < passes; p++)
+                {
+                    string name = passes <= 1
+                        ? $"{baseName}.s{s + 1}.bmp"
+                        : $"{baseName}.s{s + 1}.p{p + 1}.bmp";
+                    PrintDataSet.WritePatternBmp(Path.Combine(folder, name),
+                                                 images[s * passes + p], dropLevels,
+                                                 para.DpiX, para.DpiY);
+                }
         }
 
         // 미리보기는 저장 파일 그대로다 — 흰 바탕(비인쇄) + 검은 잉크(인쇄).

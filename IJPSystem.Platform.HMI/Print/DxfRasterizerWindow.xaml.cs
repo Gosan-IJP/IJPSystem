@@ -253,9 +253,17 @@ namespace IJPSystem.Platform.HMI.Print
             var vm = DataContext as DxfRasterizerViewModel;
             var pattern = vm?.LastPattern;
 
+            // 폭이 여럿이면 전부 넘겨 준다 — 첫 폭만 띄우면 절반짜리를 보며 "덜 만들어졌다" 고
+            // 읽게 된다. 목록이 비어 있는 옛 경로를 대비해 한 장짜리로 떨어진다.
+            int imageCount = vm?.LastImages.Count ?? 0;
+
             var win = pattern != null
-                ? new PatternPreviewWindow(pattern, vm!.LastLayout, vm.LastIgnoredNozzles,
-                                           $"변환 결과 — {System.IO.Path.GetFileName(vm.BmpPath)}")
+                ? (imageCount > 1
+                    ? new PatternPreviewWindow(vm!.LastImages, vm.LastSwathCount, vm.LastLayout,
+                                               vm.LastIgnoredNozzles,
+                                               $"변환 결과 — {System.IO.Path.GetFileName(vm.BmpPath)}")
+                    : new PatternPreviewWindow(pattern, vm!.LastLayout, vm.LastIgnoredNozzles,
+                                               $"변환 결과 — {System.IO.Path.GetFileName(vm.BmpPath)}"))
                 : new PatternPreviewWindow(vm?.BmpPath,
                                            NozzleControlGlobal.Instance.UsingNozzle.UsingNozzles);
 

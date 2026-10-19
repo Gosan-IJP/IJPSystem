@@ -236,6 +236,14 @@ namespace IJPSystem.Platform.HMI.Print
         public INozzleLayout? LastLayout  => (_rip as DxfRasterizer)?.LastLayout;
         public IReadOnlyList<int> LastIgnoredNozzles =>
             (_rip as DxfRasterizer)?.LastIgnoredNozzles ?? Array.Empty<int>();
+
+        /// <summary>변환이 내놓은 그림 전부 — 스와스 우선 [s0p0, s0p1, s1p0, …].</summary>
+        public IReadOnlyList<PrintPattern> LastImages =>
+            (_rip as DxfRasterizer)?.LastPasses ?? Array.Empty<PrintPattern>();
+
+        /// <summary>그 그림들이 몇 폭인가. 미리보기가 "2/3 폭" 을 말하는 데 쓴다.</summary>
+        public int LastSwathCount =>
+            Math.Max(1, (_rip as DxfRasterizer)?.LastPrintInfo?.SwathCount ?? 1);
         // ---- 커맨드 ----
         public ICommand LoadDxfCommand { get; }
         public ICommand IntervalChangeCommand { get; }

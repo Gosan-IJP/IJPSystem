@@ -45,9 +45,35 @@ namespace IJPSystem.Platform.HMI.Print
         /// </summary>
         public PatternPreviewWindow(PrintPattern pattern, INozzleLayout? layout,
                                     IReadOnlyList<int>? ignored, string sourceLabel)
+            : this(new[] { pattern }, 1, layout, ignored, sourceLabel) { }
+
+        /// <summary>
+        /// 변환 결과를 <b>폭·패스 전부</b> 받아 넘겨 볼 수 있게 띄운다.
+        ///
+        /// <para>도면이 헤드보다 넓으면 그림이 여러 장이다. 한 장만 띄우면 절반짜리를 보며
+        /// "덜 만들어졌다" 고 읽게 된다 — 실제로는 인쇄가 전부 나가는데도 그렇다.</para>
+        /// </summary>
+        /// <param name="images">스와스 우선 순서 — [s0p0, s0p1, s1p0, …]. 생성 때와 같은 순서여야 한다.</param>
+        /// <param name="swathCount">폭 수. 패스 수는 <c>images.Count / swathCount</c> 로 나온다.</param>
+        public PatternPreviewWindow(IReadOnlyList<PrintPattern> images, int swathCount,
+                                    INozzleLayout? layout, IReadOnlyList<int>? ignored,
+                                    string sourceLabel)
         {
             InitializeComponent();
             _usedNozzles = Array.Empty<int>();
+
+            if (images == null || images.Count == 0)
+                throw new ArgumentException("보여 줄 패턴이 없습니다.", nameof(images));
+
+            _images  = images;
+            _layout  = layout;
+            _ignored = ignored ?? Array.Empty<int>();
+            _swaths  = Math.Max(1, swathCount);
+            // 장 수가 폭으로 나누어떨어지지 않으면 어느 장이 어느 폭인지 알 수 없다 —
+            // 그때는 폭을 주장하지 않고 "N 장 중 i 번째" 로만 말한다.
+            _passes  = _images.Count % _swaths == 0 ? _images.Count / _swaths : 0;
+
+            var pattern = images[0];
 
             // 입력칸을 실제로 쓰인 값으로 맞춰 둔다 — 여기서 다시 만들어도 같은 결과가 나오도록.
             //
@@ -71,17 +97,85 @@ namespace IJPSystem.Platform.HMI.Print
             ScanStepBox.Text = pattern.ScanStepUm.ToString("0.###", CultureInfo.InvariantCulture);
 
             SourceText.Text = sourceLabel;
-            ShowPattern(pattern, layout, ignored ?? Array.Empty<int>());
+            ShowImage(0);
+        }
+
+        // ── 스와스 넘기기 ────────────────────────────────────────────────
+        private readonly IReadOnlyList<PrintPattern> _images = Array.Empty<PrintPattern>();
+        private readonly INozzleLayout? _layout;
+        private readonly IReadOnlyList<int> _ignored = Array.Empty<int>();
+        private int _swaths = 1;
+        private int _passes = 1;
+        private int _imageIndex;
+
+        private void ShowImage(int index)
+        {
+            if (_images.Count == 0) return;
+            _imageIndex = Math.Clamp(index, 0, _images.Count - 1);
+
+            ShowPattern(_images[_imageIndex], _layout, _ignored);
+
+            // 한 장뿐이면 넘길 것이 없다 — 카드를 아예 띄우지 않는다.
+            SwathCard.Visibility = _images.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (_images.Count <= 1) return;
+
+            SwathText.Text = _passes > 0
+                ? (_passes == 1
+                    ? $"{_imageIndex / _passes + 1} / {_swaths} 폭"
+                    : $"{_imageIndex / _passes + 1} / {_swaths} 폭  ·  " +
+                      $"{_imageIndex % _passes + 1} / {_passes} 패스")
+                : $"{_imageIndex + 1} / {_images.Count} 장";
+
+            SwathHint.Text = _passes > 1
+                ? "도면이 헤드보다 넓어 여러 폭으로 나눠 찍고, 폭 안에서 다시 인터레이스 패스를 돕니다."
+                : "도면이 헤드보다 넓어 여러 폭으로 나눠 찍습니다. 폭마다 그림이 따로입니다.";
+
+            PrevSwathBtn.IsEnabled = _imageIndex > 0;
+            NextSwathBtn.IsEnabled = _imageIndex < _images.Count - 1;
+        }
+
+        private void PrevSwath_Click(object sender, RoutedEventArgs e) => ShowImage(_imageIndex - 1);
+        private void NextSwath_Click(object sender, RoutedEventArgs e) => ShowImage(_imageIndex + 1);
+
+        /// <summary>
+        /// 직전에 이미지를 꺼낸 폴더. 창을 닫아도 남게 <b>static</b> 이다.
+        ///
+        /// <para>창마다 들고 있으면 미리보기를 닫는 순간 잊어버려, 같은 하위 폴더를 다시 열 때
+        /// 매번 들어가야 한다. 앱을 다시 띄우면 비므로 그때는 IMG_TEMP 로 돌아온다.</para>
+        /// </summary>
+        private static string? _lastImageDir;
+
+        /// <summary>
+        /// 대화상자를 어디서 열 것인가.
+        ///
+        /// <para><b>처음에는 IMG_TEMP 를 연다.</b> 안 정해 두면 윈도우가 자기 기억대로
+        /// 마지막에 쓴 하위 폴더(261019_111107 같은 것)를 여는데, 거기에는 그 한 판의 파일만
+        /// 있어서 <b>다른 판을 고르려면 매번 한 단계 올라와야</b> 했다. 목록을 보려면 뿌리에서
+        /// 시작하는 것이 맞다.</para>
+        ///
+        /// <para>다만 하위 폴더에서 한 번 꺼냈으면 그다음부터는 거기서 연다 — 같은 판의 이미지를
+        /// 연달아 보는 일이 흔하다. 폴더가 지워졌으면 뿌리로 돌아온다.</para>
+        /// </summary>
+        private static string ImageDialogStartDir()
+        {
+            if (_lastImageDir is { Length: > 0 } last && Directory.Exists(last)) return last;
+
+            string root = DxfRasterizer.PatternRoot;
+            return Directory.Exists(root) ? root : "";
         }
 
         private void OpenImage_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog
             {
-                Title  = "인쇄 이미지 선택",
-                Filter = "이미지 파일|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff|모든 파일|*.*",
+                Title            = "인쇄 이미지 선택",
+                Filter           = "이미지 파일|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff|모든 파일|*.*",
+                InitialDirectory = ImageDialogStartDir(),
             };
-            if (dlg.ShowDialog() == true) LoadImage(dlg.FileName);
+            if (dlg.ShowDialog() != true) return;
+
+            _lastImageDir = Path.GetDirectoryName(dlg.FileName);
+            LoadImage(dlg.FileName);
         }
 
         /// <summary>

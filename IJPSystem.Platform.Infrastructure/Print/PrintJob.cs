@@ -145,9 +145,18 @@ namespace IJPSystem.Platform.Infrastructure.Print
             double[] xs = PrintDataSet.ReadNozzlePos(posPath);
             var para    = PrintDataSet.ReadPrintPara(paraPath);
 
+            // ★스와스별 그림(.s1.bmp / .s1.p1.bmp)은 후보에서 뺀다.
+            //
+            //   이 자리에서 고른 한 장은 아래 비트맵 갈래에서 <b>실제 인쇄 소스</b>가 된다
+            //   (pattern.bin 이 없는 옛 폴더). 저장이 폭마다 그림을 한 장씩 더 내보내게 된
+            //   뒤로는, 정렬 순서가 조금만 달라져도 둘째 폭이 뽑혀 엉뚱한 자리를 찍을 수 있다.
+            //   대표 그림은 언제나 {폴더이름}.bmp 하나다.
             string? bmp = bmpFileName != null
                 ? Path.Combine(folder, bmpFileName)
-                : Directory.EnumerateFiles(folder, "*.bmp").OrderBy(f => f).FirstOrDefault();
+                : Directory.EnumerateFiles(folder, "*.bmp")
+                           .Where(f => !IsSwathBitmap(f))
+                           .OrderBy(f => f, StringComparer.Ordinal)
+                           .FirstOrDefault();
 
             PrintPattern pattern;
             PatternSource source;
@@ -268,6 +277,19 @@ namespace IJPSystem.Platform.Infrastructure.Print
         public static string? FindLatest(string root) => FindRecent(root, 1).FirstOrDefault()?.Folder;
 
         /// <summary>비트뎁스 → 방울 단계 수. 1비트면 2단계, 8비트면 저장한 단계를 모르므로 256 으로 본다.</summary>
+        /// <summary>
+        /// 스와스(·패스)별로 따로 내보낸 그림인가 — <c>…s1.bmp</c> · <c>…s1.p2.bmp</c>.
+        /// 대표 그림(<c>{폴더이름}.bmp</c>)과 가르는 데 쓴다.
+        ///
+        /// <para>비트맵 갈래에서 고른 한 장이 <b>실제 인쇄 소스</b>가 되므로, 여기서 잘못
+        /// 통과시키면 둘째 폭을 첫 폭 자리에 찍는다 — 덜 찍히는 것보다 나쁘다.
+        /// 그래서 밖에서 시험할 수 있게 열어 둔다.</para>
+        /// </summary>
+        public static bool IsSwathBitmap(string path) =>
+            System.Text.RegularExpressions.Regex.IsMatch(
+                Path.GetFileName(path), @"\.s\d+(\.p\d+)?\.bmp$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         private static int LevelsOf(int bitsPerPixel) => bitsPerPixel <= 1 ? 2 : 256;
 
         /// <summary>POS.dat 의 X 로 컬럼을 만든다. 개수가 어긋나면 짧은 쪽에 맞춘다.</summary>

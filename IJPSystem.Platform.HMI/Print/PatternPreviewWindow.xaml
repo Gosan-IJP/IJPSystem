@@ -130,6 +130,32 @@
                     </StackPanel>
                 </Border>
 
+                <!-- ── 스와스 넘기기 ────────────────────────────────────────
+                     폭이 둘 이상일 때만 뜬다. 한 폭짜리에 "1/1" 과 멈춘 화살표를 띄우면
+                     없는 기능을 찾게 만든다. -->
+                <Border x:Name="SwathCard" Style="{StaticResource Card}" Margin="0,0,0,10"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="스와스"/>
+                        <TextBlock x:Name="SwathText" Text="1 / 1" Foreground="#CBD5E1" FontSize="12"
+                                   FontFamily="Consolas" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="SwathHint" Foreground="#94A3B8" FontSize="10"
+                                   TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="도면이 헤드보다 넓어 여러 폭으로 나눠 찍습니다. 폭마다 그림이 따로입니다."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="PrevSwathBtn" Grid.Column="0" Style="{StaticResource Act}"
+                                    Content="◀ 이전" Click="PrevSwath_Click"/>
+                            <Button x:Name="NextSwathBtn" Grid.Column="2" Style="{StaticResource Act}"
+                                    Content="다음 ▶" Click="NextSwath_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
                 <!-- 노즐 배열 -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,10">
                     <StackPanel>
