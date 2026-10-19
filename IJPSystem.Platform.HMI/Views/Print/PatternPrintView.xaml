@@ -1003,21 +1003,37 @@
                                  여기서다 — 이걸 눌러야 READY 가 되고, Print 는 이미 올라간
                                  데이터를 쏠 뿐 파일을 다시 읽지 않는다.
                                  ※ 엔진 메모리는 PC 쪽이다. PCC 하드웨어로는 인쇄 명령 때 나간다. -->
-                            <Button Style="{StaticResource ActionBtn}" Height="32" Margin="0,0,0,5"
-                                    Background="#1D4ED8" BorderBrush="#3B82F6"
+                            <!-- 고르는 것과 올리는 것은 다른 일이다 — 목록은 고르기만 하고,
+                                 엔진 메모리로 올리는 건 이 버튼이다. 고른 것이 아직 안 올라갔으면
+                                 (IsPrintDataStale) 주황으로 바뀌어 "눌러야 한다" 고 말한다. -->
+                            <Button Height="32" Margin="0,0,0,5"
                                     Content="Load Print data"
                                     Command="{Binding LoadPrintDataCommand}"
-                                    ToolTip="아래 목록에서 고른 것을 엔진 메모리로 올립니다(고른 것이 없으면 가장 최근 것). 같은 것을 다시 올릴 때도 이 버튼을 씁니다."/>
+                                    ToolTip="아래 목록에서 고른 것을 엔진 메모리로 올립니다(고른 것이 없으면 가장 최근 것). 같은 것을 다시 올릴 때도 이 버튼을 씁니다.">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ActionBtn}">
+                                        <Setter Property="Background"  Value="#1D4ED8"/>
+                                        <Setter Property="BorderBrush" Value="#3B82F6"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPrintDataStale}" Value="True">
+                                                <Setter Property="Background"  Value="#C2410C"/>
+                                                <Setter Property="BorderBrush" Value="#FB923C"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
 
-                            <!-- 옛 저장물 — 최근 5개. 버튼은 항상 최신을 올리므로,
-                                 다른 것을 찍으려면 여기서 고른다. -->
+                            <!-- 옛 저장물 — 최근 5개. 고르기만 한다(적재는 위 버튼).
+                                 ※ 인쇄 중에는 잠근다 — 쏘는 중에 무엇을 찍는지가 흔들리면 안 된다. -->
                             <ComboBox Height="26" Margin="0,0,0,5"
                                       Background="#0D1520" Foreground="Black" BorderBrush="#334155"
                                       VerticalContentAlignment="Center" FontSize="11"
                                       ItemsSource="{Binding RecentPrintData}"
                                       DisplayMemberPath="Label"
+                                      IsEnabled="{Binding CanPickPrintData}"
                                       SelectedItem="{Binding SelectedPrintData, Mode=TwoWay}"
-                                      ToolTip="최근 저장된 인쇄 데이터 — 고르면 그것을 올립니다"/>
+                                      ToolTip="최근 저장된 인쇄 데이터 — 고른 뒤 [Load Print data] 를 눌러야 올라갑니다"/>
 
                             <Border Padding="8,6" Margin="0,0,0,5" CornerRadius="6"
                                     Background="#0D1520" BorderBrush="#334155" BorderThickness="1">
@@ -1026,6 +1042,23 @@
                                                FontWeight="Bold" Foreground="{Binding PrintDataStateBrush}"/>
                                     <TextBlock Text="{Binding PrintDataSummary}" Foreground="#94A3B8"
                                                FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
+
+                                    <!-- 목록에는 X 가 떠 있는데 올라간 건 Y — 이게 안 보이면
+                                         X 를 찍는 줄 알고 Y 를 찍는다. 잉크가 나간 뒤엔 못 되돌린다. -->
+                                    <TextBlock Foreground="#FB923C" FontSize="10" TextWrapping="Wrap"
+                                               Margin="0,5,0,0" FontWeight="Bold"
+                                               Text="▲ 고른 것이 아직 안 올라갔습니다 — [Load Print data] 를 누르세요">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPrintDataStale}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
 

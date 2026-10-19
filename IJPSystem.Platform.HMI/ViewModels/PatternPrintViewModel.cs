@@ -500,6 +500,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 {
                     (PrintCommand as RelayCommand)?.RaiseCanExecuteChanged();
                     (AbortCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    // ★이 줄이 없으면 [Load Print data] 의 !IsPrinting 가드가 걸리지 않는다.
+                    //   RelayCommand 는 CommandManager 를 안 쓰고 수동 이벤트라, 아무도 알려
+                    //   주지 않으면 CanExecute 를 다시 묻지 않는다 — 인쇄 중에도 버튼이 살아 있었다.
+                    (LoadPrintDataCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    OnPropertyChanged(nameof(CanPickPrintData));
                 }
             }
         }
@@ -647,45 +652,87 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public ObservableCollection<PrintDataEntry> RecentPrintData { get; } = new();
 
         private PrintDataEntry? _selectedPrintData;
-        /// <summary>목록에서 고른 것. 고르면 바로 불러온다.</summary>
+        /// <summary>
+        /// 목록에서 고른 것. <b>고르기만 한다 — 올리지 않는다.</b>
+        ///
+        /// <para>★예전에는 여기서 곧바로 <see cref="LoadFrom"/> 을 불렀다. 그런데 그건 화면을
+        /// 바꾸는 일이 아니라 <b>엔진 메모리에 쓰는 일</b>이다. 그래서 셋이 걸렸다:</para>
+        /// <list type="bullet">
+        ///   <item>목록을 눈으로 훑을 방법이 없다 — 콤보는 화살표로 지나가기만 해도 선택이
+        ///         바뀌므로, 5개를 훑으면 적재가 5번 난다.</item>
+        ///   <item>인쇄 중에 건드리면 쏘는 중인 버퍼가 바뀐다.</item>
+        ///   <item>오토런은 <c>PrintJob.CurrentJob</c> 을 보므로, 목록을 잘못 건드리면
+        ///         무엇을 찍을지가 조용히 달라진다.</item>
+        /// </list>
+        /// <para>원래 이 자동 적재가 있던 이유는 "버튼이 무조건 최신만 올려서 옛것을 올릴 길이
+        /// 없다" 였는데, 버튼이 <c>고른 것 ?? 최신</c> 으로 바뀌면서 그 이유가 없어졌다.</para>
+        /// </summary>
         public PrintDataEntry? SelectedPrintData
         {
             get => _selectedPrintData;
             set
             {
                 if (!SetProperty(ref _selectedPrintData, value)) return;
-                // 목록을 다시 채우면서 선택을 되돌릴 때 또 불러오지 않도록 막는다.
-                if (value != null && !_syncingPrintData) LoadFrom(value.Folder);
+                OnPropertyChanged(nameof(IsPrintDataStale));
             }
         }
 
-        private bool _syncingPrintData;
+        /// <summary>인쇄 중에는 목록을 못 건드린다 — 고르는 것 자체는 안전해졌지만, 쏘는 중에
+        /// 무엇을 찍는지가 화면에서 흔들리면 안 된다.</summary>
+        public bool CanPickPrintData => !IsPrinting;
+
+        /// <summary>
+        /// 고른 것과 <b>실제로 올라가 있는 것</b>이 다른가.
+        ///
+        /// <para>고르기만 해서는 안 올라가므로, 이 어긋남이 눈에 보여야 한다 — 안 보이면
+        /// 목록에는 X 가 떠 있는데 Y 를 찍는다. 잉크가 나간 뒤에는 되돌릴 수 없다.</para>
+        /// </summary>
+        public bool IsPrintDataStale
+        {
+            get
+            {
+                string? sel = SelectedPrintData?.Folder;
+                if (string.IsNullOrEmpty(sel)) return false;
+                return !string.Equals(sel, PrintJob.CurrentJob?.Folder,
+                                      StringComparison.OrdinalIgnoreCase);
+            }
+        }
 
         /// <summary>목록을 다시 읽는다. 화면에 들어올 때·저장 직후에 부른다.</summary>
-        public void RefreshRecentPrintData()
-        {
-            _syncingPrintData = true;
-            try
-            {
-                var found = PrintJobFile.FindRecent(PatternRoot, 5);
-                RecentPrintData.Clear();
-                foreach (var e in found) RecentPrintData.Add(e);
+        public void RefreshRecentPrintData() => RefreshRecentPrintData(null);
 
-                // 이미 올라가 있는 것이 목록에 있으면 그대로 짚어 둔다.
-                string? cur = PrintJob.CurrentJob?.Folder;
-                _selectedPrintData = cur == null
-                    ? null
-                    : RecentPrintData.FirstOrDefault(e => string.Equals(e.Folder, cur,
-                                                          StringComparison.OrdinalIgnoreCase));
-                OnPropertyChanged(nameof(SelectedPrintData));
-            }
-            finally { _syncingPrintData = false; }
+        /// <param name="prefer">
+        /// 짚어 둘 폴더. 사용자가 고른 것을 <b>지키고 싶을 때</b> 넣는다 — 안 넣으면 지금
+        /// 올라가 있는 것으로 되돌린다.
+        /// </param>
+        private void RefreshRecentPrintData(string? prefer)
+        {
+            // 목록을 갈아 끼우는 동안 선택을 되돌려도 괜찮다 — 고르는 것은 이제 적재를
+            // 일으키지 않는다(예전에는 여기서 자동 적재가 나지 않게 플래그로 막아야 했다).
+            var found = PrintJobFile.FindRecent(PatternRoot, 5);
+            RecentPrintData.Clear();
+            foreach (var e in found) RecentPrintData.Add(e);
+
+            // 고른 것이 있으면 그것을, 없으면 이미 올라가 있는 것을 짚어 둔다.
+            string? want = prefer ?? PrintJob.CurrentJob?.Folder;
+            _selectedPrintData = want == null
+                ? null
+                : RecentPrintData.FirstOrDefault(e => string.Equals(e.Folder, want,
+                                                      StringComparison.OrdinalIgnoreCase));
+            OnPropertyChanged(nameof(SelectedPrintData));
+            OnPropertyChanged(nameof(IsPrintDataStale));
         }
 
 
         private void LoadPrintData()
         {
-            RefreshRecentPrintData();
+            // ★고른 것을 <b>먼저</b> 적어 둔다. RefreshRecentPrintData 는 선택을 "지금 올라가
+            //   있는 것" 으로 되돌리므로, 순서가 반대면 사용자가 고른 것을 읽기도 전에 지운다 —
+            //   옛것을 골라 눌러도 현재(또는 최신)가 올라간다. 선택만으로 적재되던 동안에는
+            //   늘 선택 = 적재라 이 버그가 가려져 있었다.
+            string? picked = SelectedPrintData?.Folder;
+
+            RefreshRecentPrintData(picked);   // 방금 저장한 것이 목록에 없을 수 있다
 
             // 목록에 고른 것이 있으면 그것을, 없으면 가장 최근 것을 올린다.
             //
@@ -696,7 +743,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             //
             // 방금 저장하고 돌아온 직후에는 아직 아무것도 올라가 있지 않아 선택이 비어 있다
             // — 그때는 예전처럼 최신이 잡힌다. 원래 의도(방금 만든 것을 그대로 올린다)는 그대로다.
-            string? folder = SelectedPrintData?.Folder ?? PrintJobFile.FindLatest(PatternRoot);
+            string? folder = picked ?? PrintJobFile.FindLatest(PatternRoot);
             if (folder == null)
             {
                 PrintDataStateText  = "없음";
@@ -711,6 +758,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                              System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
 
                 OnPropertyChanged(nameof(IsPrintDataReady));
+                OnPropertyChanged(nameof(IsPrintDataStale));
                 (PrintCommand as RelayCommand)?.RaiseCanExecuteChanged();
                 return;
             }
@@ -759,6 +807,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             RefreshRecentPrintData();
             OnPropertyChanged(nameof(IsPrintDataReady));
+            OnPropertyChanged(nameof(IsPrintDataStale));
             (PrintCommand as RelayCommand)?.RaiseCanExecuteChanged();
         }
 
