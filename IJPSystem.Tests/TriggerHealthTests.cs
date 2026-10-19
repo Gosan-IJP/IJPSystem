@@ -1,4 +1,6 @@
 using IJPSystem.Platform.Infrastructure.Devices.DropWatcher;
+using System;
+using System.IO;
 using Xunit;
 
 namespace IJPSystem.Tests
@@ -158,22 +160,17 @@ namespace IJPSystem.Tests
             => Assert.Null(TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Ok, TriggerLamp.Ok));
 
         [Fact]
-        public void Diagnose_ChainFailed_PointsAtCountersAndDriver()
-        {
-            string? d = TriggerHealth.Diagnose(TriggerLamp.Fail, TriggerLamp.Idle, TriggerLamp.Idle);
-            Assert.NotNull(d);
-            Assert.Contains("NI-DAQmx", d!);
-        }
+        public void Diagnose_ChainFailed_PointsAtTheChain()
+            => Assert.Equal(TriggerAdvice.ChainFailed,
+                            TriggerHealth.Diagnose(TriggerLamp.Fail, TriggerLamp.Idle, TriggerLamp.Idle));
 
         [Fact]
         public void Diagnose_LightOkButNoFrame_PointsAtCamera()
         {
             // ★이 표시가 있는 이유. 조명이 번쩍이니 트리거가 나가고 있다고 믿고
             //   엉뚱한 데를 뒤지게 되는 경우다 — 실제 원인은 카메라 쪽이다.
-            string? d = TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Ok, TriggerLamp.Fail);
-            Assert.NotNull(d);
-            Assert.Contains("TriggerSource", d!);
-            Assert.Contains("광절연", d!);
+            Assert.Equal(TriggerAdvice.NoFrames,
+                         TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Ok, TriggerLamp.Fail));
         }
 
         [Fact]
@@ -181,18 +178,41 @@ namespace IJPSystem.Tests
         {
             // 조명이 죽어 있으면 프레임이 없는 것은 당연한 결과다 — 원인을 가리켜야지
             // 증상을 가리키면 안 된다. 카메라부터 뒤지게 만들면 안 되는 자리다.
-            string? d = TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Fail, TriggerLamp.Fail);
-            Assert.NotNull(d);
-            Assert.Contains("iCore", d!);
-            Assert.DoesNotContain("TriggerSource", d!);
+            Assert.Equal(TriggerAdvice.LightOff,
+                         TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Fail, TriggerLamp.Fail));
         }
 
         [Fact]
-        public void Diagnose_FrameRateMismatch_MentionsDropping()
+        public void Diagnose_FrameRateMismatch_SaysRatesDisagree()
+            => Assert.Equal(TriggerAdvice.RateMismatch,
+                            TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Ok, TriggerLamp.Warn));
+
+        /// <summary>
+        /// 조합마다 화면에 띄울 문장이 <b>세 언어 모두에</b> 있어야 한다. 키가 없으면 램프 아래가
+        /// 조용히 비거나 키 이름(<c>Dw_Diag_NoFrames</c>)이 그대로 뜬다.
+        /// </summary>
+        [Fact]
+        public void EveryAdvice_HasTextInAllThreeLanguages()
         {
-            string? d = TriggerHealth.Diagnose(TriggerLamp.Ok, TriggerLamp.Ok, TriggerLamp.Warn);
-            Assert.NotNull(d);
-            Assert.Contains("누락", d!);
+            foreach (var lang in new[] { "ko-KR", "en-US", "ja-JP" })
+            {
+                string xaml = File.ReadAllText(FindUp(
+                    $@"IJPSystem.Platform.HMI\Common\Resources\Languages\{lang}.xaml"));
+
+                foreach (TriggerAdvice a in Enum.GetValues<TriggerAdvice>())
+                    Assert.True(xaml.Contains($"x:Key=\"Dw_Diag_{a}\""),
+                                $"{lang} 에 Dw_Diag_{a} 가 없다 — 그 조합일 때 진단문이 안 뜬다.");
+            }
+        }
+
+        private static string FindUp(string relative)
+        {
+            for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            {
+                string p = Path.Combine(d.FullName, relative);
+                if (File.Exists(p)) return p;
+            }
+            throw new FileNotFoundException(relative);
         }
     }
 }

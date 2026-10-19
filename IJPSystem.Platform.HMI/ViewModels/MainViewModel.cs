@@ -1885,6 +1885,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             CurrentLanguage = next;
 
+            // Loc.T 로 문자열을 굳혀 둔 화면들(드랍와처·글라스뷰 등)에 "다시 풀어라" 를 알린다.
+            // 이 줄이 없으면 그 화면들만 이전 언어로 남는다 — 사전은 바뀌었는데 속성이 안 바뀌어서.
+            Common.Loc.RaiseLanguageChanged();
+
             // 언어 사전 교체 후 — Steps 의 Name (이미 번역된 캐시) 을 새 언어로 다시 풀어줘야 함.
             // 항상 살아있는 MainDashboardVM, 그리고 현재 CurrentView 에 있을 수 있는
             // SequenceViewModel / InitializeViewModel 도 함께 처리.

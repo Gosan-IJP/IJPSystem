@@ -144,10 +144,10 @@
                                             <!-- 리미트 표기를 CW/CCW 로 — 회전축(T)에는 상한/하한이 말이 안 되고,
                                                  드라이브/코미조아 문서도 CW(+EL) / CCW(−EL) 로 부른다. -->
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Border Width="34" Height="16" CornerRadius="4" Margin="3,0" Background="{Binding Status.UpperLimit, Converter={StaticResource SensorToBgConverter}}" ToolTip="CW 리미트(+EL) — 플러스 방향 끝">
+                                                <Border Width="34" Height="16" CornerRadius="4" Margin="3,0" Background="{Binding Status.UpperLimit, Converter={StaticResource SensorToBgConverter}}" ToolTip="{DynamicResource Mc_Tip_LimitCw}">
                                                     <TextBlock Text="CW" Foreground="White" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
-                                                <Border Width="34" Height="16" CornerRadius="4" Margin="3,0" Background="{Binding Status.LowerLimit, Converter={StaticResource SensorToBgConverter}}" ToolTip="CCW 리미트(−EL) — 마이너스 방향 끝">
+                                                <Border Width="34" Height="16" CornerRadius="4" Margin="3,0" Background="{Binding Status.LowerLimit, Converter={StaticResource SensorToBgConverter}}" ToolTip="{DynamicResource Mc_Tip_LimitCcw}">
                                                     <TextBlock Text="CCW" Foreground="White" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <Border Width="38" Height="16" CornerRadius="4" Margin="3,0" Background="{Binding Status.HomeSensor, Converter={StaticResource SensorToBgConverter}}" ToolTip="Home Sensor">
@@ -174,12 +174,12 @@
                                                         PreviewMouseDown="JogBackward_MouseDown" PreviewMouseUp="JogStop_MouseUp"
                                                         IsEnabled="{Binding CanJog, FallbackValue=False}"
                                                         Style="{StaticResource ModernActionButton}" Background="#334155"
-                                                        ToolTip="조그 (−) — 누르는 동안 이동 (단위·속도는 오른쪽 JOG CONTROL)"/>
+                                                        ToolTip="{DynamicResource Mc_Tip_JogMinus}"/>
                                                 <Button Content="▶" Width="60" Height="40" Margin="4,2" FontSize="18" FontWeight="Bold"
                                                         PreviewMouseDown="JogForward_MouseDown" PreviewMouseUp="JogStop_MouseUp"
                                                         IsEnabled="{Binding CanJog, FallbackValue=False}"
                                                         Style="{StaticResource ModernActionButton}" Background="#334155"
-                                                        ToolTip="조그 (+) — 누르는 동안 이동 (단위·속도는 오른쪽 JOG CONTROL)"/>
+                                                        ToolTip="{DynamicResource Mc_Tip_JogPlus}"/>
                                             </StackPanel>
 
                                             <!-- ── ACTION ── 한 번 누르는 명령. 크기는 JOG(60×40)과 동일 -->
@@ -383,19 +383,19 @@
                                        (템플릿 Border 가 Padding 을 쓰지 않아 Padding 만으로는 안 된다). -->
                                 <TextBlock Text="UNIT" Foreground="#64748B" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <RadioButton IsChecked="{Binding IsJogContinuity, Mode=TwoWay}" GroupName="JogMode" Style="{StaticResource ModernModeButtonStyle}"
-                                             Width="Auto" Height="30" ToolTip="누르고 있는 동안 연속 이동">
+                                             Width="Auto" Height="30" ToolTip="{DynamicResource Mc_Tip_Continuous}">
                                     <TextBlock Text="Cont." Margin="14,0"/>
                                 </RadioButton>
                                 <RadioButton IsChecked="{Binding IsStepFine, Mode=TwoWay}" GroupName="JogMode" Style="{StaticResource ModernModeButtonStyle}" Margin="4,0,0,0"
-                                             Width="Auto" Height="30" ToolTip="직선축 0.01mm · 회전축(T) 0.01도씩 이동">
+                                             Width="Auto" Height="30" ToolTip="{DynamicResource Mc_Tip_Step001}">
                                     <TextBlock Text="10µm / 0.01°" Margin="14,0"/>
                                 </RadioButton>
                                 <RadioButton IsChecked="{Binding IsStepCoarse, Mode=TwoWay}" GroupName="JogMode" Style="{StaticResource ModernModeButtonStyle}" Margin="4,0,0,0"
-                                             Width="Auto" Height="30" ToolTip="직선축 0.1mm · 회전축(T) 0.1도씩 이동">
+                                             Width="Auto" Height="30" ToolTip="{DynamicResource Mc_Tip_Step01}">
                                     <TextBlock Text="100µm / 0.1°" Margin="14,0"/>
                                 </RadioButton>
                                 <RadioButton IsChecked="{Binding IsStepExtra, Mode=TwoWay}" GroupName="JogMode" Style="{StaticResource ModernModeButtonStyle}" Margin="4,0,0,0"
-                                             Width="Auto" Height="30" ToolTip="직선축 1mm · 회전축(T) 1도씩 이동">
+                                             Width="Auto" Height="30" ToolTip="{DynamicResource Mc_Tip_Step1}">
                                     <TextBlock Text="1000µm / 1°" Margin="14,0"/>
                                 </RadioButton>
                             </StackPanel>
@@ -430,7 +430,7 @@
                                                     Command="{Binding DataContext.MovePointCommand,
                                                               RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
-                                                    ToolTip="티칭된 좌표로 이동 (원점복귀·레시피 적용 후 가능)">
+                                                    ToolTip="{DynamicResource Mc_Tip_MoveTaught}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="◎" FontSize="13" Foreground="#60A5FA"
                                                                VerticalAlignment="Center" Margin="0,0,6,0"/>

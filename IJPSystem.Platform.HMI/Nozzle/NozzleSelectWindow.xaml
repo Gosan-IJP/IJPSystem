@@ -70,10 +70,10 @@
 
         <!-- ── 머리 ─────────────────────────────────────────────── -->
         <DockPanel Grid.Row="0" Margin="0,0,0,10">
-            <TextBlock Text="노즐 선택" FontSize="20" FontWeight="Bold" Foreground="#F1F5F9"/>
+            <TextBlock Text="{DynamicResource Nz_Title}" FontSize="20" FontWeight="Bold" Foreground="#F1F5F9"/>
             <ToggleButton x:Name="HelpToggle" DockPanel.Dock="Right" Content="?" Width="28" Height="28"
                           Foreground="#93C5FD" Background="#1E293B" BorderBrush="#475569"
-                          FontWeight="Bold" Cursor="Hand" ToolTip="입력 문법 도움말"/>
+                          FontWeight="Bold" Cursor="Hand" ToolTip="{DynamicResource Nz_Tip_Syntax}"/>
             <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Foreground="#38BDF8"
                        FontSize="15" FontWeight="Bold" FontFamily="Consolas"
                        VerticalAlignment="Center" Margin="0,0,14,0"/>
@@ -100,7 +100,7 @@
                                 RowNozzles="{Binding RowNozzles}"
                                 Selected="{Binding Selected}"
                                 PreviewSelection="{Binding PreviewSelection}"/>
-                <TextBlock Text="한 줄 = 헤드의 한 열 · 드래그로 선택 · 선택된 곳을 다시 드래그하면 해제 · 줄을 넘겨 끌면 그 사이가 모두 잡힙니다"
+                <TextBlock Text="{DynamicResource Nz_Hint_Drag}"
                            Foreground="#475569" FontSize="11" Margin="0,6,0,0"/>
             </StackPanel>
             </ScrollViewer>
@@ -112,26 +112,26 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="선택 구간" Foreground="#94A3B8" FontSize="12"
+            <TextBlock Text="{DynamicResource Nz_Lbl_Range}" Foreground="#94A3B8" FontSize="12"
                        VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBox Grid.Column="1" Style="{StaticResource LightBox}" IsReadOnly="True"
                      Height="34" VerticalContentAlignment="Center"
                      Text="{Binding UsingNozzleText, Mode=OneWay}"
-                     ToolTip="복사해서 기록하거나 아래 입력창에 붙여 쓸 수 있습니다"/>
+                     ToolTip="{DynamicResource Nz_Tip_Copy}"/>
         </Grid>
 
         <!-- ── 빠른 선택 ────────────────────────────────────────── -->
         <StackPanel Grid.Row="3" Margin="0,10,0,0">
             <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource NzBtn}" Content="전체" Margin="0,0,6,0" Command="{Binding SelectAllCommand}"/>
+                <Button Style="{StaticResource NzBtn}" Content="{DynamicResource Nz_Btn_All}" Margin="0,0,6,0" Command="{Binding SelectAllCommand}"/>
                 <!-- 번호를 반으로 가른다. [홀수]·[짝수] 였을 때는 A열·B열과 같은 것을 집어
                      버튼만 둘로 늘어나 있었다(2026-09-18). -->
                 <Button Style="{StaticResource NzBtn}" Content="{Binding FirstHalfLabel}" Margin="0,0,6,0"
                         Command="{Binding SelectFirstHalfCommand}" ToolTip="{Binding FirstHalfToolTip}"/>
                 <Button Style="{StaticResource NzBtn}" Content="{Binding SecondHalfLabel}" Margin="0,0,6,0"
                         Command="{Binding SelectSecondHalfCommand}" ToolTip="{Binding SecondHalfToolTip}"/>
-                <Button Style="{StaticResource NzBtn}" Content="반전" Margin="0,0,6,0" Command="{Binding InvertCommand}"/>
-                <Button Style="{StaticResource NzBtn}" Content="해제" Command="{Binding ClearCommand}"
+                <Button Style="{StaticResource NzBtn}" Content="{DynamicResource Nz_Btn_Invert}" Margin="0,0,6,0" Command="{Binding InvertCommand}"/>
+                <Button Style="{StaticResource NzBtn}" Content="{DynamicResource Nz_Btn_Clear}" Command="{Binding ClearCommand}"
                         Background="#7F1D1D" BorderBrush="#B91C1C"/>
             </StackPanel>
 
@@ -207,7 +207,7 @@
             </Grid>
 
             <Button Grid.Column="2" Style="{StaticResource NzBtn}" Width="120" Height="38"
-                    Content="적용" Command="{Binding ApplyCommand}" IsDefault="True"
+                    Content="{DynamicResource Nz_Btn_Apply}" Command="{Binding ApplyCommand}" IsDefault="True"
                     Background="#1D4ED8" BorderBrush="#3B82F6"/>
         </Grid>
 
@@ -223,16 +223,16 @@
                     <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource ModernScrollBarStyle}"/>
                 </ScrollViewer.Resources>
                 <TextBlock Foreground="#CBD5E1" FontSize="13" LineHeight="21">
-                    <Run FontWeight="Bold" Foreground="#93C5FD">입력 문법</Run><LineBreak/>
-                    <Run>ADD( ) 추가 · DEL( ) 제거 · 구분자 ;  · 함수 ODD / EVEN</Run><LineBreak/>
+                    <Run FontWeight="Bold" Foreground="#93C5FD" Text="{DynamicResource Nz_Help_Title}"/><LineBreak/>
+                    <Run Text="{DynamicResource Nz_Help_Ops}"/><LineBreak/>
                     <LineBreak/>
-                    <Run>1~100 사용</Run>  <Run Foreground="#93C5FD">→ ADD(1~100)</Run><LineBreak/>
-                    <Run>1~100 중 40~45 제외</Run>  <Run Foreground="#93C5FD">→ ADD(1~100); DEL(40~45)</Run><LineBreak/>
-                    <Run>1~100 중 홀수만</Run>  <Run Foreground="#93C5FD">→ ADD(ODD:1~100)</Run><LineBreak/>
-                    <Run>전체 중 짝수만</Run>  <Run Foreground="#93C5FD">→ ADD(EVEN)</Run><LineBreak/>
+                    <Run Text="{DynamicResource Nz_Help_Ex1}"/>  <Run Foreground="#93C5FD">→ ADD(1~100)</Run><LineBreak/>
+                    <Run Text="{DynamicResource Nz_Help_Ex2}"/>  <Run Foreground="#93C5FD">→ ADD(1~100); DEL(40~45)</Run><LineBreak/>
+                    <Run Text="{DynamicResource Nz_Help_Ex3}"/>  <Run Foreground="#93C5FD">→ ADD(ODD:1~100)</Run><LineBreak/>
+                    <Run Text="{DynamicResource Nz_Help_Ex4}"/>  <Run Foreground="#93C5FD">→ ADD(EVEN)</Run><LineBreak/>
                     <LineBreak/>
-                    <Run Foreground="#94A3B8">※ [적용]은 입력한 명령으로 선택을 새로 만듭니다 — 기존 선택에 더하지 않습니다.</Run><LineBreak/>
-                    <Run Foreground="#94A3B8">※ 위 [선택 구간] 표기를 그대로 복사해 ADD( ) 안에 붙여 쓸 수 있습니다.</Run>
+                    <Run Foreground="#94A3B8" Text="{DynamicResource Nz_Help_Note1}"/><LineBreak/>
+                    <Run Foreground="#94A3B8" Text="{DynamicResource Nz_Help_Note2}"/>
                 </TextBlock>
             </ScrollViewer>
         </Border>
@@ -249,10 +249,10 @@
             <!-- IsDefault 는 [적용]이 갖는다 — 명령을 입력하다 Enter 를 치면 창이 닫히는 게 아니라
                  그 명령이 적용돼야 한다. 취소는 Esc(IsCancel)로도 된다. -->
             <Button Style="{StaticResource NzBtn}" Width="130" Height="40" FontSize="15"
-                    Content="확인" Click="Ok_Click"
+                    Content="{DynamicResource Nz_Btn_Ok}" Click="Ok_Click"
                     Background="#15803D" BorderBrush="#22C55E"/>
             <Button Style="{StaticResource NzBtn}" Width="130" Height="40" FontSize="15" Margin="10,0,0,0"
-                    Content="취소" IsCancel="True"/>
+                    Content="{DynamicResource Nz_Btn_Cancel}" IsCancel="True"/>
         </StackPanel>
     </Grid>
 </Window>

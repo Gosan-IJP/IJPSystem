@@ -36,9 +36,18 @@ namespace IJPSystem.Platform.HMI.ViewModels
             set
             {
                 SetProperty(ref _selectedTeachingPoint, value);
+                OnPropertyChanged(nameof(SelectedPointText));
                 _moveToPointCommand.RaiseCanExecuteChanged();
             }
         }
+
+        /// <summary>
+        /// TARGET POINT 에 띄울 이름. 고른 게 없으면 "미선택".
+        /// <para>Binding 의 <c>FallbackValue</c> 에는 <c>DynamicResource</c> 를 넣을 수 없어
+        /// 그 자리만 한국어로 남았다 — 그래서 고르는 일을 여기로 가져온다.</para>
+        /// </summary>
+        public string SelectedPointText =>
+            SelectedTeachingPoint?.PointName is { Length: > 0 } n ? n : Common.Loc.T("Mt_NoSelection");
 
         public ObservableCollection<AxisViewModel> AxisList => _mainVM.SharedAxisList;
 

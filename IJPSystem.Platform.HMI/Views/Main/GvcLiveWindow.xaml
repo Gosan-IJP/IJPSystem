@@ -42,7 +42,7 @@
                        RenderOptions.BitmapScalingMode="LowQuality"/>
 
                 <!-- 프레임이 아직 없을 때. 검은 사각형만 띄워 두면 고장인지 대기인지 알 수 없다. -->
-                <TextBlock x:Name="WaitText" Text="카메라 연결 대기"
+                <TextBlock x:Name="WaitText" Text="{DynamicResource Gl_Lbl_WaitingCamera}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="#475569" FontFamily="Consolas" FontSize="11"/>
             </Grid>

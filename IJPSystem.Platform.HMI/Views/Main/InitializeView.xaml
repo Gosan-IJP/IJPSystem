@@ -36,7 +36,7 @@
                             <TextBlock Text="INITIALIZE" Foreground="White"
                                        FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <TextBlock Text="서보 ON · 원점 복귀 · READY 위치 이동"
+                        <TextBlock Text="{DynamicResource Init_Lbl_Steps}"
                                    Foreground="#64748B" FontSize="10" Margin="0,4,0,0"/>
                     </StackPanel>
 

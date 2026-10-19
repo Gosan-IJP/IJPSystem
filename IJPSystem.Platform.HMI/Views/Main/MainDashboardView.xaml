@@ -458,10 +458,10 @@
                                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="시작"   Foreground="#475569" FontSize="10"/>
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="종료"   Foreground="#475569" FontSize="10"/>
-                            <TextBlock Grid.Row="0" Grid.Column="4" Text="폭"     Foreground="#475569" FontSize="10"/>
-                            <TextBlock Grid.Row="1" Grid.Column="4" Text="스와스" Foreground="#475569" FontSize="10"/>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cm_Lbl_Start}"   Foreground="#475569" FontSize="10"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cm_Lbl_End}"   Foreground="#475569" FontSize="10"/>
+                            <TextBlock Grid.Row="0" Grid.Column="4" Text="{DynamicResource Cm_Lbl_Width}"     Foreground="#475569" FontSize="10"/>
+                            <TextBlock Grid.Row="1" Grid.Column="4" Text="{DynamicResource Cm_Lbl_Swath}" Foreground="#475569" FontSize="10"/>
 
                             <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding PrintDataStart}"
                                        Foreground="#94A3B8" FontFamily="Consolas" FontSize="10"

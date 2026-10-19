@@ -127,16 +127,16 @@
                                   SelectedItem="{Binding SegmentCount}"
                                   Style="{StaticResource ModernComboBoxStyle}"
                                   HorizontalAlignment="Left" FontSize="11" FontWeight="Normal"
-                                  ToolTip="마지막 Vst 복귀 구간은 그대로 두고 앞쪽이 늘거나 줄어듭니다."/>
+                                  ToolTip="{DynamicResource Wf_Tip_PulseLength}"/>
 
                         <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="10,0,6,0"
                                    FontSize="10" Foreground="#64748B">
-                            <Run Text="펄스 길이 "/><Run Text="{Binding TotalTimeText, Mode=OneWay}"/>
+                            <Run Text="{DynamicResource Wf_Lbl_PulseLength}"/><Run Text=" "/><Run Text="{Binding TotalTimeText, Mode=OneWay}"/>
                         </TextBlock>
 
                         <Button Grid.Column="3" Height="24" Padding="8,0" Click="OnCopyPulseClick"
                                 Style="{StaticResource MutedActionButtonStyle}" Background="#1E293B"
-                                ToolTip="이 펄스의 값을 다른 펄스 자리로 복사합니다. GL 배정은 그대로입니다.">
+                                ToolTip="{DynamicResource Wf_Tip_CopyPulse}">
                             <TextBlock Text="Copy pulse to ..." FontSize="10.5" FontWeight="Bold" Foreground="White"/>
                             <Button.ContextMenu>
                                 <ContextMenu ItemsSource="{Binding CopyTargets}">
@@ -195,7 +195,7 @@
                                                                  Value="{Binding HoldVoltage, Mode=TwoWay}"
                                                                  Step="0.05" Minimum="0"
                                                                  IsReadOnly="{Binding IsLast}"
-                                                                 ToolTip="마지막 세그먼트는 Vst 로 복귀해야 하므로 값을 바꿀 수 없습니다."/>
+                                                                 ToolTip="{DynamicResource Wf_Tip_LastSegment}"/>
 
                                             <ctrl:NumericSpinner Height="24"
                                                                  Value="{Binding HoldTimeUs, Mode=TwoWay}"
@@ -425,13 +425,13 @@
                             <Button Command="{Binding InsertPulseCommand}"
                                     Width="106" Height="32" Margin="0,0,6,0"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#1E293B"
-                                    ToolTip="선택한 펄스 뒤에 넣습니다. GL 배정표 열도 함께 밀립니다.">
+                                    ToolTip="{DynamicResource Wf_Tip_InsertPulse}">
                                 <TextBlock Text="Insert Pulse" FontSize="12" FontWeight="Bold" Foreground="White"/>
                             </Button>
                             <Button Command="{Binding DeletePulseCommand}"
                                     Width="106" Height="32"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#1E293B"
-                                    ToolTip="선택한 펄스를 지웁니다. GL 배정표 열도 함께 당겨집니다.">
+                                    ToolTip="{DynamicResource Wf_Tip_DeletePulse}">
                                 <TextBlock Text="Delete Pulse" FontSize="12" FontWeight="Bold" Foreground="White"/>
                             </Button>
                         </StackPanel>
@@ -510,7 +510,7 @@
                             </Button>
                         </UniformGrid>
 
-                        <TextBlock Text="{Binding WaveformRoot, StringFormat='폴더: {0}'}"
+                        <TextBlock Text="{Binding WaveformRootText}"
                                    ToolTip="{Binding WaveformRoot}"
                                    Foreground="#64748B" FontSize="10"
                                    TextTrimming="CharacterEllipsis" Margin="0,0,0,4"/>
@@ -533,7 +533,7 @@
                                 <RowDefinition Height="24"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Vst (대기 전압)"
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Wf_Lbl_Vst}"
                                        Style="{StaticResource WfLabel}"/>
                             <ctrl:NumericSpinner Grid.Row="0" Grid.Column="1" Width="86" Height="24"
                                                  Value="{Binding Editor.Vst, Mode=TwoWay}"
@@ -541,16 +541,16 @@
                             <TextBlock Grid.Row="0" Grid.Column="2" Text=" V" Style="{StaticResource WfUnit}"/>
 
                             <!-- 둘 중 하나는 반드시 계산값이다 — 같이 입력받으면 ΔV 와 모순된다. -->
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="전압 조정"
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Wf_Lbl_VoltageAdjust}"
                                        Style="{StaticResource WfLabel}"/>
                             <RadioButton Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
                                          Content="Constant Slew" Foreground="#E2E8F0" FontSize="11"
                                          GroupName="VAdj" IsChecked="{Binding Editor.IsConstantSlew}"
-                                         ToolTip="기울기를 고정하고 천이 시간을 계산합니다. Slew Time 칸은 읽기 전용이 됩니다."/>
+                                         ToolTip="{DynamicResource Wf_Tip_FixSlew}"/>
                             <RadioButton Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                                          Content="Constant Duration" Foreground="#E2E8F0" FontSize="11"
                                          GroupName="VAdj" IsChecked="{Binding Editor.IsConstantDuration}"
-                                         ToolTip="천이 시간을 고정하고 기울기를 계산합니다. Slew 칸은 읽기 전용이 됩니다."/>
+                                         ToolTip="{DynamicResource Wf_Tip_FixSlewTime}"/>
 
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="Wfm Max Frequency"
                                        Style="{StaticResource WfLabel}"/>
@@ -558,7 +558,7 @@
                                        Text="{Binding Editor.MaxFrequencyText}"
                                        Foreground="#22C55E" FontFamily="Consolas" FontSize="12" FontWeight="Bold"
                                        VerticalAlignment="Center"
-                                       ToolTip="긴 쪽 채널의 한 주기로 정해집니다. 짧은 채널은 기다립니다."/>
+                                       ToolTip="{DynamicResource Wf_Tip_CycleLength}"/>
                         </Grid>
 
                         <TextBlock Text="{Binding Editor.ChannelTimeText}" Foreground="#64748B"
@@ -568,7 +568,7 @@
                         <Button Command="{Binding ScaleVoltageCommand}"
                                 Height="28" Margin="0,0,0,8" HorizontalAlignment="Stretch"
                                 Style="{StaticResource MutedActionButtonStyle}" Background="#1E293B"
-                                ToolTip="Vst 기준 진폭을 %로 키우거나 줄입니다. 대기 전압은 그대로 둡니다.">
+                                ToolTip="{DynamicResource Wf_Tip_Amplitude}">
                             <TextBlock Text="Scale Voltage" FontSize="11" FontWeight="Bold" Foreground="White"/>
                         </Button>
 
@@ -576,7 +576,7 @@
                              이 사실을 안 적어 두면 저장했는데 토출이 안 바뀐 이유를 화면에서 못 찾는다. -->
                         <Border Background="#1E293B" CornerRadius="4" Padding="8,5" Margin="0,0,0,8">
                             <TextBlock Foreground="#F59E0B" FontSize="10" TextWrapping="Wrap"
-                                       Text="Save 는 파형 파일(.ComA/.ComB)에 씁니다. 다만 저장한 파형을 헤드로 전송하는 기능은 아직 없습니다 — 장비에 반영하려면 PCC 설정을 다시 읽혀야 합니다."/>
+                                       Text="{DynamicResource Wf_Note_SaveScope}"/>
                         </Border>
 
                         <!-- Com A/B · 노즐 행 모드 — MetWaveEpson 과 같이 라디오 두 벌.
@@ -599,22 +599,22 @@
                             <RadioButton Grid.Row="0" Grid.Column="1" Content="Synchronous"
                                          Foreground="#E2E8F0" FontSize="11" GroupName="ComAb"
                                          IsChecked="{Binding Editor.IsSynchronous}"
-                                         ToolTip="ComB 를 ComA 의 복제로 둡니다. ComB 를 따로 편집해도 저장 시 덮어써집니다."/>
+                                         ToolTip="{DynamicResource Wf_Tip_ComBMirror}"/>
                             <RadioButton Grid.Row="1" Grid.Column="1" Content="Independent"
                                          Foreground="#E2E8F0" FontSize="11" GroupName="ComAb"
                                          IsChecked="{Binding Editor.IsIndependent}"
-                                         ToolTip="ComA 와 ComB 를 따로 편집합니다."/>
+                                         ToolTip="{DynamicResource Wf_Tip_ComBSeparate}"/>
 
                             <TextBlock Grid.Row="3" Grid.Column="0" Grid.RowSpan="2" Text="Nozzle Row A/B mode"
                                        Style="{StaticResource WfLabel}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             <RadioButton Grid.Row="3" Grid.Column="1" Content="Single colour"
                                          Foreground="#E2E8F0" FontSize="11" GroupName="NozzleRow"
                                          IsChecked="{Binding Editor.IsSingleColour}"
-                                         ToolTip="노즐 행 A/B 가 같은 잉크입니다."/>
+                                         ToolTip="{DynamicResource Wf_Tip_SameInk}"/>
                             <RadioButton Grid.Row="4" Grid.Column="1" Content="Dual colour"
                                          Foreground="#E2E8F0" FontSize="11" GroupName="NozzleRow"
                                          IsChecked="{Binding Editor.IsDualColour}"
-                                         ToolTip="노즐 행 A/B 를 서로 다른 잉크로 다룹니다."/>
+                                         ToolTip="{DynamicResource Wf_Tip_DifferentInk}"/>
                         </Grid>
 
                         <!-- Graph Highlight — 고른 펄스만 남기고 그래프를 어둡게 덮는다. -->
@@ -632,14 +632,14 @@
                                       Style="{StaticResource ModernComboBoxStyle}"
                                       HorizontalAlignment="Stretch" Width="Auto" Height="26"
                                       FontSize="11" FontWeight="Normal"
-                                      ToolTip="고른 펄스 구간만 밝게 두고 나머지를 덮습니다. 파형은 바뀌지 않습니다."/>
+                                      ToolTip="{DynamicResource Wf_Tip_HighlightPulse}"/>
                         </Grid>
 
                         <Rectangle Style="{StaticResource WfDivider}"/>
 
                         <!-- ── GL × Pulse 배정표 ─────────────────────────── -->
                         <TextBlock Text="GREY LEVEL × PULSE" Style="{StaticResource WfSectionTitle}"/>
-                        <TextBlock Text="그레이 레벨마다 어느 펄스를 어느 Com 라인으로 쏠지 — 액적 크기를 정합니다."
+                        <TextBlock Text="{DynamicResource Wf_Lbl_GlTable}"
                                    Foreground="#64748B" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,6"/>
 
                         <Grid Margin="0,0,0,4">

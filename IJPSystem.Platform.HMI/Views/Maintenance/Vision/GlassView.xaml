@@ -158,7 +158,7 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsLiveMode}" Value="True">
                                                 <Setter Property="Background" Value="#B91C1C"/>
-                                                <Setter Property="Content"    Value="Live 정지"/>
+                                                <Setter Property="Content"    Value="{DynamicResource Gv_Btn_LiveStop}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

@@ -155,10 +155,10 @@
 
             <!-- 좌측 도구 스트립 -->
             <StackPanel Grid.Column="0" Background="#111827" Margin="6,8,0,8">
-                <RadioButton Style="{StaticResource ToolBtn}" Tag="Zoom"      Content="🔍" ToolTip="Zoom (좌클릭 확대 / 우클릭 축소 / 휠)" Checked="Tool_Checked"/>
-                <RadioButton Style="{StaticResource ToolBtn}" Tag="Select"    Content="➤"  ToolTip="Select (요소 선택·이동, Delete 삭제)"      Checked="Tool_Checked"/>
-                <RadioButton Style="{StaticResource ToolBtn}" Tag="Pan"       Content="✋" ToolTip="Pan (드래그로 화면 이동)"                 Checked="Tool_Checked"/>
-                <RadioButton Style="{StaticResource ToolBtn}" Tag="Crosshair" Content="✛"  ToolTip="Crosshair (십자선·좌표 표시)"           Checked="Tool_Checked"/>
+                <RadioButton Style="{StaticResource ToolBtn}" Tag="Zoom"      Content="🔍" ToolTip="{DynamicResource Ep_Tip_Zoom}" Checked="Tool_Checked"/>
+                <RadioButton Style="{StaticResource ToolBtn}" Tag="Select"    Content="➤"  ToolTip="{DynamicResource Ep_Tip_Select}"      Checked="Tool_Checked"/>
+                <RadioButton Style="{StaticResource ToolBtn}" Tag="Pan"       Content="✋" ToolTip="{DynamicResource Ep_Tip_Pan}"                 Checked="Tool_Checked"/>
+                <RadioButton Style="{StaticResource ToolBtn}" Tag="Crosshair" Content="✛"  ToolTip="{DynamicResource Ep_Tip_Crosshair}"           Checked="Tool_Checked"/>
                 <RadioButton Style="{StaticResource ToolBtn}" Tag="Line"      Content="╱"  ToolTip="Line"      Checked="Tool_Checked"/>
                 <RadioButton Style="{StaticResource ToolBtn}" Tag="Rectangle" Content="▭"  ToolTip="Rectangle" Checked="Tool_Checked"/>
                 <RadioButton Style="{StaticResource ToolBtn}" Tag="Diamond"   Content="◇"  ToolTip="Diamond"   Checked="Tool_Checked"/>
@@ -167,7 +167,7 @@
 
                 <!-- 픽셀 눈금 켜기/끄기 -->
                 <ToggleButton x:Name="RulerToggle" Style="{StaticResource ViewToggleBtn}" Content="⊞" Margin="0,8,0,0"
-                              ToolTip="픽셀 편집 (이미지 픽셀 번호·1픽셀 격자 표시. 켜면 선·도형이 Line Width 만큼의 픽셀로 찍힌다)"
+                              ToolTip="{DynamicResource Ep_Tip_PixelEdit}"
                               Checked="Ruler_Toggled" Unchecked="Ruler_Toggled"/>
             </StackPanel>
 
@@ -279,7 +279,7 @@
                     <TextBlock Text="Line Width" FontWeight="Bold" Foreground="#94A3B8" VerticalAlignment="Center"/>
                     <TextBox x:Name="LineWidthBox" Style="{StaticResource DarkBox}" Width="60" Height="26" Margin="8,0,0,0"
                              Text="5" TextChanged="LineWidth_Changed"
-                             ToolTip="선·도형 굵기 [이미지 픽셀]. 눈금(⊞)을 켜면 이 굵기 그대로 픽셀이 켜진다."/>
+                             ToolTip="{DynamicResource Ep_Tip_LineWidth}"/>
                     <StackPanel Margin="4,0,0,0">
                         <RepeatButton Style="{StaticResource StepArrow}" Content="▲" Click="LineWidthUp_Click"/>
                         <RepeatButton Style="{StaticResource StepArrow}" Content="▼" Click="LineWidthDown_Click"/>

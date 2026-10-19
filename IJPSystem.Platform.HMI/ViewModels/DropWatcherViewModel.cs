@@ -78,7 +78,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         private CancellationTokenSource? _measureCts;
 
         // 측정 결과 요약(화면 표시용).
-        private string _lastResultText = "측정 전";
+        private string _lastResultText = Common.Loc.T("Dw_Res_NotMeasured");
         public string LastResultText
         {
             get => _lastResultText;
@@ -395,20 +395,27 @@ namespace IJPSystem.Platform.HMI.ViewModels
             get
             {
                 double pitch = GuidePitchPx;
-                if (pitch < 2) return "ROI — 노즐 피치 또는 스케일 미설정";
+                if (pitch < 2) return Common.Loc.T("Dw_Roi_NoScale");
 
                 int w = CurrentFrame?.PixelWidth ?? _procCfg.ExpectedImageWidth;
-                string cols = w > 0 ? $" · 창 {(int)Math.Max(0, (w - GuideOriginPx) / pitch) + 1}개" : "";
+                string cols = w > 0
+                    ? " · " + Common.Loc.T("Dw_Roi_Windows", (int)Math.Max(0, (w - GuideOriginPx) / pitch) + 1)
+                    : "";
                 // 실측 간격을 나란히 보여 준다 — 설정값과 크게 다르면 피치나 스케일이 틀렸다는 뜻이고,
                 // 그 판단을 화면에서 바로 할 수 있어야 [격자 자동 맞춤]을 누를지 결정할 수 있다.
-                string meas = _lastGrid is { PitchPx: > 0 } g ? $" · 실측 {g.PitchPx:F1}px" : "";
+                string meas = _lastGrid is { PitchPx: > 0 } g
+                    ? " · " + Common.Loc.T("Dw_Roi_Measured", g.PitchPx.ToString("F1"))
+                    : "";
 
                 // 창 폭은 간격 대비 비율로 같이 보여 준다 — 절대 픽셀만 보면 좁은지 알 수 없는데,
                 // 너무 좁으면 ROI 가 조금만 어긋나도 액적이 창 밖으로 빠져 안 잡힌다.
                 double win = Math.Min(GuideWindowPx, pitch);
-                return $"ROI — 간격 {pitch:F1}px({_procCfg.NozzlePitchUm:F0}µm) · " +
-                       $"창폭 {win:F0}px({win / pitch * 100:F0}%) · " +
-                       $"{Upp:F3}µm/px · Y {GuideTopPx:F0}~{GuideBottomPx:F0}px{cols}{meas}";
+                return Common.Loc.T("Dw_Roi_Summary",
+                           pitch.ToString("F1"), _procCfg.NozzlePitchUm.ToString("F0"),
+                           win.ToString("F0"), (win / pitch * 100).ToString("F0"),
+                           Upp.ToString("F3"),
+                           GuideTopPx.ToString("F0"), GuideBottomPx.ToString("F0"))
+                       + cols + meas;
             }
         }
 
@@ -555,10 +562,10 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         // 차트 헤더 제목 — 축 이름만으로는 무슨 그래프인지 안 보인다(실장 피드백 2026-07-23).
         // 각 차트 위에 명시적인 제목을 표시한다. 가운데 차트는 측정 방식에 따라 의미가 바뀐다.
-        public string VelocityChartTitle => "토출 속도 Velocity (m/s) — X: 노즐 번호";
-        public string VolumeChartTitle   => "액적 부피 Volume (pL) — X: 노즐 번호";
+        public string VelocityChartTitle => Common.Loc.T("Dw_Chart_Velocity");
+        public string VolumeChartTitle   => Common.Loc.T("Dw_Chart_Volume");
 
-        private string _positionChartTitle = "낙하 위치 Drop Position (µm) — X: 노즐 번호";
+        private string _positionChartTitle = Common.Loc.T("Dw_Chart_Position");
         public string PositionChartTitle
         {
             get => _positionChartTitle;
@@ -679,7 +686,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             LoggerService.WriteToFile("INFO", "[DW] 차트 구성 시작");
             BuildCharts();
+
+            // 언어를 바꾸면 Loc.T 로 굳혀 둔 줄들을 다시 푼다. 체인/조명/프레임 줄은 타이머가
+            // 매 틱 다시 쓰므로 스스로 따라오고, 여기 적힌 것만 알려 주면 된다.
+            Common.Loc.LanguageChanged += OnLanguageChanged;
+
             LoggerService.WriteToFile("INFO", "[DW] VM init 완료");
+        }
+
+        private void OnLanguageChanged()
+        {
+            OnPropertyChanged(nameof(GuideSummary));
+            OnPropertyChanged(nameof(VelocityChartTitle));
+            OnPropertyChanged(nameof(VolumeChartTitle));
+            // LastResultText / PositionChartTitle 은 측정 결과의 사본이라 건드리지 않는다 —
+            // 다음 측정에서 새 언어로 다시 쓰인다.
         }
 
         // Set Delay Time 버튼 — 현재 Delay Time 을 Delay 1/2 로 저장하고 스트로브에 실제로 적용한다.
@@ -1058,7 +1079,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             RaiseMeasureCanExecute();
 
             // 개별 사유는 StopSpitAsync 가 이미 로그로 남겼다. 여기선 화면 요약만.
-            LastResultText = idle ? "중단됨" : "중단 실패 — 토출 정지 미확인";
+            LastResultText = Common.Loc.T(idle ? "Dw_Res_Aborted" : "Dw_Res_AbortFailed");
             ClearResultCard();
         }
 
@@ -1267,7 +1288,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public TriggerLamp LightLamp { get => _lightLamp; private set { _lightLamp = value; OnPropertyChanged(); } }
         public TriggerLamp FrameLamp { get => _frameLamp; private set { _frameLamp = value; OnPropertyChanged(); } }
 
-        private string _chainText = "정지", _lightText = "-", _frameText = "-";
+        private string _chainText = Common.Loc.T("Dw_Chain_Stopped"), _lightText = "-", _frameText = "-";
         private string _triggerDiagnosis = "", _triggerWarning = "";
 
         /// <summary>체인 줄 — 기동 여부와 분주 결과. "기동했다"는 DAQmx 가 설정을 받아들였다는 뜻이다.</summary>
@@ -1339,9 +1360,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
             ChainLamp = running ? TriggerLamp.Ok
                       : _chainStartFailed ? TriggerLamp.Fail
                       : TriggerLamp.Idle;
-            ChainText = running ? $"1/{_trigCfg.DivideRatio} → {expected:F1} fps 기대"
-                      : _chainStartFailed ? "기동 실패"
-                      : "정지";
+            ChainText = running ? Common.Loc.T("Dw_Chain_Running", _trigCfg.DivideRatio, expected.ToString("F1"))
+                      : _chainStartFailed ? Common.Loc.T("Dw_Chain_StartFailed")
+                      : Common.Loc.T("Dw_Chain_Stopped");
 
             // ── 조명 ──
             if (!running)
@@ -1362,11 +1383,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 LightLamp = TriggerHealth.Light(_lightMode, _strobe.ExpectedRunMode);
                 LightText = _lightMode switch
                 {
-                    null => "읽기 실패",
+                    null => Common.Loc.T("Dw_Light_ReadFail"),
                     0    => "OFF",
                     1    => "Continuous",
                     2    => "Pulse",
-                    _    => $"모드 {_lightMode}",
+                    _    => Common.Loc.T("Dw_Light_Mode", _lightMode),
                 };
             }
 
@@ -1383,12 +1404,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
             FrameLamp = TriggerHealth.Frame(running, IsReceivingFrames, measured, target,
                                             _frameRate.SecondsSinceLast(now));
             FrameText = !running || !IsReceivingFrames
-                ? (running ? "라이브/측정 중에만 표시" : "-")
-                : capped
-                    ? $"{measured:F1} fps  (라이브 상한 {target:F1})"
-                    : $"{measured:F1} fps  (기대 {target:F1})";
+                ? (running ? Common.Loc.T("Dw_Frame_LiveOnly") : "-")
+                : Common.Loc.T(capped ? "Dw_Frame_Capped" : "Dw_Frame_Expected",
+                               measured.ToString("F1"), target.ToString("F1"));
 
-            TriggerDiagnosis = TriggerHealth.Diagnose(ChainLamp, LightLamp, FrameLamp) ?? "";
+            // 진단문은 디바이스 계층이 "어느 조합인가"만 돌려주고(TriggerAdvice), 문장은 화면 말로 여기서 고른다.
+            TriggerDiagnosis = TriggerHealth.Diagnose(ChainLamp, LightLamp, FrameLamp) is TriggerAdvice a
+                             ? Common.Loc.T("Dw_Diag_" + a)
+                             : "";
         }
 
         // 새 측정용 취소 토큰. 이전 것은 정리하고 교체한다(Abort 가 이 토큰을 취소한다).
@@ -1404,7 +1427,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
         {
             if (drops == null || drops.Count == 0)
             {
-                LastResultText = "액적 미검출";
+                LastResultText = Common.Loc.T("Dw_Res_NoDrops");
                 ClearResultCard();
                 MeasureMarks = null;                     // 초록 마커 지움 — 분홍 가이드는 남는다
                 _mainVM.AddLog($"[VISION] DropWatcher: {action}({src}) — 액적 미검출", LogLevel.Warning);
@@ -1430,8 +1453,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
             string? clip = Platform.Infrastructure.Devices.DropWatcher.DropWatcherProcessor.ClippedWarning(drops);
 
             LastResultText = okVel.Length > 0
-                ? $"노즐 {drops.Count}개 · 직경 {avgDia:F1}µm · 부피 {avgVol:F1}pL · 속도 {okVel.Average():F2}m/s (편차 {okVel.Max() - okVel.Min():F2})"
-                : $"노즐 {drops.Count}개 · 직경 {avgDia:F1}µm · 부피 {avgVol:F1}pL";
+                ? Common.Loc.T("Dw_Res_Summary", drops.Count, avgDia.ToString("F1"), avgVol.ToString("F1"),
+                               okVel.Average().ToString("F2"), (okVel.Max() - okVel.Min()).ToString("F2"))
+                : Common.Loc.T("Dw_Res_SummaryNoVel", drops.Count, avgDia.ToString("F1"), avgVol.ToString("F1"));
             if (clip != null) LastResultText += $" ※{clip}";
 
             ResultNozzles  = drops.Count.ToString();
@@ -1473,7 +1497,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
 
             ApplyCharts(labels, vel, posUm, volPl, "Drop Position (um)",
-                        "낙하 위치 Drop Position (µm) — X: 노즐 번호");
+                        Common.Loc.T("Dw_Chart_Position"));
         }
 
         // 노즐별 3개 차트(속도/위치/부피)를 한 번에 갱신. 단일프레임·2점 측정이 공유한다.
@@ -1507,7 +1531,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             if (Math.Abs(Delay2Us - Delay1Us) < 1e-6)
             {
-                LastResultText = "Delay 1 과 Delay 2 가 같습니다";
+                LastResultText = Common.Loc.T("Dw_Res_DelaySame");
                 ClearResultCard();
                 _mainVM.AddLog($"[VISION] DropWatcher: {action} — Delay 1/2 를 서로 다르게 설정하세요.", LogLevel.Warning);
                 return;
@@ -1515,7 +1539,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             if (!EnsureStrobe())
             {
-                LastResultText = "스트로브 미연결 — 2점 측정 불가";
+                LastResultText = Common.Loc.T("Dw_Res_NoStrobe");
                 ClearResultCard();
                 _mainVM.AddLog($"[VISION] DropWatcher: {action} — 스트로브 컨트롤러에 연결할 수 없어 측정을 건너뜁니다. " +
                                "단일 프레임 측정은 Measure Velocity 를 쓰세요.", LogLevel.Warning);
@@ -1584,13 +1608,15 @@ namespace IJPSystem.Platform.HMI.ViewModels
         private void ReportTwoPoint(string action, DropVelocityResult r)
         {
             // 트리거 비동기 상태의 측정은 위상이 보장되지 않는다 — 결과에 명시해 오독을 막는다.
-            string sync = IsTriggerSynced ? "" : " ※트리거 비동기(참고값)";
+            string sync = IsTriggerSynced ? "" : " ※" + Common.Loc.T("Dw_Res_NotSynced");
             // 품질 저하·불토출 등은 결과를 신뢰하기 어렵게 만드는 요소라 요약에 함께 띄운다.
             string warn = r.Warnings.Count > 0 ? $" ※{string.Join(" / ", r.Warnings)}" : "";
 
             LastResultText =
-                $"노즐 {r.Nozzles.Count}개 · 속도 {r.VelocityMps:F2}m/s (편차 {r.VelocitySpreadMps:F2}) · " +
-                $"직경 {r.DiameterUm:F1}µm · 부피 {r.VolumePl:F1}pL · Δt {Math.Abs(r.Time2Us - r.Time1Us):F1}µs{sync}{warn}";
+                Common.Loc.T("Dw_Res_TwoPoint", r.Nozzles.Count, r.VelocityMps.ToString("F2"),
+                             r.VelocitySpreadMps.ToString("F2"), r.DiameterUm.ToString("F1"),
+                             r.VolumePl.ToString("F1"), Math.Abs(r.Time2Us - r.Time1Us).ToString("F1"))
+                + sync + warn;
 
             // 목표 4~6 m/s 를 벗어나면 파형/압력 조정이 필요하다는 신호라 경고로 올린다.
             bool clean = r.InTargetRange() && r.Warnings.Count == 0;
@@ -1622,7 +1648,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
                         r.Nozzles.Select(v => v.FallDistanceUm).ToArray(),
                         r.Nozzles.Select(v => v.VolumePl).ToArray(),
                         "Fall in Δt (um)",
-                        "Δt 낙하거리 Fall in Δt (µm) — X: 노즐 번호");
+                        Common.Loc.T("Dw_Chart_FallDt"));
         }
 
         // ── Live View: 연속 캡쳐로 최신 프레임을 계속 갱신 ─────────────────────
@@ -1748,8 +1774,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title            = "이미지 파일 선택",
-                Filter           = "이미지 파일|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff|모든 파일|*.*",
+                Title            = Common.Loc.T("Cm_Dlg_OpenImage"),
+                Filter           = Common.Loc.T("Cm_Dlg_ImageFilter"),
                 InitialDirectory = defaultDir,
                 Multiselect      = false,
             };

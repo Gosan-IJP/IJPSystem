@@ -30,7 +30,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Header -->
-                <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Text="P+(Purge/양압)"
+                <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Text="{DynamicResource Pmc_Lbl_Positive}"
                            Foreground="#FB923C" FontSize="9" FontWeight="Bold" FontFamily="Consolas"/>
                 <TextBlock Grid.Row="0" Grid.Column="2" Text="kPa"
                            Foreground="#64748B" FontSize="8" FontFamily="Consolas"
@@ -77,7 +77,7 @@
                     <ColumnDefinition Width="38"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Text="P-(Meniscus/음압)"
+                <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Text="{DynamicResource Pmc_Lbl_Negative}"
                            Foreground="#C084FC" FontSize="9" FontWeight="Bold" FontFamily="Consolas"/>
                 <TextBlock Grid.Row="0" Grid.Column="2" Text="kPa"
                            Foreground="#64748B" FontSize="8" FontFamily="Consolas"

@@ -105,7 +105,7 @@
                 <!-- 값의 주인은 레시피 티칭의 PRINT ORIGIN 이다 — 여기서 Set 하면 그 자리가 바뀐다.
                      어디에 적히는지 안 보이면 "원점만 바꾼 줄" 알고 누르게 된다. -->
                 <TextBlock x:Name="OrgWhere" Foreground="#64748B" FontSize="11" Margin="0,0,0,8"
-                           Text="레시피 티칭의 PRINT ORIGIN (X·Y) 에 저장됩니다 — Z 는 티칭값 그대로."/>
+                           Text="{DynamicResource Po_Hint_SavedTo}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
@@ -148,6 +148,6 @@
              (어디에 적히는지는 Print Origin 제목 밑에 이미 있다) -->
         <TextBlock Grid.Row="5" Foreground="#94A3B8" FontSize="12" TextAlignment="Center"
                    TextWrapping="Wrap" VerticalAlignment="Top" Margin="0,12,0,0"
-                   Text="현재 스테이지 위치(X·Y)를 인쇄 원점으로 잡습니다."/>
+                   Text="{DynamicResource Po_Hint_UseCurrent}"/>
     </Grid>
 </Window>

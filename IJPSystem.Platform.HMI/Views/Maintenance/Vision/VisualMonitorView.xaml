@@ -52,20 +52,20 @@
                 <Border Width="1" Background="#334155" Margin="14,2"/>
 
                 <!-- 뷰 툴 -->
-                <Button Style="{StaticResource VmToolButton}" Command="{Binding SetToolCommand}" CommandParameter="Zoom"   ToolTip="확대 (클릭/휠)">
+                <Button Style="{StaticResource VmToolButton}" Command="{Binding SetToolCommand}" CommandParameter="Zoom"   ToolTip="{DynamicResource Vm_Tip_Zoom}">
                     <TextBlock Text="🔍 Zoom" Foreground="White"/></Button>
-                <Button Style="{StaticResource VmToolButton}" Command="{Binding SetToolCommand}" CommandParameter="Select" ToolTip="십자선 이동">
+                <Button Style="{StaticResource VmToolButton}" Command="{Binding SetToolCommand}" CommandParameter="Select" ToolTip="{DynamicResource Vm_Tip_MoveCross}">
                     <TextBlock Text="➤ Select" Foreground="White"/></Button>
-                <Button Style="{StaticResource VmToolButton}" Command="{Binding SetToolCommand}" CommandParameter="Pan"    ToolTip="화면 이동">
+                <Button Style="{StaticResource VmToolButton}" Command="{Binding SetToolCommand}" CommandParameter="Pan"    ToolTip="{DynamicResource Vm_Tip_Pan}">
                     <TextBlock Text="✋ Pan" Foreground="White"/></Button>
-                <Button Style="{StaticResource VmToolButton}" Command="{Binding FitCommand}" ToolTip="화면 맞춤 (이미지 전체 보기)">
+                <Button Style="{StaticResource VmToolButton}" Command="{Binding FitCommand}" ToolTip="{DynamicResource Vm_Tip_FitView}">
                     <TextBlock Text="⤢ Fit" Foreground="White"/></Button>
 
                 <Border Width="1" Background="#334155" Margin="14,2"/>
 
-                <Button Style="{StaticResource VmToolButton}" Command="{Binding ToggleCrossLineCommand}" ToolTip="크로스라인 표시/숨김">
+                <Button Style="{StaticResource VmToolButton}" Command="{Binding ToggleCrossLineCommand}" ToolTip="{DynamicResource Vm_Tip_ToggleCross}">
                     <TextBlock Text="✛ Cross" Foreground="White"/></Button>
-                <Button Style="{StaticResource VmToolButton}" Command="{Binding CenterCrossCommand}" ToolTip="크로스라인 중앙 정렬">
+                <Button Style="{StaticResource VmToolButton}" Command="{Binding CenterCrossCommand}" ToolTip="{DynamicResource Vm_Tip_CenterCross}">
                     <TextBlock Text="⊹ Center" Foreground="White"/></Button>
 
                 <Border Width="1" Background="#334155" Margin="14,2"/>

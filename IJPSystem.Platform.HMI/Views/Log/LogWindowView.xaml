@@ -123,7 +123,7 @@
 
                     <Button Content="ALL"
                             Command="{Binding SetCategoryCommand}" CommandParameter="ALL"
-                            ToolTip="전체 로그">
+                            ToolTip="{DynamicResource Lw_Tip_All}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Setter Property="Width" Value="72"/>
@@ -140,7 +140,7 @@
 
                     <Button Content="LOGIN/NAV"
                             Command="{Binding SetCategoryCommand}" CommandParameter="LOGIN_NAV"
-                            ToolTip="로그인/권한/화면 전환 — [AUTH] [NAV]">
+                            ToolTip="{DynamicResource Lw_Tip_Auth}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -156,7 +156,7 @@
 
                     <Button Content="SEQUENCE"
                             Command="{Binding SetCategoryCommand}" CommandParameter="SEQ"
-                            ToolTip="시퀀스 실행 — [SEQ] [INITIALIZE] [PRINT]&#x0a;스텝 시작/완료/실패 추적">
+                            ToolTip="{DynamicResource Lw_Tip_Seq}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -172,7 +172,7 @@
 
                     <Button Content="MOTION"
                             Command="{Binding SetCategoryCommand}" CommandParameter="MOTION"
-                            ToolTip="모터 — [MOTION]&#x0a;조그/티칭/포인트 이동, 도달 오차·InPos 미달">
+                            ToolTip="{DynamicResource Lw_Tip_Motion}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -186,9 +186,9 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="IO / 유체"
+                    <Button Content="{DynamicResource Lw_Tab_IoFluid}"
                             Command="{Binding SetCategoryCommand}" CommandParameter="IO"
-                            ToolTip="IO·유체 계통 — [IO] [PNID] [VALVE] [PRESSURE] [MENISCUS] [VV]&#x0a;DI/DO 신호 변화, 밸브 조작, 압력/메니스커스">
+                            ToolTip="{DynamicResource Lw_Tip_IoFluid}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -204,7 +204,7 @@
 
                     <Button Content="VISION"
                             Command="{Binding SetCategoryCommand}" CommandParameter="VISION"
-                            ToolTip="비전 — [VISION] [DW]&#x0a;카메라 조작, 드랍와처 측정">
+                            ToolTip="{DynamicResource Lw_Tip_Vision}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -220,7 +220,7 @@
 
                     <Button Content="RECIPE"
                             Command="{Binding SetCategoryCommand}" CommandParameter="RECIPE"
-                            ToolTip="인쇄 조건 변경 — [RECIPE] [WAVEFORM] [PATTERN]">
+                            ToolTip="{DynamicResource Lw_Tip_Recipe}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -236,7 +236,7 @@
 
                     <Button Content="ALARM"
                             Command="{Binding SetCategoryCommand}" CommandParameter="ALARM"
-                            ToolTip="알람 발생/해제 — [ALARM]&#x0a;발생 시점의 장비 스냅샷 포함">
+                            ToolTip="{DynamicResource Lw_Tip_Alarm}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -252,7 +252,7 @@
 
                     <Button Content="SYSTEM"
                             Command="{Binding SetCategoryCommand}" CommandParameter="SYSTEM"
-                            ToolTip="시스템 — [BOOT] [CONFIG] [LOG] [LINK] [HEAD] [ComiEcat] [DASH]&#x0a;기동/설정 로드, 드라이버 링크 끊김·복구">
+                            ToolTip="{DynamicResource Lw_Tip_System}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -268,7 +268,7 @@
 
                     <Button Content="ERROR"
                             Command="{Binding SetCategoryCommand}" CommandParameter="ERROR"
-                            ToolTip="Error / Fatal 레벨만 표시 — 장애 빠른 진단&#x0a;(이때 LEVEL 콤보는 무시됨)">
+                            ToolTip="{DynamicResource Lw_Tip_ErrorOnly}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource CategoryToggleButton}">
                                 <Style.Triggers>
@@ -371,13 +371,13 @@
                         Width="130" Height="38"
                         Style="{StaticResource ModernActionButton}"
                         Background="#334155" BorderBrush="#475569"
-                        ToolTip="현재 필터로 조회된 로그를 CSV 로 저장"/>
+                        ToolTip="{DynamicResource Lw_Tip_ExportCsv}"/>
 
                 <!-- 상세 로그 — 재현 안 되는 문제를 한 번 더 돌려 잡을 때. 30분 뒤 스스로 꺼진다.
                      시한을 둔 이유: 켜 둔 채 잊으면 하루 만에 총량 상한에 걸려 옛 로그가 먼저 지워진다. -->
                 <Button Content="{Binding VerboseButtonText}" Command="{Binding ToggleVerboseCommand}"
                         Width="170" Height="38" Margin="12,0,0,0"
-                        ToolTip="메니스커스 폴링·Modbus 쓰기, 드랍와처 트리거 실적, PCC 상태 전이를 30분 동안 줄마다 남깁니다. 시한이 지나면 스스로 꺼지고 로그에 그 사실이 남습니다 — 켜 둔 채 두면 로그가 빨리 차서 옛 로그가 먼저 지워집니다.">
+                        ToolTip="{DynamicResource Lw_Tip_Verbose}">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource ModernActionButton}">
                             <Setter Property="Background"  Value="#334155"/>
@@ -395,23 +395,23 @@
 
                 <!-- 원격 분석용 묶음 — 로그·DB·설정·PCC cfg·엔진 로그·장비 정보를 zip 하나로.
                      고객에게 "이 버튼 눌러서 나온 파일을 보내 주세요" 한마디로 끝나게 하려는 것이다. -->
-                <Button Content="로그 압축" Command="{Binding CompressLogsCommand}"
+                <Button Content="{DynamicResource Lw_Btn_Zip}" Command="{Binding CompressLogsCommand}"
                         Width="130" Height="38" Margin="12,0,0,0"
                         Style="{StaticResource ModernActionButton}"
                         Background="#1E3A5F" BorderBrush="#3B82F6"
-                        ToolTip="최근 30일 로그, 로그·레시피·알람 DB, 설정 파일, PCC cfg·엔진 로그, 장비 정보를 zip 하나로 저장합니다. 비전 이미지는 넣지 않습니다."/>
+                        ToolTip="{DynamicResource Lw_Tip_Zip}"/>
                 <!-- 로그 리포트 — 점검·추이 차트·운전별 단계 시간을 HTML 로 만들어 브라우저로 연다.
                      차트를 HMI 가 그리지 않는다(제어 PC Skia 글꼴 손상 · x86 메모리). 운전 중에는 막힌다. -->
-                <Button Content="리포트 (오늘)" Command="{Binding ReportTodayCommand}"
+                <Button Content="{DynamicResource Lw_Btn_ReportToday}" Command="{Binding ReportTodayCommand}"
                         Width="130" Height="38" Margin="12,0,0,0"
                         Style="{StaticResource ModernActionButton}"
                         Background="#134E4A" BorderBrush="#14B8A6"
-                        ToolTip="오늘 로그로 점검 결과·메모리/메니스커스 추이·운전별 단계 시간 리포트를 만들어 브라우저로 엽니다. C:\Logs\Report 에 저장됩니다."/>
-                <Button Content="리포트 (7일)" Command="{Binding ReportWeekCommand}"
+                        ToolTip="{DynamicResource Lw_Tip_ReportToday}"/>
+                <Button Content="{DynamicResource Lw_Btn_Report7d}" Command="{Binding ReportWeekCommand}"
                         Width="130" Height="38" Margin="8,0,0,0"
                         Style="{StaticResource ModernActionButton}"
                         Background="#134E4A" BorderBrush="#14B8A6"
-                        ToolTip="최근 7일 로그로 리포트를 만듭니다. 로그가 150MB 를 넘으면 오래된 날부터 뺍니다."/>
+                        ToolTip="{DynamicResource Lw_Tip_Report7d}"/>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

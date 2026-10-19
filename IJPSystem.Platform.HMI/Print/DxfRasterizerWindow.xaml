@@ -175,13 +175,13 @@
                              도구를 고를 이유가 없고, 고르게 하면 "지금 무슨 모드인지"를 또 봐야 한다.
                              연필(그리기)은 Edit Panel 이 하는 일이라 뺐다. -->
                         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Width="26" Margin="0,2,0,0">
-                            <Button Style="{StaticResource ToolBtn}" Content="🔍" ToolTip="확대 (휠 위로)"
+                            <Button Style="{StaticResource ToolBtn}" Content="🔍" ToolTip="{DynamicResource Dxf_Tip_ZoomIn}"
                                     Click="ZoomIn_Click"/>
-                            <Button Style="{StaticResource ToolBtn}" Content="🔎" ToolTip="축소 (휠 아래로)"
+                            <Button Style="{StaticResource ToolBtn}" Content="🔎" ToolTip="{DynamicResource Dxf_Tip_ZoomOut}"
                                     Click="ZoomOut_Click"/>
                             <Button Style="{StaticResource ToolBtn}" Content="1:1" FontSize="10"
-                                    ToolTip="실제 픽셀 크기" Click="ZoomActual_Click"/>
-                            <Button Style="{StaticResource ToolBtn}" Content="✋" ToolTip="가운데로 되돌리기 (그냥 끌어도 이동)"
+                                    ToolTip="{DynamicResource Dxf_Tip_ActualSize}" Click="ZoomActual_Click"/>
+                            <Button Style="{StaticResource ToolBtn}" Content="✋" ToolTip="{DynamicResource Dxf_Tip_Recenter}"
                                     Click="ZoomToFit_Click"/>
                         </StackPanel>
 
@@ -277,7 +277,7 @@
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding DropPitchXText}" Foreground="#64748B" FontFamily="Consolas"
                                            FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
-                                           ToolTip="방울 하나의 간격 = 25.4 ÷ DPI"/>
+                                           ToolTip="{DynamicResource Dxf_Tip_DropPitch}"/>
                             </Grid>
                         </Border>
                     </Grid>
@@ -296,7 +296,7 @@
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding DropPitchYText}" Foreground="#64748B" FontFamily="Consolas"
                                            FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
-                                           ToolTip="방울 하나의 간격 = 25.4 ÷ DPI"/>
+                                           ToolTip="{DynamicResource Dxf_Tip_DropPitch}"/>
                             </Grid>
                         </Border>
                     </Grid>
@@ -493,10 +493,10 @@
                                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="시작"   Foreground="#64748B" FontSize="11"/>
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="종료"   Foreground="#64748B" FontSize="11"/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="폭"     Foreground="#64748B" FontSize="11"/>
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="스와스" Foreground="#64748B" FontSize="11"/>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cm_Lbl_Start}"   Foreground="#64748B" FontSize="11"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cm_Lbl_End}"   Foreground="#64748B" FontSize="11"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Cm_Lbl_Width}"     Foreground="#64748B" FontSize="11"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Cm_Lbl_Swath}" Foreground="#64748B" FontSize="11"/>
 
                             <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding PrintStartText}"
                                        Foreground="#E2E8F0" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>

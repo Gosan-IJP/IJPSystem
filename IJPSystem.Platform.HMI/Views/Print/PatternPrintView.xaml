@@ -247,13 +247,13 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
                             <Button Style="{StaticResource ToolbarBtn}" Content="🔍" Margin="0,0,4,0"
                                     Command="{Binding Monitor.ZoomInCommand}"
-                                    ToolTip="확대 (휠로 확대/축소도 가능)"/>
+                                    ToolTip="{DynamicResource Pp_Tip_Zoom}"/>
                             <Button Style="{StaticResource ToolbarBtn}" Content="⤢"  Margin="0,0,4,0"
                                     Command="{Binding Monitor.FitCommand}"
-                                    ToolTip="화면 맞춤 (이미지 전체 보기)"/>
+                                    ToolTip="{DynamicResource Vm_Tip_FitView}"/>
                             <Button Content="✋" Margin="0,0,0,0"
                                     Command="{Binding Monitor.SetToolCommand}" CommandParameter="Pan"
-                                    ToolTip="이동 (드래그로 화면 이동)">
+                                    ToolTip="{DynamicResource Pp_Tip_Pan}">
                                 <Button.Style>
                                     <!-- 이동 모드일 때 활성 표시 -->
                                     <Style TargetType="Button" BasedOn="{StaticResource ToolbarBtn}">
@@ -270,7 +270,7 @@
                         <StackPanel Grid.Column="4" Orientation="Horizontal">
                             <Button Content="Toggle Cross line" Height="28" Margin="0,0,6,0"
                                     Command="{Binding Monitor.ToggleCrossLineCommand}"
-                                    ToolTip="크로스라인 표시/숨김">
+                                    ToolTip="{DynamicResource Vm_Tip_ToggleCross}">
                                 <Button.Style>
                                     <!-- 켜져 있으면 강조해 현재 상태를 알 수 있게 함 -->
                                     <Style TargetType="Button" BasedOn="{StaticResource ActionBtn}">
@@ -286,7 +286,7 @@
                                       BorderBrush="#334155" VerticalContentAlignment="Center" FontWeight="Bold"
                                       ItemsSource="{Binding Monitor.Sources}"
                                       SelectedItem="{Binding Monitor.SelectedSource}"
-                                      ToolTip="카메라 소스"/>
+                                      ToolTip="{DynamicResource Pp_Tip_CamSource}"/>
                         </StackPanel>
                     </Grid>
 
@@ -716,7 +716,7 @@
                             <!-- 자가진단 — 통신·주소·쓰기·RUN 을 순서대로 짚고 판정을 로그에 남긴다.
                                  RUN 시험이 장비를 잠깐 돌리므로 정비 권한에서만 보인다. -->
                             <Button Style="{StaticResource ActionBtn}" Height="24" Margin="0,5,0,0"
-                                    FontSize="11" Content="DMD 자가진단"
+                                    FontSize="11" Content="{DynamicResource Pp_Btn_DmdSelfTest}"
                                     Command="{Binding DiagnoseMeniscusCommand}"
                                     Visibility="{Binding ShowMeniscusDiagnose,
                                                  Converter={StaticResource BooleanToVisibilityConverter}}"/>
@@ -894,7 +894,7 @@
                                                 Command="{Binding DataContext.MovePointCommand,
                                                           RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
-                                                ToolTip="활성 레시피의 티칭 좌표로 이동 (원점복귀·레시피 적용 후 가능)">
+                                                ToolTip="{DynamicResource Pp_Tip_MoveTaught}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="◎" FontSize="13" Foreground="#60A5FA"
                                                            VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -1009,7 +1009,7 @@
                             <Button Height="32" Margin="0,0,0,5"
                                     Content="Load Print data"
                                     Command="{Binding LoadPrintDataCommand}"
-                                    ToolTip="아래 목록에서 고른 것을 엔진 메모리로 올립니다(고른 것이 없으면 가장 최근 것). 같은 것을 다시 올릴 때도 이 버튼을 씁니다.">
+                                    ToolTip="{DynamicResource Pp_Tip_LoadPrintData}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource ActionBtn}">
                                         <Setter Property="Background"  Value="#1D4ED8"/>
@@ -1033,7 +1033,7 @@
                                       DisplayMemberPath="Label"
                                       IsEnabled="{Binding CanPickPrintData}"
                                       SelectedItem="{Binding SelectedPrintData, Mode=TwoWay}"
-                                      ToolTip="최근 저장된 인쇄 데이터 — 고른 뒤 [Load Print data] 를 눌러야 올라갑니다"/>
+                                      ToolTip="{DynamicResource Pp_Tip_PrintDataList}"/>
 
                             <Border Padding="8,6" Margin="0,0,0,5" CornerRadius="6"
                                     Background="#0D1520" BorderBrush="#334155" BorderThickness="1">
@@ -1047,7 +1047,7 @@
                                          X 를 찍는 줄 알고 Y 를 찍는다. 잉크가 나간 뒤엔 못 되돌린다. -->
                                     <TextBlock Foreground="#FB923C" FontSize="10" TextWrapping="Wrap"
                                                Margin="0,5,0,0" FontWeight="Bold"
-                                               Text="▲ 고른 것이 아직 안 올라갔습니다 — [Load Print data] 를 누르세요">
+                                               Text="{DynamicResource Pp_Warn_StalePick}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Collapsed"/>

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:print="clr-namespace:IJPSystem.Platform.HMI.Print"
-        Title="패턴 미리보기" Height="760" Width="1180"
+        Title="{DynamicResource Pv_Title}" Height="760" Width="1180"
         WindowStartupLocation="CenterOwner"
         Background="#0B0F1A" FontFamily="Segoe UI">
     <!-- 색은 나머지 화면과 같은 팔레트다(2026-09-12). 이 창만 밝은 회색이라, 어두운 인쇄 화면에서
@@ -110,7 +110,7 @@
         <!-- ══ 미리보기 ══════════════════════════════════════════════════ -->
         <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" Padding="8">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="발사 지도  (가로 = 노즐, 세로 = 스캔 진행, 진할수록 큰 방울 · 회색 줄무늬 = 노즐 없음)"
+                <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Pv_Lbl_FireMap}"
                            Foreground="#94A3B8" FontSize="12" Margin="2,0,0,6"/>
                 <print:PatternPreview x:Name="Preview"/>
             </DockPanel>
@@ -123,10 +123,10 @@
                 <!-- 원본 -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="원본 이미지"/>
-                        <TextBlock x:Name="SourceText" Text="(없음)" Foreground="#94A3B8" FontSize="11"
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{DynamicResource Pv_Lbl_SourceImage}"/>
+                        <TextBlock x:Name="SourceText" Text="{DynamicResource Pv_Lbl_None}" Foreground="#94A3B8" FontSize="11"
                                    FontFamily="Consolas" TextTrimming="CharacterEllipsis"/>
-                        <Button Style="{StaticResource Act}" Content="이미지 열기" Click="OpenImage_Click"/>
+                        <Button Style="{StaticResource Act}" Content="{DynamicResource Pv_Btn_OpenImage}" Click="OpenImage_Click"/>
                     </StackPanel>
                 </Border>
 
@@ -136,12 +136,12 @@
                 <Border x:Name="SwathCard" Style="{StaticResource Card}" Margin="0,0,0,10"
                         Visibility="Collapsed">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="스와스"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{DynamicResource Dxf_Lbl_Swath}"/>
                         <TextBlock x:Name="SwathText" Text="1 / 1" Foreground="#CBD5E1" FontSize="12"
                                    FontFamily="Consolas" Margin="0,0,0,4"/>
                         <TextBlock x:Name="SwathHint" Foreground="#94A3B8" FontSize="10"
                                    TextWrapping="Wrap" Margin="0,0,0,6"
-                                   Text="도면이 헤드보다 넓어 여러 폭으로 나눠 찍습니다. 폭마다 그림이 따로입니다."/>
+                                   Text="{DynamicResource Pv_Hint_MultiSwath}"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -149,9 +149,9 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Button x:Name="PrevSwathBtn" Grid.Column="0" Style="{StaticResource Act}"
-                                    Content="◀ 이전" Click="PrevSwath_Click"/>
+                                    Content="{DynamicResource Pv_Btn_Prev}" Click="PrevSwath_Click"/>
                             <Button x:Name="NextSwathBtn" Grid.Column="2" Style="{StaticResource Act}"
-                                    Content="다음 ▶" Click="NextSwath_Click"/>
+                                    Content="{DynamicResource Pv_Btn_Next}" Click="NextSwath_Click"/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -159,31 +159,31 @@
                 <!-- 노즐 배열 -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="노즐 배열" Margin="0,0,0,2"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{DynamicResource Pv_Lbl_NozzleLayout}" Margin="0,0,0,2"/>
                         <!-- 이 값들이 미확인이라 화면에서 바꿀 수 있게 둔다. 실장 스핏 한 줄로
                              확정되면 장비 설정(MachineData.db)으로 옮긴다. -->
-                        <TextBlock Text="※ 실물 확인 전 가정값입니다" Foreground="#FBBF24" FontSize="10" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Pv_Lbl_AssumedValues}" Foreground="#FBBF24" FontSize="10" Margin="0,0,0,8"/>
 
                         <!-- 기본값은 S800 · 600dpi 조합이다(2026-09-12). 2열 × 400 = 800 노즐,
                              한 열 안 84.7 → 열 오프셋은 그 절반인 42.35, 실효 42.35µm = 600dpi 로
                              cfg 의 Xdpi = 600 과 맞는다. 예전 기본값(3열 × 266 / 254.1)은 다른 헤드를
                              가정한 값이었다. ★실물 폭(33.9mm)이나 스핏 간격으로 한 번 확인할 것. -->
-                        <TextBlock Style="{StaticResource Lbl}" Text="열 수"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_Columns}"/>
                         <TextBox  x:Name="RowsBox"        Style="{StaticResource Num}" Text="2"/>
 
-                        <TextBlock Style="{StaticResource Lbl}" Text="열당 노즐 수"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_PerColumn}"/>
                         <TextBox  x:Name="PerRowBox"      Style="{StaticResource Num}" Text="400"/>
 
-                        <TextBlock Style="{StaticResource Lbl}" Text="한 열 안 간격 [µm]"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_PitchInColumn}"/>
                         <TextBox  x:Name="InRowPitchBox"  Style="{StaticResource Num}" Text="84.7"/>
 
-                        <TextBlock Style="{StaticResource Lbl}" Text="열 오프셋 [µm]"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_ColumnOffset}"/>
                         <TextBox  x:Name="RowOffsetBox"   Style="{StaticResource Num}" Text="42.35"/>
 
-                        <TextBlock Style="{StaticResource Lbl}" Text="번호 규약"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_NumberingRule}"/>
                         <ComboBox x:Name="OrderBox" Style="{StaticResource Pick}" SelectedIndex="0">
-                            <ComboBoxItem Content="번갈아 (번호 1 = X 한 칸)"/>
-                            <ComboBoxItem Content="한 열씩 (열을 끝까지)"/>
+                            <ComboBoxItem Content="{DynamicResource Pv_Opt_Interleaved}"/>
+                            <ComboBoxItem Content="{DynamicResource Pv_Opt_ByColumn}"/>
                         </ComboBox>
                     </StackPanel>
                 </Border>
@@ -193,22 +193,22 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="RIP"/>
 
-                        <TextBlock Style="{StaticResource Lbl}" Text="방울 단계"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_DropLevels}"/>
                         <TextBox x:Name="LevelsBox"   Style="{StaticResource Num}" Text="2"/>
 
-                        <TextBlock Style="{StaticResource Lbl}" Text="스캔 스텝 [µm]  (0 = 실효 간격)"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_ScanStep}"/>
                         <TextBox x:Name="ScanStepBox" Style="{StaticResource Num}" Text="0"/>
 
                         <!-- 변환이 만든 BMP 는 가로 1픽셀 = 노즐 한 칸이라, 실효 간격과 같은 값이 기본이다. -->
-                        <TextBlock Style="{StaticResource Lbl}" Text="원본 1픽셀 크기 [µm]"/>
+                        <TextBlock Style="{StaticResource Lbl}" Text="{DynamicResource Pv_Lbl_SourcePixel}"/>
                         <TextBox x:Name="UmPerPxBox"  Style="{StaticResource Num}" Text="42.35"/>
 
-                        <CheckBox x:Name="BlendBox" Content="헤드 이음새 섞기" IsChecked="True"
+                        <CheckBox x:Name="BlendBox" Content="{DynamicResource Pv_Chk_StitchBlend}" IsChecked="True"
                                   Foreground="#E2E8F0" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
 
-                <Button Style="{StaticResource Act}" Content="패턴 만들기" Click="Build_Click"
+                <Button Style="{StaticResource Act}" Content="{DynamicResource Pv_Btn_BuildPattern}" Click="Build_Click"
                         Height="40"/>
             </StackPanel>
         </ScrollViewer>
@@ -218,7 +218,7 @@
                 Style="{StaticResource Card}" Padding="10,8">
             <TextBlock x:Name="SummaryText" Foreground="#CBD5E1" FontSize="12"
                        FontFamily="Consolas" TextWrapping="Wrap"
-                       Text="파라미터를 확인하고 [패턴 만들기]를 누르세요."/>
+                       Text="{DynamicResource Pv_Hint_PressBuild}"/>
         </Border>
     </Grid>
 </Window>

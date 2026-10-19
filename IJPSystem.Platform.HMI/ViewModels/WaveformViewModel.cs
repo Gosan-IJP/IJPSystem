@@ -154,6 +154,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
         public string WaveformRoot => _repo.RootDirectory;
 
         /// <summary>
+        /// 위 경로를 "폴더: …" 꼴로 붙여 둔 것. Binding 의 <c>StringFormat</c> 은 번역을 못 받는다
+        /// (<c>DynamicResource</c> 를 넣을 자리가 없다) — 그래서 문장을 여기서 만든다.
+        /// </summary>
+        public string WaveformRootText => Common.Loc.T("Wf_Lbl_Folder", WaveformRoot);
+
+        /// <summary>
         /// PCC 가 읽는 PrintEngine 설정 파일. 우리가 만드는 파일이 아니라 위치만 보여 준다.
         /// </summary>
         public string MeteorConfigPath { get; } = PathUtils.ResolveConfigPath(

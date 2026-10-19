@@ -436,17 +436,18 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 var k = measured.ToMatrix();
                 IsMeasuredCalibration = true;
-                CalibrationText =
-                    $"{k.MicronPerPxX:F3} / {k.MicronPerPxY:F3} µm/px · 카메라 {k.CameraAngleDeg:+0.00;-0.00}°" +
-                    $"   ·   {measured.MeasuredAt:yyyy-MM-dd HH:mm} 실측";
+                CalibrationText = Common.Loc.T("Gv_Cal_Measured",
+                    k.MicronPerPxX.ToString("F3"), k.MicronPerPxY.ToString("F3"),
+                    k.CameraAngleDeg.ToString("+0.00;-0.00"),
+                    measured.MeasuredAt.ToString("yyyy-MM-dd HH:mm"));
                 return;
             }
 
             IsMeasuredCalibration = false;
             double nominal = _align.NominalMicronPerPx;
             CalibrationText = nominal > 0
-                ? $"{nominal:F3} µm/px · 사양값 — 실측 교정 없음(렌즈 공차만큼 오차가 남습니다)"
-                : "교정 없음 — VisionConfig 의 NominalMicronPerPx 를 채우거나 교정을 하세요.";
+                ? Common.Loc.T("Gv_Cal_Nominal", nominal.ToString("F3"))
+                : Common.Loc.T("Gv_Cal_None");
         }
 
         private async Task RunCalibrationAsync(bool scale)
@@ -459,8 +460,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             using var running = Application.Sequences.GlassAlignServices.BeginRun();
             try
             {
-                AutoAlignStatus = scale ? "배율 교정 중 — 마크1 자리에서 X·Y 를 밀어 봅니다"
-                                        : "T 교정 중 — 마크 두 개로 각을 재고 T 를 돌려 다시 잽니다";
+                AutoAlignStatus = Common.Loc.T(scale ? "Gv_St_CalScale" : "Gv_St_CalT");
 
                 AutoAlignStatus = scale
                     ? await _align.CalibrateScaleAsync(_alignCts.Token)
@@ -468,12 +468,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
             catch (OperationCanceledException)
             {
-                AutoAlignStatus = "중지 — 교정";
+                AutoAlignStatus = Common.Loc.T("Gv_St_StopCal");
             }
             catch (Exception ex)
             {
-                AutoAlignStatus = $"교정 실패 — {ex.Message}";
-                _mainVM.AddLog($"[ALIGN] {AutoAlignStatus}", LogLevel.Error);
+                AutoAlignStatus = Common.Loc.T("Gv_St_CalFailed", ex.Message);
+                _mainVM.AddLog($"[ALIGN] 교정 실패 — {ex.Message}", LogLevel.Error);
             }
             finally
             {
@@ -554,6 +554,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
             CamStatus = _vision.GetStatus(CamId);
             InitExposure();          // 드라이버가 config 값으로 채워 둔 뒤라야 읽힌다
 
+            // 언어를 바꾸면 Loc.T 로 굳혀 둔 줄들을 다시 푼다. AutoAlignStatus 는 직전 동작의
+            // 결과라 그대로 두고(다음 동작에서 새 언어로 쓰인다), 상시 표시되는 것만 다시 만든다.
+            Common.Loc.LanguageChanged += () =>
+            {
+                RefreshCalibrationText();
+                OnPropertyChanged(nameof(ResetExposureTip));
+            };
+
             // 정렬(패턴 매칭)은 별도 VM 이 맡는다 — 카메라·조명·조그와 성격이 다르고,
             // 화면 없이 값만 검증할 수 있어야 한다.
             Align = new Vision.PatternAlignViewModel(() => CurrentFrame, _mainVM.AddLog);
@@ -633,7 +641,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             if (recipe == null || string.IsNullOrEmpty(name))
             {
                 _mainVM.AddLog("[ALIGN] 현재 위치 저장 실패 — 적용된 레시피가 없습니다.", LogLevel.Warning);
-                Dialogs.Show("적용된 레시피가 없습니다.", "GLASS ALIGN 저장",
+                Dialogs.Show(Common.Loc.T("Gv_Dlg_NoRecipe"), Common.Loc.T("Gv_Dlg_SaveTitle"),
                              MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -651,14 +659,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
             if (outOfRange.Count > 0)
             {
                 Dialogs.Show(TeachLimitCheck.Message(outOfRange, recipe.CurrentLanguage == "EN"),
-                             "GLASS ALIGN 저장", MessageBoxButton.OK, MessageBoxImage.Warning);
+                             Common.Loc.T("Gv_Dlg_SaveTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 _mainVM.AddLog($"[ALIGN] 현재 위치 저장 거부 — 허용 범위 밖 {outOfRange.Count}건", LogLevel.Warning);
                 return;
             }
 
             string preview = string.Join(", ", positions.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value:F3}"));
-            if (Dialogs.Show($"[{name}] 의 {PointNames.GlassAlign} 자리를 지금 위치로 바꿉니다.\n\n{preview}\n\n계속할까요?",
-                             "GLASS ALIGN 저장", MessageBoxButton.YesNo, MessageBoxImage.Question)
+            if (Dialogs.Show(Common.Loc.T("Gv_Dlg_SaveConfirm", name!, PointNames.GlassAlign, preview),
+                             Common.Loc.T("Gv_Dlg_SaveTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question)
                 != MessageBoxResult.Yes) return;
 
             try
@@ -681,8 +689,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
             catch (Exception ex)
             {
                 _mainVM.AddLog($"[ALIGN] {PointNames.GlassAlign} 저장 실패: {ex.Message}", LogLevel.Error);
-                Dialogs.Show("저장하지 못했습니다.\n" + ex.Message, "GLASS ALIGN 저장",
-                             MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Show(Common.Loc.T("Gv_Dlg_SaveFailed") + "\n" + ex.Message,
+                             Common.Loc.T("Gv_Dlg_SaveTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -803,22 +811,19 @@ namespace IJPSystem.Platform.HMI.ViewModels
             if (double.IsNaN(y) || y >= Mark1ExpectedMinY) return true;
 
             return Dialogs.Show(
-                $"현재 Y 위치가 {y:F3} mm 입니다 (마크1 예상 {Mark1ExpectedMinY:F0} mm 이상).\n" +
-                "마크1 위치가 아닐 수 있습니다. 그래도 진행하시겠습니까?\n\n" +
-                $"Current Y is {y:F3} mm (Mark1 expected at {Mark1ExpectedMinY:F0} mm or above).\n" +
-                "This may not be the Mark1 position. Continue anyway?",
+                Common.Loc.T("Gv_Dlg_Mark2Confirm", y.ToString("F3"), Mark1ExpectedMinY.ToString("F0")),
                 "Go to Mark2", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
         }
 
         private async Task MoveToMarkAsync(int slot)
         {
             var align = Application.Sequences.GlassAlignServices.Current;
-            if (align == null) { AutoAlignStatus = "정렬 서비스가 연결되지 않았습니다."; return; }
+            if (align == null) { AutoAlignStatus = Common.Loc.T("Gv_St_NoAlignService"); return; }
 
             // 마크2 는 상대 이동이라 출발점이 틀리면 도착점도 틀린다 — 누르기 전에 한 번 확인한다.
             if (slot == 2 && !ConfirmMark2FromHere())
             {
-                AutoAlignStatus = "마크2 이동 취소 — 마크1 자리가 아닙니다";
+                AutoAlignStatus = Common.Loc.T("Gv_St_Mark2Cancelled");
                 return;
             }
 
@@ -831,7 +836,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 var ct = _alignCts.Token;
 
-                AutoAlignStatus = slot == 1 ? "마크1 자리로 이동" : "마크2 자리로 이동(-Y)";
+                AutoAlignStatus = Common.Loc.T(slot == 1 ? "Gv_St_GoMark1" : "Gv_St_GoMark2");
                 string msg = slot == 1
                     ? await align.MoveToMark1Async(ct)
                     : await align.MoveToMark2Async(ct);
@@ -844,12 +849,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
             catch (OperationCanceledException)
             {
-                AutoAlignStatus = $"중지 — 마크{slot} 이동";
+                AutoAlignStatus = Common.Loc.T("Gv_St_StopMark", slot);
             }
             catch (Exception ex)
             {
-                AutoAlignStatus = $"마크{slot} 이동 실패 — {ex.Message}";
-                _mainVM.AddLog($"[ALIGN] {AutoAlignStatus}", LogLevel.Error);
+                AutoAlignStatus = Common.Loc.T("Gv_St_MarkFailed", slot, ex.Message);
+                _mainVM.AddLog($"[ALIGN] 마크{slot} 이동 실패 — {ex.Message}", LogLevel.Error);
             }
             finally
             {
@@ -871,21 +876,21 @@ namespace IJPSystem.Platform.HMI.ViewModels
             NotifyAligningChanged();
             try
             {
-                AutoAlignStatus = "READY 로 이동 — Z 먼저";
+                AutoAlignStatus = Common.Loc.T("Gv_St_GoReady");
                 await _mainVM.Motion
                     .MoveToPointZFirstAsync(Application.Sequences.PointNames.Ready, _alignCts.Token);
 
-                AutoAlignStatus = "READY 도착";
+                AutoAlignStatus = Common.Loc.T("Gv_St_ReadyArrived");
                 _mainVM.AddLog("[ALIGN] READY 이동 완료 (Z 먼저)", LogLevel.Info);
             }
             catch (OperationCanceledException)
             {
-                AutoAlignStatus = "중지 — READY 이동";
+                AutoAlignStatus = Common.Loc.T("Gv_St_StopReady");
             }
             catch (Exception ex)
             {
-                AutoAlignStatus = $"READY 이동 실패 — {ex.Message}";
-                _mainVM.AddLog($"[ALIGN] {AutoAlignStatus}", LogLevel.Error);
+                AutoAlignStatus = Common.Loc.T("Gv_St_ReadyFailed", ex.Message);
+                _mainVM.AddLog($"[ALIGN] READY 이동 실패 — {ex.Message}", LogLevel.Error);
             }
             finally
             {
@@ -906,14 +911,14 @@ namespace IJPSystem.Platform.HMI.ViewModels
             {
                 string read = await align.MeasureAsync(1, ct);
                 _mark1Measured = true;
-                return $"{read} · 이제 [마크2]로 정렬을 확인할 수 있습니다";
+                return $"{read} · " + Common.Loc.T("Gv_St_Mark1Read");
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 _mark1Measured = false;
                 _mainVM.AddLog($"[ALIGN] 마크1 읽기 실패 — {ex.Message}", LogLevel.Warning);
-                return $"마크1 읽기 실패({ex.Message}) — 이동은 끝났습니다";
+                return Common.Loc.T("Gv_St_Mark1ReadFailed", ex.Message);
             }
         }
 
@@ -931,19 +936,19 @@ namespace IJPSystem.Platform.HMI.ViewModels
             Application.Sequences.IGlassAlignService align, CancellationToken ct)
         {
             if (!_mark1Measured)
-                return "정렬 확인 건너뜀 — [마크1]을 먼저 눌러 기준을 잡으세요";
+                return Common.Loc.T("Gv_St_AlignSkipped");
 
             try
             {
                 var (ok, message) = await align.VerifyAngleAsync(ct);
                 _mainVM.AddLog($"[ALIGN] {message}", ok ? LogLevel.Success : LogLevel.Warning);
-                return ok ? $"정렬됨 — {message}" : $"틀어짐 — {message}";
+                return Common.Loc.T(ok ? "Gv_St_Aligned" : "Gv_St_Misaligned", message);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 _mainVM.AddLog($"[ALIGN] 정렬 확인 실패 — {ex.Message}", LogLevel.Warning);
-                return $"정렬 확인 실패({ex.Message}) — 이동은 끝났습니다";
+                return Common.Loc.T("Gv_St_AlignCheckFailed", ex.Message);
             }
         }
 
@@ -958,7 +963,7 @@ namespace IJPSystem.Platform.HMI.ViewModels
             var machine = _mainVM.GetController()?.GetMachine();
             if (machine == null)
             {
-                AutoAlignStatus = "장비가 초기화되지 않았습니다.";
+                AutoAlignStatus = Common.Loc.T("Gv_St_NotInitialized");
                 return;
             }
 
@@ -985,12 +990,12 @@ namespace IJPSystem.Platform.HMI.ViewModels
                     await step.Action(_alignCts.Token);
                 }
 
-                AutoAlignStatus = "정렬 완료";
+                AutoAlignStatus = Common.Loc.T("Gv_St_AlignDone");
                 _mainVM.AddLog("[ALIGN] 자동 정렬 완료", LogLevel.Success);
             }
             catch (OperationCanceledException)
             {
-                AutoAlignStatus = $"중지 — {where}";
+                AutoAlignStatus = Common.Loc.T("Gv_St_StopAt", where);
                 _mainVM.AddLog($"[ALIGN] 자동 정렬 중지({where})", LogLevel.Warning);
             }
             catch (Exception ex)
@@ -1295,8 +1300,8 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             var dlg = new OpenFileDialog
             {
-                Title            = "이미지 파일 선택",
-                Filter           = "이미지 파일|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff|모든 파일|*.*",
+                Title            = Common.Loc.T("Cm_Dlg_OpenImage"),
+                Filter           = Common.Loc.T("Cm_Dlg_ImageFilter"),
                 InitialDirectory = defaultDir,
                 Multiselect      = false,
             };

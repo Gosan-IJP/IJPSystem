@@ -92,7 +92,7 @@
 
                         <!-- 드랍와처 카메라 — 평면으로 움직이니 십자 패드가 맞다. -->
                         <StackPanel>
-                            <TextBlock Text="DW 카메라" Foreground="#38BDF8"
+                            <TextBlock Text="{DynamicResource Mj_Lbl_DwCam}" Foreground="#38BDF8"
                                        Style="{StaticResource AxisLabel}"/>
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -148,11 +148,11 @@
 
                     <!-- 조그 단위는 네 축에 함께 걸린다 — 어느 한 축 옆이 아니라 아래 한 줄에 둔다. -->
                     <StackPanel Orientation="Horizontal" Margin="2,14,0,0">
-                        <TextBlock Text="단위" Foreground="#64748B" FontSize="11" FontWeight="Bold"
+                        <TextBlock Text="{DynamicResource Mj_Lbl_Unit}" Foreground="#64748B" FontSize="11" FontWeight="Bold"
                                    VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <ComboBox Width="128" Height="24" VerticalContentAlignment="Center" FontSize="11"
                                   SelectedIndex="{Binding JogUnitIndex, Mode=TwoWay}"
-                                  ToolTip="Continuous = 누르는 동안 이동. 네 축에 함께 적용됩니다.">
+                                  ToolTip="{DynamicResource Mj_Tip_Continuous}">
                             <ComboBoxItem Content="Continuous"/>
                             <ComboBoxItem Content="10µm / 0.01°"/>
                             <ComboBoxItem Content="100µm / 0.1°"/>
@@ -207,13 +207,13 @@
                     <!-- 조그로 찾아가지 않고 티칭해 둔 자리로 한 번에 간다. 절대좌표 이동이라
                          알람·레시피·원점 조건은 인쇄 시작과 같게 걸린다(안 맞으면 로그만 남고 안 움직인다). -->
                     <Button Height="34" Margin="0,10,0,0" Command="{Binding MoveToDropCommand}"
-                            ToolTip="티칭된 DROP WATCHER 위치로 이동합니다. 절대좌표 이동이라 INITIALIZE 가 끝나 있어야 합니다.">
+                            ToolTip="{DynamicResource Mj_Tip_GoDw}">
                         <Button.Style>
                             <Style TargetType="Button">
                                 <Setter Property="Foreground" Value="White"/>
                                 <Setter Property="FontSize" Value="12"/>
                                 <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter Property="Content" Value="드랍 위치로 이동"/>
+                                <Setter Property="Content" Value="{DynamicResource Mj_Btn_GoDw}"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="Button">
@@ -236,7 +236,7 @@
                                 </Setter>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMoving}" Value="True">
-                                        <Setter Property="Content" Value="이동 중…"/>
+                                        <Setter Property="Content" Value="{DynamicResource Mj_Btn_Moving}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -245,7 +245,7 @@
                 </StackPanel>
             </Grid>
 
-            <TextBlock Text="※ 서보 ON·알람 해제 상태에서만 동작합니다. 창을 닫으면 축이 정지합니다."
+            <TextBlock Text="{DynamicResource Mj_Hint_ServoOn}"
                        Foreground="#475569" FontSize="10" Margin="0,10,0,0" TextWrapping="Wrap"/>
         </StackPanel>
     </Border>

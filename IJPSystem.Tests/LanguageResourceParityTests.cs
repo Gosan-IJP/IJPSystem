@@ -90,6 +90,38 @@ namespace IJPSystem.Tests
                 $"{lang} 에 한글이 남았다 {left.Count}건:\n  " + string.Join("\n  ", left));
         }
 
+        /// <summary>
+        /// 화면(XAML)에 한글을 <b>직접</b> 적어 두지 않았는가.
+        ///
+        /// <para>한 줄만 직접 적혀 있어도 영어·일본어를 골랐을 때 그 줄만 한국어로 남는다. 눈에
+        /// 잘 안 띄는 자리(<c>ToolTip</c>, <c>Style</c> 안의 <c>Setter</c>, <c>Run</c>, 창 제목)가
+        /// 특히 오래 남아 있었다 — 그래서 속성만 보지 않고 줄 전체를 본다(2026-10-19).</para>
+        ///
+        /// <para>주석은 뺀다. 코드를 설명하는 글은 한국어로 두는 것이 이 저장소의 방침이다.</para>
+        /// </summary>
+        // 뷰 XAML 에 한글이 직접 적혀 있지 않다
+        [Fact]
+        public void Views_ContainNoRawKorean()
+        {
+            string root = Directory.GetParent(FindUp(@"IJPSystem.Platform.HMI\App.xaml"))!.FullName;
+
+            var offenders = new List<string>();
+            foreach (string file in Directory.EnumerateFiles(root, "*.xaml", SearchOption.AllDirectories))
+            {
+                if (file.Contains(@"Resources\Languages\", StringComparison.OrdinalIgnoreCase)) continue;
+
+                string text = Regex.Replace(File.ReadAllText(file), "<!--.*?-->", "", RegexOptions.Singleline);
+                var lines = text.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                    if (Hangul.IsMatch(lines[i]))
+                        offenders.Add($"{System.IO.Path.GetFileName(file)}:{i + 1}  {lines[i].Trim()}");
+            }
+
+            Assert.True(offenders.Count == 0,
+                $"XAML 에 한글이 직접 적혀 있다 {offenders.Count}건 — 언어를 바꿔도 이 줄만 안 바뀐다:\n  " +
+                string.Join("\n  ", offenders));
+        }
+
         private static string FindUp(string relative)
         {
             for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)

@@ -24,6 +24,26 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
     }
 
     /// <summary>
+    /// 램프 세 개의 조합이 가리키는 "볼 곳". 화면이 <c>Dw_Diag_&lt;이름&gt;</c> 키로 문장을 찾는다.
+    ///
+    /// <para>여기에 한국어 문장을 두면 언어를 바꿔도 이 줄만 한국어로 남는다 — 그래서 이름만 둔다.
+    /// 이름을 바꾸면 세 언어 파일의 키도 같이 바꿔야 한다.</para>
+    /// </summary>
+    public enum TriggerAdvice
+    {
+        /// <summary>체인이 기동하지 못했다 — 카운터 배정·NI-DAQmx.</summary>
+        ChainFailed,
+        /// <summary>조명이 꺼졌거나 통신 불가 — iCore 전원·COM·sID.</summary>
+        LightOff,
+        /// <summary>조명이 Pulse 가 아닌 모드 — 동기가 아니라 액적이 흐른다.</summary>
+        LightWrongMode,
+        /// <summary>조명은 사는데 프레임이 없다 — 카메라 TriggerSource·펄스 폭.</summary>
+        NoFrames,
+        /// <summary>프레임 주파수가 기대와 어긋난다 — 누락 중일 수 있다.</summary>
+        RateMismatch,
+    }
+
+    /// <summary>
     /// 일정 시간 창 안의 발생 횟수로 주파수를 재는 계수기.
     ///
     /// <para>프레임이 "오는가" 만으로는 부족하다 — 분주비대로 오는지까지 봐야 한다. 절반만 오면
@@ -158,25 +178,21 @@ namespace IJPSystem.Platform.Infrastructure.Devices.DropWatcher
 
         /// <summary>
         /// 램프 조합으로 "어디를 볼지" 한 줄. 화면 아래에 그대로 띄운다.
-        /// <para>이 문장이 없으면 램프 세 개를 보고도 매번 같은 추론을 다시 해야 한다.</para>
+        ///
+        /// <para>문장이 아니라 <b>조합 이름</b>을 돌려준다. 이 계층은 장비만 알아야 하고, 사람이
+        /// 읽는 말은 화면이 고른다(언어 설정을 따라가야 하는데 여기서는 그것을 알 수 없다).
+        /// 화면은 <c>Dw_Diag_&lt;이름&gt;</c> 키로 문장을 찾는다.</para>
         /// </summary>
-        public static string? Diagnose(TriggerLamp chain, TriggerLamp light, TriggerLamp frame)
+        public static TriggerAdvice? Diagnose(TriggerLamp chain, TriggerLamp light, TriggerLamp frame)
         {
             if (chain == TriggerLamp.Idle) return null;                 // 안 돌리는 중 — 할 말 없음
-            if (chain == TriggerLamp.Fail)
-                return "트리거 체인이 기동하지 못했습니다 — 카운터 배정과 NI-DAQmx 설치를 확인하세요.";
+            if (chain == TriggerLamp.Fail) return TriggerAdvice.ChainFailed;
 
-            if (light == TriggerLamp.Fail)
-                return "조명이 꺼져 있거나 통신이 안 됩니다 — iCore 전원·COM 포트·sID 를 확인하세요.";
-            if (light == TriggerLamp.Warn)
-                return "조명이 Pulse 가 아닌 모드로 켜져 있습니다 — 트리거 동기가 아니라 액적이 흐릅니다.";
+            if (light == TriggerLamp.Fail) return TriggerAdvice.LightOff;
+            if (light == TriggerLamp.Warn) return TriggerAdvice.LightWrongMode;
 
-            if (frame == TriggerLamp.Fail)
-                return "조명은 살아 있는데 프레임이 오지 않습니다 — 카메라 TriggerSource 이름, " +
-                       "그리고 공유 펄스 폭이 광절연 입력에 충분한지 확인하세요.";
-            if (frame == TriggerLamp.Warn)
-                return "프레임이 기대 주파수와 어긋납니다 — 펄스 점유가 트리거 주기를 넘거나 " +
-                       "전송 대역이 모자라 누락되는 중일 수 있습니다.";
+            if (frame == TriggerLamp.Fail) return TriggerAdvice.NoFrames;
+            if (frame == TriggerLamp.Warn) return TriggerAdvice.RateMismatch;
 
             return null;
         }

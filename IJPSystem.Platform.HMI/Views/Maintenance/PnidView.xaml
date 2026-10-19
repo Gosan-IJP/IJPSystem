@@ -360,7 +360,7 @@
                          CANISTER (좌중앙)
                     ════════════════════════════════ -->
                     <ctl:Canister Canvas.Left="60" Canvas.Top="200"
-                                  TagId="CN-101" Caption="잉크 공급 (Bottle 1)"
+                                  TagId="CN-101" Caption="{DynamicResource Pn_Cap_InkSupply}"
                                   LevelStatus="Set"
                                   SensorDetect="{Binding Bottle1Detect}"
                                   SensorLeak="{Binding Bottle1Leak}"
@@ -378,7 +378,7 @@
                                   Style="{StaticResource PnidValveToggle}"
                                   BorderBrush="{StaticResource ChemPipe}"
                                   IsChecked="{Binding Sv101Open, Mode=TwoWay}"
-                                  ToolTip="SV-101 (CN → RV) — 클릭하여 OPEN/CLOSE"/>
+                                  ToolTip="{DynamicResource Pn_Tip_Sv101}"/>
                     <Ellipse Canvas.Left="244" Canvas.Top="210" Width="18" Height="18"
                              Stroke="#64748B" StrokeThickness="1.5" Fill="#1E3A5F" IsHitTestVisible="False"/>
                     <TextBlock Canvas.Left="248" Canvas.Top="214" Text="SV" Foreground="#93C5FD" FontSize="7" FontWeight="Bold" IsHitTestVisible="False"/>
@@ -451,7 +451,7 @@
                     <ToggleButton Canvas.Left="225" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head1Enabled, Mode=TwoWay}"
-                                  ToolTip="H1 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H1}">
                         <TextBlock Text="H1" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="238" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head1Active}"/>
@@ -477,7 +477,7 @@
                     <ToggleButton Canvas.Left="285" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head2Enabled, Mode=TwoWay}"
-                                  ToolTip="H2 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H2}">
                         <TextBlock Text="H2" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="298" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head2Active}"/>
@@ -503,7 +503,7 @@
                     <ToggleButton Canvas.Left="345" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head3Enabled, Mode=TwoWay}"
-                                  ToolTip="H3 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H3}">
                         <TextBlock Text="H3" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="358" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head3Active}"/>
@@ -529,7 +529,7 @@
                     <ToggleButton Canvas.Left="405" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head4Enabled, Mode=TwoWay}"
-                                  ToolTip="H4 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H4}">
                         <TextBlock Text="H4" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="418" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head4Active}"/>
@@ -555,7 +555,7 @@
                     <ToggleButton Canvas.Left="465" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head5Enabled, Mode=TwoWay}"
-                                  ToolTip="H5 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H5}">
                         <TextBlock Text="H5" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="478" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head5Active}"/>
@@ -581,7 +581,7 @@
                     <ToggleButton Canvas.Left="525" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head6Enabled, Mode=TwoWay}"
-                                  ToolTip="H6 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H6}">
                         <TextBlock Text="H6" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="538" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head6Active}"/>
@@ -607,7 +607,7 @@
                     <ToggleButton Canvas.Left="585" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head7Enabled, Mode=TwoWay}"
-                                  ToolTip="H7 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H7}">
                         <TextBlock Text="H7" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="598" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head7Active}"/>
@@ -633,7 +633,7 @@
                     <ToggleButton Canvas.Left="645" Canvas.Top="465"
                                   Style="{StaticResource PrintHeadToggle}"
                                   IsChecked="{Binding Head8Enabled, Mode=TwoWay}"
-                                  ToolTip="H8 — 클릭하여 사용/미사용 전환">
+                                  ToolTip="{DynamicResource Pn_Tip_H8}">
                         <TextBlock Text="H8" Foreground="#93C5FD" FontSize="9" FontFamily="Consolas" FontWeight="Bold"/>
                     </ToggleButton>
                     <Rectangle Canvas.Left="658" Canvas.Top="495" Width="24" Height="4" Fill="#3B82F6" Style="{StaticResource NozzlePulse}" Tag="{Binding Head8Active}"/>
@@ -749,7 +749,7 @@
                             <Button Height="58" Margin="0,0,0,6"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#166534"
                                     Command="{Binding AutoPurgeCommand}"
-                                    ToolTip="자동 퍼지 시퀀스 시작">
+                                    ToolTip="{DynamicResource Pn_Tip_AutoPurge}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="▶" FontSize="18" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{DynamicResource Btn_AutoPurge}" FontSize="14" FontWeight="Black" Foreground="White" VerticalAlignment="Center"/>
@@ -760,7 +760,7 @@
                             <Button Height="48" Margin="0,0,0,12"
                                     Style="{StaticResource MutedActionButtonStyle}" Background="#B91C1C"
                                     Command="{Binding StopAutoSequenceCommand}"
-                                    ToolTip="진행 중인 자동 시퀀스 즉시 중단">
+                                    ToolTip="{DynamicResource Pn_Tip_StopSeq}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="■" FontSize="16" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{DynamicResource Btn_PnidStop}" FontSize="13" FontWeight="Black" Foreground="White" VerticalAlignment="Center"/>
@@ -795,7 +795,7 @@
                                 </Button>
                                 <Button Grid.Row="0" Grid.Column="2"
                                         Command="{Binding TogglePurgeCommand}"
-                                        ToolTip="P&amp;ID 헤드 노즐 퍼지 애니메이션 ON/OFF">
+                                        ToolTip="{DynamicResource Pn_Tip_PurgeAnim}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                             <Setter Property="Background" Value="#A16207"/>
@@ -855,7 +855,7 @@
                                 <!-- Row 3: P+ ON / P- ON (활성화 시 PMC 양압/음압 배관 flow 애니메이션) -->
                                 <Button Grid.Row="4" Grid.Column="0"
                                         Command="{Binding TogglePositivePressureCommand}"
-                                        ToolTip="PMC 양압(P+) 배관 flow ON/OFF">
+                                        ToolTip="{DynamicResource Pn_Tip_FlowPlus}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                             <Setter Property="Background" Value="#9A3412"/>
@@ -881,7 +881,7 @@
                                 </Button>
                                 <Button Grid.Row="4" Grid.Column="2"
                                         Command="{Binding ToggleVacuumCommand}"
-                                        ToolTip="PMC 음압(P-) 배관 flow ON/OFF">
+                                        ToolTip="{DynamicResource Pn_Tip_FlowMinus}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource MutedActionButtonStyle}">
                                             <Setter Property="Background" Value="#6B21A8"/>
@@ -910,13 +910,13 @@
                                 <Button Grid.Row="6" Grid.Column="0"
                                         Style="{StaticResource MutedActionButtonStyle}" Background="#15803D"
                                         Command="{Binding OpenAllHeadValvesCommand}"
-                                        ToolTip="H1-1 ~ H8-2 (Y700~Y715) 16개 밸브 일괄 OPEN">
+                                        ToolTip="{DynamicResource Pn_Tip_OpenAll}">
                                     <TextBlock Text="{DynamicResource Btn_AllOpen}" FontSize="11" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Button>
                                 <Button Grid.Row="6" Grid.Column="2"
                                         Style="{StaticResource MutedActionButtonStyle}" Background="#475569"
                                         Command="{Binding CloseAllHeadValvesCommand}"
-                                        ToolTip="H1-1 ~ H8-2 (Y700~Y715) 16개 밸브 일괄 CLOSE">
+                                        ToolTip="{DynamicResource Pn_Tip_CloseAll}">
                                     <TextBlock Text="{DynamicResource Btn_AllClose}" FontSize="11" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Button>
                             </Grid>

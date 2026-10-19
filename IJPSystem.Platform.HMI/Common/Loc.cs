@@ -10,6 +10,19 @@ namespace IJPSystem.Platform.HMI.Common
     /// </summary>
     public static class Loc
     {
+        /// <summary>
+        /// 언어 사전을 갈아 끼운 <b>뒤</b>에 올라옵니다.
+        ///
+        /// <para>★XAML 의 <c>DynamicResource</c> 는 사전이 바뀌면 알아서 다시 그리지만,
+        /// <see cref="T(string)"/> 로 만든 ViewModel 속성은 그렇지 않습니다 — 이미 문자열로
+        /// 굳었기 때문에, 그 속성을 가진 쪽이 여기서 PropertyChanged 를 다시 올려야 화면이
+        /// 따라옵니다. 안 하면 그 줄만 이전 언어로 남습니다.</para>
+        /// </summary>
+        public static event Action? LanguageChanged;
+
+        /// <summary>언어 전환을 마친 쪽에서 한 번 호출합니다.</summary>
+        public static void RaiseLanguageChanged() => LanguageChanged?.Invoke();
+
         /// <summary>키에 해당하는 현재 언어 문자열을 반환합니다.</summary>
         public static string T(string key)
             => System.Windows.Application.Current?.TryFindResource(key) as string ?? key;
