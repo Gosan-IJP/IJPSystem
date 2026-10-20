@@ -796,6 +796,13 @@
     <system:String x:Key="Mj_Btn_GoDw">드랍 위치로 이동</system:String>
     <system:String x:Key="Mj_Btn_Moving">이동 중…</system:String>
     <system:String x:Key="Gv_Btn_LiveStop">Live 정지</system:String>
+    <!-- ì¸ì ìì  ì°½ (2026-10-20) -->
+    <system:String x:Key="Po_Dlg_SetTitle">인쇄 원점 저장</system:String>
+    <system:String x:Key="Po_Dlg_SetMsg">현재 스테이지 위치를 인쇄 원점으로 저장할까요?&#10;&#10;    X   {0}  →  {1} mm&#10;    Y   {2}  →  {3} mm&#10;&#10;레시피 티칭의 PRINT ORIGIN 이 바뀝니다. (Z 는 그대로)</system:String>
+    <system:String x:Key="Po_Dlg_ResetTitle">인쇄 원점 되돌리기</system:String>
+    <system:String x:Key="Po_Dlg_ResetMsg">인쇄 원점을 기본값으로 되돌릴까요?&#10;&#10;    X   {0}  →  {1} mm&#10;    Y   {2}  →  {3} mm&#10;&#10;레시피 티칭의 PRINT ORIGIN 이 바뀝니다. 되돌리기는 없습니다. (Z 는 그대로)</system:String>
+    <system:String x:Key="Po_Err_SaveFailed">저장 실패 — {0}</system:String>
+
 
 
 

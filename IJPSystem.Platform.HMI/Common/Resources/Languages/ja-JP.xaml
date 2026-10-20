@@ -795,6 +795,13 @@
     <system:String x:Key="Mj_Btn_GoDw">ドロップ位置へ移動</system:String>
     <system:String x:Key="Mj_Btn_Moving">移動中…</system:String>
     <system:String x:Key="Gv_Btn_LiveStop">Live 停止</system:String>
+    <!-- ì¸ì ìì  ì°½ (2026-10-20) -->
+    <system:String x:Key="Po_Dlg_SetTitle">印刷原点の保存</system:String>
+    <system:String x:Key="Po_Dlg_SetMsg">現在のステージ位置を印刷原点として保存しますか?&#10;&#10;    X   {0}  →  {1} mm&#10;    Y   {2}  →  {3} mm&#10;&#10;レシピティーチングの PRINT ORIGIN が変わります。(Z はそのまま)</system:String>
+    <system:String x:Key="Po_Dlg_ResetTitle">印刷原点を戻す</system:String>
+    <system:String x:Key="Po_Dlg_ResetMsg">印刷原点を既定値に戻しますか?&#10;&#10;    X   {0}  →  {1} mm&#10;    Y   {2}  →  {3} mm&#10;&#10;レシピティーチングの PRINT ORIGIN が変わります。元に戻すことはできません。(Z はそのまま)</system:String>
+    <system:String x:Key="Po_Err_SaveFailed">保存失敗 — {0}</system:String>
+
 
 
 

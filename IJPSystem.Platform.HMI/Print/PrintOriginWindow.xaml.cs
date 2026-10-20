@@ -16,8 +16,7 @@ namespace IJPSystem.Platform.HMI.Print
         private readonly DispatcherTimer _timer;
 
         /// <summary>어디에 적히는지 — 창을 열 때와 저장 성공 뒤에 이 문구로 되돌린다.</summary>
-        private const string Destination =
-            "레시피 티칭의 PRINT ORIGIN (X·Y) 에 저장됩니다 — Z 는 티칭값 그대로.";
+        private static string Destination => Common.Loc.T("Po_Hint_SavedTo");
 
         public PrintOriginWindow(PrintOriginManager manager)
         {
@@ -64,32 +63,49 @@ namespace IJPSystem.Platform.HMI.Print
             var now = _mgr.GetCurrentPosition();
             var old = _mgr.PrintOrigin;
 
-            var answer = MessageBox.Show(
-                this,
-                "현재 스테이지 위치를 인쇄 원점으로 저장할까요?\n\n" +
-                $"    X   {old.X:F3}  →  {now.X:F3} mm\n" +
-                $"    Y   {old.Y:F3}  →  {now.Y:F3} mm\n\n" +
-                "레시피 티칭의 PRINT ORIGIN 이 바뀝니다. (Z 는 그대로)",
-                "인쇄 원점 저장",
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Question,
-                MessageBoxResult.Cancel);   // 기본은 취소 — 엔터를 잘못 쳐서 덮어쓰지 않도록
-
-            if (answer != MessageBoxResult.OK) return;
+            if (!Confirm("Po_Dlg_SetMsg", "Po_Dlg_SetTitle", old, now)) return;
 
             _mgr.SetPrintOrigin();   // 현재 위치 → 원점 확정 + 저장(관리자가 처리)
-            ShowOrigin();
-
-            // 저장이 실패했는데 화면만 바뀌면 다음 인쇄에서야 드러난다.
-            OrgWhere.Text = string.IsNullOrEmpty(_mgr.LastError)
-                ? Destination
-                : "저장 실패 — " + _mgr.LastError;
+            AfterWrite();
         }
 
+        /// <summary>
+        /// 기본값으로 되돌린다.
+        ///
+        /// <para>★Set 과 똑같이 <b>레시피 티칭의 PRINT ORIGIN 을 그 자리에서 덮어쓴다</b> —
+        /// 되돌리기가 없다. 그런데 예전에는 묻지 않고 바로 적어서, 잘못 누르면 조금 전에 잡아 둔
+        /// 원점이 말없이 사라졌다. Set 과 같은 무게의 동작이니 같은 확인을 받는다.</para>
+        /// </summary>
         private void Reset_Click(object sender, RoutedEventArgs e)
         {
+            var old = _mgr.PrintOrigin;
+            var def = _mgr.DefaultOrigin;
+
+            if (!Confirm("Po_Dlg_ResetMsg", "Po_Dlg_ResetTitle", old, def)) return;
+
             _mgr.ResetToDefault();
+            AfterWrite();
+        }
+
+        /// <summary>바뀌는 값을 보여 주고 묻는다. 기본은 취소 — 엔터를 잘못 쳐서 덮어쓰지 않도록.</summary>
+        private bool Confirm(string msgKey, string titleKey, AxisPoint from, AxisPoint to)
+            => MessageBox.Show(
+                   this,
+                   Common.Loc.T(msgKey,
+                                from.X.ToString("F3"), to.X.ToString("F3"),
+                                from.Y.ToString("F3"), to.Y.ToString("F3")),
+                   Common.Loc.T(titleKey),
+                   MessageBoxButton.OKCancel,
+                   MessageBoxImage.Question,
+                   MessageBoxResult.Cancel) == MessageBoxResult.OK;
+
+        /// <summary>쓴 뒤 화면 갱신. 저장이 실패했는데 화면만 바뀌면 다음 인쇄에서야 드러난다.</summary>
+        private void AfterWrite()
+        {
             ShowOrigin();
+            OrgWhere.Text = string.IsNullOrEmpty(_mgr.LastError)
+                ? Destination
+                : Common.Loc.T("Po_Err_SaveFailed", _mgr.LastError);
         }
     }
 }

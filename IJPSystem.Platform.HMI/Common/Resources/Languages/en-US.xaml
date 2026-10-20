@@ -796,6 +796,13 @@
     <system:String x:Key="Mj_Btn_GoDw">Go to drop position</system:String>
     <system:String x:Key="Mj_Btn_Moving">Moving…</system:String>
     <system:String x:Key="Gv_Btn_LiveStop">Live stop</system:String>
+    <!-- ì¸ì ìì  ì°½ (2026-10-20) -->
+    <system:String x:Key="Po_Dlg_SetTitle">Save print origin</system:String>
+    <system:String x:Key="Po_Dlg_SetMsg">Save the current stage position as the print origin?&#10;&#10;    X   {0}  →  {1} mm&#10;    Y   {2}  →  {3} mm&#10;&#10;PRINT ORIGIN in the recipe teaching will change. (Z is left alone)</system:String>
+    <system:String x:Key="Po_Dlg_ResetTitle">Reset print origin</system:String>
+    <system:String x:Key="Po_Dlg_ResetMsg">Reset the print origin to its default?&#10;&#10;    X   {0}  →  {1} mm&#10;    Y   {2}  →  {3} mm&#10;&#10;PRINT ORIGIN in the recipe teaching will change. This cannot be undone. (Z is left alone)</system:String>
+    <system:String x:Key="Po_Err_SaveFailed">Save failed — {0}</system:String>
+
 
 
 
