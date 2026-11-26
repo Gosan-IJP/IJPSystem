@@ -94,6 +94,10 @@ namespace IJPSystem.Drivers.Motion.Comizoa
         private bool _init;
         // 축별 원점복귀 방향(+1/-1)을 SetHomeParameters 에서 저장 → Home() 에서 사용(안전값 확정용).
         private readonly System.Collections.Generic.Dictionary<AxisId, int> _homeDir = new();
+        // 원점복귀를 시작할 때 HomeAttained(bit14)가 <b>이미</b> 서 있었는가.
+        // 드라이브는 이 비트를 다음 원점복귀 전까지 래치해 두므로, 그대로 두면 '옛날에 성공한 적 있음'을
+        // '방금 성공했음'으로 오독한다 — WaitForHomeDone 주석 참고.
+        private readonly System.Collections.Generic.Dictionary<AxisId, bool> _homeLatchedAtStart = new();
         // 알람·센서 진단 — 축별 마지막으로 로깅한 워드(변화 시에만 1회 로깅).
         //
         // ★ConcurrentDictionary 인 이유: GetState 는 한 스레드만 부르지 않는다. 화면 타이머,
@@ -467,6 +471,12 @@ namespace IJPSystem.Drivers.Motion.Comizoa
             // ※ 방향은 SetHomeParameters 로 설정된 값 사용. 미설정 시 (-)방향 기본값.
             //   원점 방향/모드는 물리적 안전과 직결되므로 실장 전 반드시 사이트 값 확인.
             int dir = _homeDir.TryGetValue(a, out int d) ? (d >= 0 ? ecmDIR_P : ecmDIR_N) : ecmDIR_N;
+
+            // 시작 시점의 HomeAttained 를 기억해 둔다. 이미 서 있던 비트를 완료 근거로 쓰면
+            // 축이 움직이지도 않았는데 '원점복귀 성공'이 된다(WaitForHomeDone 주석).
+            try { _homeLatchedAtStart[a] = GetState(a).IsHomed; }
+            catch { _homeLatchedAtStart[a] = false; }
+
             int rc = ecmHomeMot_MoveStart(NetID, (int)a, dir, out int err);
             CheckCmd(rc, err, "Home");
         }
@@ -609,9 +619,20 @@ namespace IJPSystem.Drivers.Motion.Comizoa
         // 완료를 못 잡는다. 홈 전용 플래그(HomeBusy/HomeAttained)로 1차 판정하되,
         // ★ 드라이브가 HomeAttained(bit14)를 모션 정지 전에 미리 세우는 사례가 있어(실장: 홈 done 직후
         //   축이 계속 이동 → 이어지는 절대이동이 err=-1020 로 거부됨), 실제 '위치 정지'까지 함께 확인한다.
+        //
+        // ★★ HomeAttained 는 <b>래치</b>다 — 한 번 성공하면 다음 원점복귀 전까지 1 로 남는다.
+        //   그래서 이 비트만으로 완료를 판정하면, 축이 전혀 움직이지 않아도 곧바로 '성공'이 된다.
+        //   그 뒤 호출부가 SetPosition(0) 으로 <b>서 있던 자리를 원점으로 못박는다</b> — 홈센서를
+        //   보지도 않고 좌표계가 생긴다. 2026-11-24 10호기 Z축: 홈센서 미감지 상태에서 원점 버튼을
+        //   눌러도 축이 꿈쩍 않고 위치만 0 이 됐다. (코미조아 유틸로 한 번 원점복귀를 돌리면 그 뒤
+        //   HMI 가 '정상'으로 보이던 것도 이것이다 — 유틸이 세워 둔 래치를 그대로 읽은 것뿐이다.)
+        //
+        //   → 시작 시점에 이미 서 있던 래치는 근거로 쓰지 않는다. 그 경우에는 HomeBusy 를 실제로
+        //     목격해야(= 홈 모션이 돌았어야) 완료로 인정한다.
         public bool WaitForHomeDone(AxisId a, int timeoutMs)
         {
             Need();
+            bool staleLatch = _homeLatchedAtStart.TryGetValue(a, out bool was) && was;
             // MoveStart 직후 드라이브가 HomeBusy 를 세우기 전에 완료로 오판하지 않도록 잠깐 안정화.
             Thread.Sleep(100);
             var sw = Stopwatch.StartNew();
@@ -639,13 +660,30 @@ namespace IJPSystem.Drivers.Motion.Comizoa
                 }
                 bool settled = (nowMs - refMs) >= SettleWindowMs;
 
-                bool homeFlagDone = !st.HomeBusy && (sawBusy || st.IsHomed);
+                // 래치가 이미 서 있던 축은 IsHomed 를 근거로 쓰지 않는다 — HomeBusy 를 봤어야 한다.
+                bool attainedUsable = st.IsHomed && !staleLatch;
+                bool homeFlagDone = !st.HomeBusy && (sawBusy || attainedUsable);
                 if (homeFlagDone && settled)
                     return st.IsHomed;
+
+                // 래치만 서 있고 홈 모션이 시작조차 안 됐다 — 타임아웃까지 매달릴 이유가 없다.
+                // 여기서 실패로 끊어야 호출부가 SetPosition(0) 을 건너뛴다.
+                if (staleLatch && !sawBusy && settled && nowMs >= HomeNoStartMs)
+                {
+                    LoggerService.WriteToFile("ERROR",
+                        $"[ComiEcat] Axis {(int)a} 원점복귀가 시작되지 않았습니다 — " +
+                        $"HomeBusy 를 한 번도 보지 못했고 HomeAttained 는 시작 전부터 서 있던 값입니다. " +
+                        $"위치 {st.Position:F3} 유지(원점 0 으로 잡지 않음). " +
+                        $"드라이브가 '이미 원점복귀됨'으로 보고 명령을 무시했을 수 있습니다.");
+                    return false;
+                }
                 Thread.Sleep(10);
             }
             return false;
         }
+
+        /// <summary>홈 모션이 시작됐는지 판정하기까지 기다리는 시간(ms).</summary>
+        private const long HomeNoStartMs = 2000;
 
         public void Dispose() => Unload();
     }

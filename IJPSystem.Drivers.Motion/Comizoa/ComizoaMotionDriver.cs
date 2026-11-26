@@ -31,6 +31,8 @@ namespace IJPSystem.Drivers.Motion.Comizoa
 
         // 절대 엔코더 축 → 원점복귀는 '0 으로 이동'이다. 값은 이동 속도를 꺼낼 Home 설정.
         private readonly Dictionary<string, HomeConfig> _absoluteAxes = new();
+        // 축별 원점복귀 설정 — 원점복귀 직전에 보드로 다시 내려보낸다(ApplyHomeParameters 주석 참고).
+        private readonly Dictionary<string, HomeConfig> _homeConfigs = new();
         private List<AxisDeviceInfo> _configs = new();
 
         // 원점복귀 완료를 소프트웨어로 래치한다.
@@ -170,6 +172,8 @@ namespace IJPSystem.Drivers.Motion.Comizoa
             _axisMap.Clear();
             _signMap.Clear();
             _swapLimits.Clear();
+            _absoluteAxes.Clear();
+            _homeConfigs.Clear();
             _configs = axisConfigs;
 
             int idx = 0;
@@ -189,7 +193,11 @@ namespace IJPSystem.Drivers.Motion.Comizoa
                 _signMap[cfg.AxisNo] = cfg.InvertDirection ? -1.0 : +1.0;
                 // 방향을 뒤집으면 리밋 이름도 같이 뒤집힌다 — 왜 자동인지는 SwapLimitDisplay 주석 참고.
                 if (cfg.SwapLimitDisplay) _swapLimits.Add(cfg.AxisNo);
-                if (cfg.Home is { Absolute: true }) _absoluteAxes[cfg.AxisNo] = cfg.Home;
+                if (cfg.Home is HomeConfig hcfg)
+                {
+                    _homeConfigs[cfg.AxisNo] = hcfg;
+                    if (hcfg.Absolute) _absoluteAxes[cfg.AxisNo] = hcfg;
+                }
                 LoggerService.WriteToFile("INFO",
                     $"[Comizoa Motion] 축 매핑: {cfg.AxisNo}({cfg.Name}) → HwAxis {hw}" +
                     (cfg.InvertDirection  ? " · 방향 반전(InvertDirection=true)" : "") +
@@ -467,6 +475,12 @@ namespace IJPSystem.Drivers.Motion.Comizoa
                     if (!WaitServoEnabled(ax, 3000))
                         LoggerService.WriteToFile("WARN",
                             $"[Comizoa Motion] Home({axisNo}) — 서보 Enable 대기 시간초과, 그대로 진행");
+
+                    // ★ 원점 파라미터를 여기서 다시 내려보낸다. Connect() 때 한 번 쓰지만 그것만으로는
+                    //   모자란다 — 이유는 ApplyHomeParameters 주석. 실패하면 홈을 시작하지 않는다.
+                    if (_homeConfigs.TryGetValue(axisNo, out var hc) && !ApplyHomeParameters(axisNo, ax, hc))
+                        return false;
+
                     // 홈은 단축모션 busy 가 아닌 홈 전용 완료 플래그로 대기.
                     lock (_homedSync) _homedAxes.Remove(ax);   // 새 홈 시작 — 이전 래치 무효화
                     var pre = _comi!.GetState(ax);
@@ -507,6 +521,48 @@ namespace IJPSystem.Drivers.Motion.Comizoa
                     return false;
                 }
             });
+        }
+
+        /// <summary>
+        /// 원점복귀 파라미터(모드 · 속도패턴 · 탐색방향)를 <b>원점복귀 직전에</b> 보드로 내려보낸다.
+        ///
+        /// <para><b>왜 Connect() 의 다운로드만으로는 모자란가</b> — Connect() 가 파라미터를 쓰는 시점은
+        /// EtherCAT 개별 드라이브가 아직 addressable 하지 않은 때다(같은 이유로 부팅 폴트 리셋은
+        /// 상태 폴링까지 미뤄 두었다). 거기서 모드 쓰기가 실패해도 TrySetup 이 경고만 남기고 지나가므로,
+        /// 보드는 <b>이전에 들어 있던 모드</b>를 그대로 들고 원점복귀를 한다. 그러면 홈센서를 지나쳐
+        /// 엉뚱한 자리에서 멈추고, 아래의 SetPosition(0) 이 <b>그 자리를 0 으로 못박는다</b>.</para>
+        ///
+        /// <para>실장 증상(2026-11-24 10호기 X축): 제어PC 를 켜고 처음 원점복귀하면 홈센서가 아닌 자리를
+        /// 0 으로 잡는다. 코미조아 유틸리티로 원점복귀를 한 번 돌려 보드에 모드가 들어가고 나면,
+        /// 그 뒤로는 HMI 원점복귀도 정상이다 — 보드에 남은 값을 쓰고 있었다는 뜻이다.</para>
+        ///
+        /// <para>이 시점에는 서보 Enable 까지 확인된 뒤라 드라이브가 확실히 잡혀 있다.</para>
+        /// </summary>
+        /// <returns>원점복귀를 시작해도 좋으면 true. false 면 <b>홈을 시작하지 않는다</b> —
+        /// 모르는 모드로 축을 달리게 하느니 멈추는 쪽이 안전하다(리밋 충돌).</returns>
+        private bool ApplyHomeParameters(string axisNo, AxisId ax, HomeConfig h)
+        {
+            try
+            {
+                if (h.Mode is int mode) _comi!.SetHomeMode(ax, mode);
+                _comi!.SetHomeSpeedPattern(ax, h.Velocity, h.Acceleration, h.Deceleration, h.SpecVelocity);
+                if (h.Direction is int dir) _comi.SetHomeDirection(ax, dir);
+
+                LoggerService.WriteToFile("INFO",
+                    $"[Comizoa Motion] Home({axisNo}) 원점 파라미터 적용 — " +
+                    $"모드={(h.Mode is int m ? m.ToString() : "보드값 유지")}, " +
+                    $"방향={(h.Direction is int d ? (d >= 0 ? "+" : "-") : "미지정(-)")}, " +
+                    $"vel={h.Velocity}, acc={h.Acceleration}, dec={h.Deceleration}, spec={h.SpecVelocity}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // 여기서 멈춘다. 모드를 모르는 채 원점복귀를 시키면 홈센서를 지나쳐 리밋까지 달린다.
+                LoggerService.WriteToFile("ERROR",
+                    $"[Comizoa Motion] Home({axisNo}) 원점 파라미터 적용 실패 — 원점복귀를 시작하지 않습니다: " +
+                    $"{ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>서보가 Operation-Enabled(구동 가능) 상태가 될 때까지 대기. 도달=true, 타임아웃=false.</summary>

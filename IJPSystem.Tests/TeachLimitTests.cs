@@ -144,14 +144,18 @@ namespace IJPSystem.Tests
         }
 
         /// <summary>
-        /// 실제 MotorConfig.json 이 T축에 ±10 을 들고 있는지 — 설정이 빠지면 제한이 사라진다.
+        /// 실제 MotorConfig.json 의 T축 TeachLimit 이 <b>있고, 0 을 중심으로 대칭</b>인지.
         ///
         /// <para>정렬 보정은 양쪽으로 간다 — 한쪽만 허용하면 티칭 값을 0 에 둔 순간
-        /// 음의 보정을 저장할 수 없게 된다(2026-08-25).</para>
+        /// 음의 보정을 저장할 수 없게 된다(2026-08-25). 설정이 통째로 빠지면 제한 자체가 사라진다.</para>
+        ///
+        /// <para>★2026-11-24: 전에는 ±10 을 글자 그대로 못 박았는데, 실장에서 범위를 ±20 으로
+        /// 넓히자 이 테스트가 깨졌다. 값 자체는 호기·기구에 따라 바뀌는 커미셔닝 수치지
+        /// 코드가 지킬 불변식이 아니다 — 지켜야 할 것은 '있는가'와 '대칭인가'다.
+        /// 터무니없는 값만 상한으로 거른다(회전 보정이 수십 도일 리 없다).</para>
         /// </summary>
-        // MotorConfig 의 T축은 양쪽 10도
         [Fact]
-        public void MotorConfigTAxis_IsPlusMinus10Deg()
+        public void MotorConfigTAxis_TeachLimitIsPresentAndSymmetric()
         {
             // bin 깊이를 세어 ".." 를 쌓으면 폴더 구조가 바뀔 때 조용히 건너뛰는 테스트가 된다.
             // 위로 훑어 찾고, 못 찾으면 실패시킨다.
@@ -169,8 +173,16 @@ namespace IJPSystem.Tests
                 new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
             var t = System.Linq.Enumerable.Single(root!.MotionAxisList, a => a.AxisNo == "T");
-            Assert.Equal(-10, t.TeachLimit!.Min);
-            Assert.Equal(10, t.TeachLimit!.Max);
+            Assert.True(t.TeachLimit != null, "T축에 TeachLimit 이 없습니다 — 제한이 사라집니다.");
+
+            Assert.True(t.TeachLimit!.Min.HasValue && t.TeachLimit!.Max.HasValue,
+                        "T축 TeachLimit 의 Min/Max 가 비어 있습니다 — 한쪽만 적으면 반대쪽 제한이 사라집니다.");
+
+            double min = t.TeachLimit!.Min!.Value, max = t.TeachLimit!.Max!.Value;
+            Assert.True(max > 0,          $"T축 TeachLimit.Max 가 {max} 입니다 — 양(+) 보정을 저장할 수 없습니다.");
+            Assert.True(min < 0,          $"T축 TeachLimit.Min 이 {min} 입니다 — 음(-) 보정을 저장할 수 없습니다.");
+            Assert.True(max == -min,      $"T축 TeachLimit 이 대칭이 아닙니다({min} ~ {max}) — 한쪽 보정만 막힙니다.");
+            Assert.True(max <= 45,        $"T축 TeachLimit 이 ±{max}° 입니다 — 회전 보정 범위로는 너무 넓습니다. 오타가 아닌지 확인하세요.");
         }
     }
 }
