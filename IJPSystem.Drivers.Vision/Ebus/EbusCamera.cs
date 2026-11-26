@@ -313,6 +313,16 @@ namespace IJPSystem.Drivers.Vision.Ebus
         ///
         /// <para>쓰기 순서가 중요하다: Selector 를 먼저 정해야 이어지는 Mode/Source/Activation 이
         /// 그 selector 에 적용된다. GenICam 에서 이 셋은 selector 로 인덱싱되는 값이다.</para>
+        ///
+        /// <para>★<b>쓰기 전에 AcquisitionStop 을 건다.</b> 이 카메라(JAI GOX-8105M)는
+        /// AcquisitionStart 뒤에 파라미터를 잠근다 — 위 <see cref="Open"/> 의 노출 주석과 같은
+        /// 이유다(2026-09-04 11호기: 스트리밍 중에 Exposure 계열 14개가 전부 쓰기=False). 트리거
+        /// 노드도 마찬가지라 잡는 중에 쓰면 조용히 거부된다(MVS 쪽은 0x80000106 으로 나왔다 —
+        /// 2026-11-24 10호기). 멈췄다 켜는 사이 몇 프레임은 흘리지만, 아예 동기가 안 걸리는
+        /// 것보다 낫다.</para>
+        ///
+        /// <para>★결과를 <b>정직하게</b> 남긴다. 예전에는 쓰기 성패와 무관하게 "트리거 ON" 을
+        /// 찍었는데, WARN 줄을 놓치면 동기가 걸린 것으로 오해하게 된다.</para>
         /// </summary>
         public void SetHardwareTrigger(CameraDeviceInfo cfg, bool on)
         {
@@ -327,22 +337,40 @@ namespace IJPSystem.Drivers.Vision.Ebus
                 return;
             }
 
-            WriteEnum("TriggerSelector", Or(cfg.TriggerSelector, "FrameStart"));
+            string selector   = Or(cfg.TriggerSelector,   "FrameStart");
+            string source     = cfg.TriggerSource.Trim();
+            string activation = Or(cfg.TriggerActivation, "RisingEdge");
 
-            if (!on)
+            Execute("AcquisitionStop");          // 잠금 해제 — 위 주석 참고
+            bool ok;
+            try
             {
-                WriteEnum("TriggerMode", "Off");
-                LoggerService.WriteToFile("INFO", $"[eBUS Vision] {CameraId} 하드웨어 트리거 해제 — 자유 실행");
-                return;
+                ok = WriteEnum("TriggerSelector", selector);
+
+                if (!on)
+                {
+                    ok &= WriteEnum("TriggerMode", "Off");
+                    LoggerService.WriteToFile(ok ? "INFO" : "WARN",
+                        ok ? $"[eBUS Vision] {CameraId} 하드웨어 트리거 해제 — 자유 실행"
+                           : $"[eBUS Vision] {CameraId} 하드웨어 트리거 해제 실패 — " +
+                             "카메라가 트리거 대기로 남아 라이브뷰가 멎을 수 있습니다.");
+                    return;
+                }
+
+                ok &= WriteEnum("TriggerSource",     source);
+                ok &= WriteEnum("TriggerActivation", activation);
+                ok &= WriteEnum("TriggerMode",       "On");   // 마지막에 켠다 — 설정 도중의 프레임 유실 방지
+            }
+            finally
+            {
+                Execute("AcquisitionStart");     // 성패와 무관하게 반드시 되살린다 — 아니면 화면이 멎는다
             }
 
-            WriteEnum("TriggerSource",     cfg.TriggerSource.Trim());
-            WriteEnum("TriggerActivation", Or(cfg.TriggerActivation, "RisingEdge"));
-            WriteEnum("TriggerMode",       "On");   // 마지막에 켠다 — 설정 도중의 프레임 유실 방지
-
-            LoggerService.WriteToFile("INFO",
-                $"[eBUS Vision] {CameraId} 하드웨어 트리거 ON — {Or(cfg.TriggerSelector, "FrameStart")} / " +
-                $"{cfg.TriggerSource.Trim()} / {Or(cfg.TriggerActivation, "RisingEdge")}");
+            LoggerService.WriteToFile(ok ? "INFO" : "ERROR",
+                ok ? $"[eBUS Vision] {CameraId} 하드웨어 트리거 ON — {selector} / {source} / {activation}"
+                   : $"[eBUS Vision] {CameraId} 하드웨어 트리거 설정 실패 — 위 WARN 줄의 노드를 보세요. " +
+                     "자유 실행으로 계속 찍히므로 그림은 나오지만 스트로브와 동기되지 않아 " +
+                     "액적 속도 측정값을 신뢰할 수 없습니다.");
         }
 
         private static string Or(string value, string fallback)
@@ -476,13 +504,14 @@ namespace IJPSystem.Drivers.Vision.Ebus
         /// 트리거 설정 전체가 무너지면 안 된다. 다만 <b>조용히 넘기지는 않는다</b>:
         /// 트리거가 안 걸릴 때 어느 노드에서 어긋났는지가 유일한 단서다.
         /// </summary>
-        private void WriteEnum(string node, string value)
+        private bool WriteEnum(string node, string value)
         {
-            try { _params!.SetEnumValue(node, value); }
+            try { _params!.SetEnumValue(node, value); return true; }
             catch (Exception ex)
             {
                 LoggerService.WriteToFile("WARN",
                     $"[eBUS Vision] {CameraId} {node}='{value}' 쓰기 실패: {ex.Message}");
+                return false;
             }
         }
 

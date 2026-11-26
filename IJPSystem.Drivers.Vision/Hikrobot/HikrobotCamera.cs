@@ -398,6 +398,16 @@ namespace IJPSystem.Drivers.Vision.Hikrobot
         /// Line 번호를 모르는 채 TriggerMode 만 켜면 오지 않는 트리거를 기다리며 화면이 멎는다.</para>
         ///
         /// <para>Selector 를 먼저 써야 이어지는 Mode/Source/Activation 이 그 selector 에 적용된다.</para>
+        ///
+        /// <para>★<b>쓰기 전에 스트리밍을 멈춘다.</b> GenICam 카메라는 AcquisitionStart 뒤에
+        /// 트리거 관련 노드를 읽기 전용으로 잠그므로, 잡는 중에 쓰면 전부
+        /// <c>0x80000106</c>(MV_E_GC_ACCESS)로 거부당한다. 2026-11-24 10호기에서 바로 이것 때문에
+        /// TriggerActivation·TriggerMode 가 조용히 실패했고, 그래도 화면은 "트리거 ON" 으로
+        /// 떠서 설정된 줄 알았다. 멈췄다 켜는 사이 몇 프레임은 흘리지만, 아예 동기가 안 걸리는
+        /// 것보다 낫다.</para>
+        ///
+        /// <para>★결과를 <b>정직하게</b> 남긴다. 예전에는 쓰기 성패와 무관하게 "트리거 ON" 을
+        /// 찍었는데, WARN 줄을 놓치면 동기가 걸린 것으로 오해하게 된다.</para>
         /// </summary>
         public void SetHardwareTrigger(CameraDeviceInfo cfg, bool on)
         {
@@ -412,22 +422,65 @@ namespace IJPSystem.Drivers.Vision.Hikrobot
                 return;
             }
 
-            WriteEnum("TriggerSelector", Or(cfg.TriggerSelector, "FrameStart"));
+            string selector   = Or(cfg.TriggerSelector,   "FrameStart");
+            string source     = cfg.TriggerSource.Trim();
+            string activation = Or(cfg.TriggerActivation, "RisingEdge");
 
-            if (!on)
+            bool wasGrabbing = PauseGrabbing();
+            bool ok;
+            try
             {
-                WriteEnum("TriggerMode", "Off");
-                LoggerService.WriteToFile("INFO", $"[Hikrobot Vision] {CameraId} 하드웨어 트리거 해제 — 자유 실행");
-                return;
+                ok = WriteEnum("TriggerSelector", selector);
+
+                if (!on)
+                {
+                    ok &= WriteEnum("TriggerMode", "Off");
+                    LoggerService.WriteToFile(ok ? "INFO" : "WARN",
+                        ok ? $"[Hikrobot Vision] {CameraId} 하드웨어 트리거 해제 — 자유 실행"
+                           : $"[Hikrobot Vision] {CameraId} 하드웨어 트리거 해제 실패 — " +
+                             "카메라가 트리거 대기로 남아 라이브뷰가 멎을 수 있습니다.");
+                    return;
+                }
+
+                ok &= WriteEnum("TriggerSource",     source);
+                ok &= WriteEnum("TriggerActivation", activation);
+                ok &= WriteEnum("TriggerMode",       "On");   // 마지막에 켠다 — 설정 도중의 프레임 유실 방지
+            }
+            finally
+            {
+                if (wasGrabbing) ResumeGrabbing();
             }
 
-            WriteEnum("TriggerSource",     cfg.TriggerSource.Trim());
-            WriteEnum("TriggerActivation", Or(cfg.TriggerActivation, "RisingEdge"));
-            WriteEnum("TriggerMode",       "On");   // 마지막에 켠다 — 설정 도중의 프레임 유실 방지
+            LoggerService.WriteToFile(ok ? "INFO" : "ERROR",
+                ok ? $"[Hikrobot Vision] {CameraId} 하드웨어 트리거 ON — {selector} / {source} / {activation}"
+                   : $"[Hikrobot Vision] {CameraId} 하드웨어 트리거 설정 실패 — 위 WARN 줄의 노드를 보세요. " +
+                     "자유 실행으로 계속 찍히므로 그림은 나오지만 스트로브와 동기되지 않아 " +
+                     "액적 속도 측정값을 신뢰할 수 없습니다.");
+        }
 
-            LoggerService.WriteToFile("INFO",
-                $"[Hikrobot Vision] {CameraId} 하드웨어 트리거 ON — {Or(cfg.TriggerSelector, "FrameStart")} / " +
-                $"{cfg.TriggerSource.Trim()} / {Or(cfg.TriggerActivation, "RisingEdge")}");
+        /// <summary>
+        /// 트리거 노드를 쓰기 위해 스트리밍을 잠시 멈춘다. 멈췄으면 true(= 나중에 되살려야 함).
+        /// 이미 멈춰 있었거나 실패하면 false — 그때는 그냥 쓰기를 시도한다.
+        /// </summary>
+        private bool PauseGrabbing()
+        {
+            try { return _device?.StreamGrabber?.StopGrabbing() == 0; }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// <see cref="PauseGrabbing"/> 으로 멈춘 스트리밍을 되살린다.
+        /// 여기서 실패하면 화면이 통째로 멎으므로 반드시 로그를 남긴다.
+        /// </summary>
+        private void ResumeGrabbing()
+        {
+            try { StartGrabbingLatest(); }
+            catch (Exception ex)
+            {
+                LoggerService.WriteToFile("ERROR",
+                    $"[Hikrobot Vision] {CameraId} 트리거 설정 후 스트리밍 재시작 실패: {ex.Message} — " +
+                    "화면이 멎습니다. 화면을 나갔다 들어오거나 앱을 재시작하세요.");
+            }
         }
 
         private static string Or(string value, string fallback)
@@ -485,7 +538,20 @@ namespace IJPSystem.Drivers.Vision.Hikrobot
         /// 트리거가 안 걸릴 때 어느 노드에서 어긋났는지가 유일한 단서다.
         /// (MVS 는 예외 대신 상태코드를 돌려준다 — 0 이 성공)
         /// </summary>
-        private void WriteEnum(string node, string value)
+        /// <summary>
+        /// 열거 노드 쓰기. 성공하면 true.
+        ///
+        /// <para>실패하면 <b>그 노드가 실제로 받는 값 목록을 함께 남긴다.</b> 코드만으로는
+        /// 원인을 가릴 수 없는데, 벤더 GUI 가 심볼릭 이름이 아니라 띄어쓰기가 들어간
+        /// DisplayName 을 보여줘서 화면 그대로 옮겨 적으면 틀리기 때문이다 — 2026-11-24
+        /// 10호기에서 MVS 화면의 <c>'Line5 Opt In1'</c> 을 그대로 넣었다가
+        /// <c>0x80000004</c>(MV_E_PARAMETER)로 거부당했다. 목록이 찍히면 한 번에 끝난다.</para>
+        ///
+        /// <para>자주 보는 두 코드: <c>0x80000004</c> = 값 이름이 틀림,
+        /// <c>0x80000106</c>(MV_E_GC_ACCESS) = 지금은 못 쓰는 노드(대개 스트리밍 중 잠김
+        /// — <see cref="SetHardwareTrigger"/> 주석 참고).</para>
+        /// </summary>
+        private bool WriteEnum(string node, string value)
         {
             int rc;
             try { rc = _device!.Parameters.SetEnumValueByString(node, value); }
@@ -493,12 +559,35 @@ namespace IJPSystem.Drivers.Vision.Hikrobot
             {
                 LoggerService.WriteToFile("WARN",
                     $"[Hikrobot Vision] {CameraId} {node}='{value}' 쓰기 예외: {ex.Message}");
-                return;
+                return false;
             }
 
-            if (rc != 0)
-                LoggerService.WriteToFile("WARN",
-                    $"[Hikrobot Vision] {CameraId} {node}='{value}' 쓰기 실패(0x{rc:X8})");
+            if (rc == 0) return true;
+
+            LoggerService.WriteToFile("WARN",
+                $"[Hikrobot Vision] {CameraId} {node}='{value}' 쓰기 실패(0x{rc:X8}){DescribeEnumChoices(node)}");
+            return false;
+        }
+
+        /// <summary>
+        /// 그 열거 노드가 받는 <b>심볼릭 이름</b> 목록을 " — 이 노드가 받는 값: …" 꼴로.
+        /// 읽지 못하면 빈 문자열(진단용이라 여기서 실패해도 아무것도 막지 않는다).
+        /// </summary>
+        private string DescribeEnumChoices(string node)
+        {
+            try
+            {
+                if (_device == null) return "";
+                if (_device.Parameters.GetEnumValue(node, out IEnumValue e) != 0) return "";
+                var entries = e?.SupportEnumEntries;
+                if (entries == null) return "";
+
+                string joined = string.Join(" / ",
+                    entries.Where(x => !string.IsNullOrWhiteSpace(x?.Symbolic))
+                           .Select(x => x!.Symbolic));
+                return joined.Length == 0 ? "" : $" — 이 노드가 받는 값: {joined}";
+            }
+            catch { return ""; }
         }
 
         /// <summary>분석 파이프라인이 Mono8 기준이라 가능하면 Mono8 로 맞춘다(안 되면 Grab 에서 다운시프트).</summary>
