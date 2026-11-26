@@ -53,7 +53,33 @@
 ;         · 축 상태 주기 기록(C:\Logs\State-*.csv) · 정렬 실패 순간 화면 저장 · 로그 HTML 리포트.
 ;         ★설정 파일은 보존된다. 새 키(MaxSetpointRaw 등)는 코드 기본값이 있어 안 넣어도 동작하며,
 ;          설명은 Config\_reference 에서 볼 것.
-#define MyAppVersion   "1.0.36"
+; 1.0.37: ★1.0.36 은 exe 를 다시 굽지 않아, 위 1.0.36 항목의 "메인 화면 인쇄 표시" 수정은
+;          실제로는 이 버전에서 처음 나간다(1.0.36.exe 는 그 수정 전인 10/06 빌드).
+;         · 인쇄 데이터 — 목록에서 고르는 것과 엔진에 올리는 것을 갈랐다. 예전에는 콤보를
+;           고르기만 해도 바로 올라가서, 키보드로 훑는 동안 엉뚱한 것이 올라갔다. 이제
+;           [Load Print data] 를 눌러야 올라가고, 고른 것이 아직 안 올라갔으면 주황색으로 뜬다.
+;         · 여러 폭(스와스) 인쇄 — 폭마다 BMP 를 따로 내보내고, 미리보기에서 넘겨 본다.
+;           예전에는 첫 폭 그림 하나뿐이라 나머지를 눈으로 확인할 방법이 없었다.
+;           ※인쇄 자체는 전부터 모든 폭을 찍고 있었다. 사람이 보는 그림만 하나였던 것.
+;         · 패턴 미리보기의 [이미지 열기] 가 IMG_TEMP 에서 시작한다(한 번 연 뒤에는 그 폴더).
+;         · 언어 — 드랍와처·글라스뷰·PccE 를 비롯해 남아 있던 모든 화면이 언어를 따라간다.
+;           한국어를 골랐는데 직전 언어가 그대로 남던 것(사전 교체 순서)도 고쳤다.
+;           로그는 선택 언어와 무관하게 계속 한국어로 남는다.
+;         · 인쇄 원점 — [Reset Origin to Default] 도 묻고 나서 적는다. 이 버튼은 화면 값만
+;           바꾸는 것이 아니라 레시피 티칭의 PRINT ORIGIN 을 덮어쓰며 되돌릴 수 없다.
+;         · 기동 로그 첫 줄에 올라가 있는 빌드가 찍힌다 — 현장에서 무엇이 깔렸는지 가리는 용도.
+;         ★드랍와처는 아직 실장 검증 전이다. Config\VisionConfig.json 의 CAM_DW TriggerSource
+;          가 비어 있으면 카메라가 자유 실행해 속도값을 믿을 수 없다(로그에 경고가 남는다).
+; 1.0.38: 10호기 제어 PC 가 백업 없이 교체되어(디스크 포맷) 복원용으로 굽는다. 담는 코드는
+;          1.0.37 과 같고, 달라진 것은 Config\RecipeData.db 하나다.
+;         ★1.0.37 에 들어간 RecipeData.db 는 개발 PC 사본이라 티칭이 개발값이었다
+;          (PRINT ORIGIN 100/50, PRINT HEAD DOWN Z=10). 그대로 깔면 헤드가 박힌다.
+;          2026-09-03 장비 백업본으로 바꿨다 — PRINT ORIGIN 150/120, PRINT END 150/270,
+;          PRINT HEAD DOWN Z=25, GLASS ALIGN 213.860/266.649/29.120/-9.242.
+;         ★이 DB 만으로는 복원이 끝나지 않는다. 축 배선(SwapLimitSensors·Home.Direction),
+;          정렬 교정(AlignCalibration.json), 등록 패턴(Patterns\GlassMark), 장비에만 있던
+;          파형 19개는 저장소에 없다 — 복원 키트의 Config 를 설치 후 덮어쓸 것.
+#define MyAppVersion   "1.0.38"
 #define MyAppPublisher "GosanTech"                      ; ← 회사명으로 수정
 #define MyAppExeName   "IJPSystem.Platform.HMI.exe"
 #define PublishDir     "publish"                        ; build-installer.ps1 의 publish 출력
