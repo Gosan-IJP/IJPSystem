@@ -985,6 +985,13 @@ namespace IJPSystem.Platform.HMI.ViewModels
         }
 
         // 토출 중단 — Spit DW = OFF. 내부적으로 중단 명령 후 실제 idle 을 확인한다.
+        /// <summary>
+        /// 실적 문장에서 <b>진짜 0발</b>만 찾는다 — 앞자리가 숫자가 아닌 0.
+        /// <c>"토출펄스(...) 0발"</c> 은 걸리고 <c>"토출펄스(...) 10020발"</c> 은 안 걸린다.
+        /// </summary>
+        private static readonly System.Text.RegularExpressions.Regex ZeroCountRe =
+            new(@"(?<![0-9])0발", System.Text.RegularExpressions.RegexOptions.Compiled);
+
         private async Task<bool> StopSpitAsync()
         {
             // ★멈추기 <b>전에</b> 몇 발이 나갔는지 읽는다 — 멈춘 뒤에는 못 읽는다.
@@ -1001,7 +1008,11 @@ namespace IJPSystem.Platform.HMI.ViewModels
                 // 토출이 아직 도는 지금이 유일한 기회다 — 멈춘 뒤에는 셀 것이 없다.
                 // "헤드가 안 낸다" 와 "다른 핀으로 들어온다" 를 가르는 유일한 방법이고,
                 // 몇 초 걸리므로 <b>이미 잘못된 경우에만</b> 한다.
-                if (act != null && act.Contains("0발"))
+                //
+                // ★"0발" 을 Contains 로 찾으면 안 된다 — <b>10020발</b> 에도 들어 있다.
+                //   그래서 멀쩡히 1만 발이 들어온 회차에도 5초짜리 훑기가 돌았다
+                //   (2026-11-24 10호기 루프백 시험). 앞자리가 숫자가 아닌 0 만 진짜 0 이다.
+                if (act != null && ZeroCountRe.IsMatch(act))
                 {
                     string? scan = _trigger.ScanInputs();
                     if (!string.IsNullOrEmpty(scan))
@@ -1210,17 +1221,31 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         // ── 스트로브 촬영용 카메라 설정 ───────────────────────────────────────
         // 드랍와쳐는 "암실 + 짧은 스트로브 발광" 조건이라, 일반 촬영과 노출 전략이 정반대다.
-        //   · 노출은 스트로브 발광폭보다 충분히 길게 — 짧으면 발광 순간을 놓쳐 액적이 안 잡힌다.
+        //   · 노출은 <b>트리거부터 발광이 끝날 때까지</b>를 덮어야 한다 — 짧으면 발광 순간을
+        //     놓쳐 새까만 프레임만 들어온다.
         //     (노출이 길어도 어두운 배경이라 흐르지 않는다. 방울을 얼리는 건 셔터가 아니라 발광폭이다)
         //   · 상시 조명은 끈다 — 켜져 있으면 배경이 밝아져 실루엣 대비가 죽는다.
+        //
+        // ★2026-11-24 수정: 전에는 노출을 <c>CamWidthUs × 3</c> 으로 잡았는데 두 군데가 틀렸다.
+        //   ① CamWidthUs 는 <b>이 장비에서 쓰이지 않는 값</b>이다 — 조명과 카메라가 PFI12 한 가닥을
+        //      공유해(CamSharesLed) 전용 카메라 카운터가 없다. 즉 아무 근거 없는 수에 3을 곱하고 있었다.
+        //   ② 더 중요한 것은 <b>발광 지연을 빼먹은 것</b>이다. 카메라 노출은 트리거 엣지에서 시작하는데
+        //      iCore 는 0x314 의 지연(실장 890~900µs) 뒤에 발광한다. 기존 식은 0.05ms(=50µs)를 내므로
+        //      셔터가 닫히고 한참 뒤에 불이 켜진다 — 트리거가 완벽해도 프레임은 전부 검게 나온다.
+        //      "조명은 깜빡이는데 그림이 안 나온다" 로 보여 카메라를 뒤지게 되는 자리다.
         private void ApplyCameraForStrobe()
         {
             try
             {
-                double exposureMs = Math.Max(MinExposureMs, _trigCfg.CamWidthUs / 1000.0 * ExposureMarginRatio);
+                double delayUs    = StrobeDelayToCoverUs();
+                double exposureMs = Math.Max(MinExposureMs,
+                                             (delayUs + StrobeFlashUs + ExposureJitterUs) / 1000.0);
                 _vision.SetExposure(CamId, exposureMs);
                 _vision.SetLight(CamId, false);
-                _mainVM.AddLog($"[VISION] DropWatcher: 카메라 설정 — 노출 {exposureMs:F2}ms, 상시조명 OFF", LogLevel.Info);
+                _mainVM.AddLog(
+                    $"[VISION] DropWatcher: 카메라 설정 — 노출 {exposureMs:F2}ms " +
+                    $"(발광지연 {delayUs:F0}µs + 발광 {StrobeFlashUs:F0}µs + 여유 {ExposureJitterUs:F0}µs), 상시조명 OFF",
+                    LogLevel.Info);
             }
             catch (Exception ex)
             {
@@ -1230,8 +1255,32 @@ namespace IJPSystem.Platform.HMI.ViewModels
             }
         }
 
-        /// <summary>카메라 트리거 폭 대비 노출 여유 배수 — 트리거 지터를 흡수한다.</summary>
-        private const double ExposureMarginRatio = 3.0;
+        /// <summary>
+        /// 노출이 덮어야 할 <b>트리거 → 발광까지의 지연</b>[µs].
+        ///
+        /// <para>지연은 두 층이 더해진다: DAQ 쪽 조(coarse) 지연(<c>LedDelayUs</c>, 보통 0)과
+        /// iCore 쪽 미세 지연(0x314). 뒤엣것이 2점 측정에서 훑는 값이라 회차마다 바뀌므로,
+        /// 설정에 들어 있는 세 값(운전값·측정점1·측정점2) 중 <b>가장 큰 것</b>을 기준으로 잡아
+        /// 스윕 도중에 노출을 다시 걸지 않아도 되게 한다.</para>
+        /// </summary>
+        private double StrobeDelayToCoverUs()
+        {
+            double icore = Math.Max(_procCfg.DelayTimeUs,
+                                    Math.Max(_procCfg.Delay1Us, _procCfg.Delay2Us));
+            return Math.Max(0, _trigCfg.LedDelayUs) + Math.Max(0, icore);
+        }
+
+        /// <summary>
+        /// iCore 가 Pulse 모드에서 한 번에 발광하는 길이[µs] — 실측값
+        /// (2026-08-05 Tools/IPulseProbe: Duration = 10.0µs).
+        /// 이 값은 iPulse Configurator 전용이라 설정 파일로 읽을 수 없어 상수로 둔다.
+        /// 방울을 얼리는 것은 셔터가 아니라 이 발광폭이다.
+        /// </summary>
+        private const double StrobeFlashUs = 10.0;
+
+        /// <summary>트리거 지터·전파 지연을 덮는 여유[µs]. 암실이라 넉넉히 줘도 그림이 흐려지지 않는다.</summary>
+        private const double ExposureJitterUs = 200.0;
+
         /// <summary>노출 하한[ms]. 너무 짧으면 카메라가 설정을 무시하거나 프레임을 못 만든다.</summary>
         private const double MinExposureMs = 0.05;
 
