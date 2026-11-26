@@ -72,9 +72,16 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
         public int ActiveAlarmCount => AlarmHistory.Count(a => !a.IsCleared);
 
-        public AlarmViewModel(Action<string, LogLevel>? addLog = null)
+        /// <summary>
+        /// 부저 온/오프. 알람 창을 띄울 때 켜고 <b>닫을 때 끈다</b> — RESET 여부와 무관하다.
+        /// 머신을 직접 들고 있지 않도록 <c>addLog</c> 와 같은 방식으로 주입받는다.
+        /// </summary>
+        private readonly Action<bool>? _setBuzzer;
+
+        public AlarmViewModel(Action<string, LogLevel>? addLog = null, Action<bool>? setBuzzer = null)
         {
             _addLog = addLog;
+            _setBuzzer = setBuzzer;
             FilteredAlarmHistory = CollectionViewSource.GetDefaultView(AlarmHistory);
             FilteredAlarmHistory.Filter = ApplyDateFilter;
 
@@ -282,7 +289,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
                     dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
                 }
 
+                // 창이 뜨는 동안만 운다. SetSystemStatus(Alarm) 은 상태가 바뀔 때 한 번만 불리므로
+                // 이미 알람 중에 다음 알람이 떠도 여기서 다시 울린다.
+                try { _setBuzzer?.Invoke(true); } catch { /* 부저 실패가 알람 표시를 막으면 안 된다 */ }
+
                 bool? result = dialog.ShowDialog();
+
+                // ★ 창을 닫으면 부저는 끈다 — RESET 이든 ACK 든, 창을 그냥 닫았든 마찬가지다.
+                //   ACK 면 알람은 남고 적색등도 켜져 있다(SetSystemStatus 는 건드리지 않는다).
+                //   울리는 채로 두면 조치를 할 수가 없다.
+                try { _setBuzzer?.Invoke(false); } catch { /* 무시 */ }
+
                 if (result == true)
                     ClearAlarmAndSetStandby();  // RESET 버튼 → 알람 즉시 해제
             });

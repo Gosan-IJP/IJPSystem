@@ -42,5 +42,14 @@ namespace IJPSystem.Machines.Pulse
             IO?.SetOutput(DO.BUZZER,           buzzer);
             IO?.SetOutput(DO.MIST_COLLECTOR,   mist);
         }
+
+        /// <summary>
+        /// 부저만 켜고 끈다 — 경광등은 그대로 둔다.
+        ///
+        /// <para>알람 창을 닫으면 소리는 멎어야 한다. RESET 으로 해제했든 ACK 로 확인만 했든
+        /// 마찬가지다 — ACK 면 알람은 남고 적색등도 켜져 있지만, 울리는 채로 두면 조치를 할 수 없다.
+        /// <see cref="SetSystemStatus"/> 는 상태 전이에서만 불리므로 여기를 따로 둔다.</para>
+        /// </summary>
+        public void SetBuzzer(bool on) => IO?.SetOutput(DO.BUZZER, on);
     }
 }

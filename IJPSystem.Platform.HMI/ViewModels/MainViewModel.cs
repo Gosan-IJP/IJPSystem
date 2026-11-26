@@ -779,7 +779,9 @@ namespace IJPSystem.Platform.HMI.ViewModels
 
             // _alarmVM 을 먼저 생성 — RecipeVM/MainDashboardVM 의 raiseAlarm 람다가
             // 생성자 내에서 호출돼도 알람이 유실되지 않도록 의존성 순서 보장
-            _alarmVM = new AlarmViewModel(this.AddLog);
+            // 부저는 알람 창이 떠 있는 동안만 울린다(창을 닫으면 RESET 여부와 무관하게 끈다).
+            // 람다라 _controller 가 아직 없어도 안전하다 — 알람이 뜰 때 평가된다.
+            _alarmVM = new AlarmViewModel(this.AddLog, on => _controller?.GetMachine()?.SetBuzzer(on));
             _alarmVM.SnapshotProvider = BuildAlarmSnapshot;
             _alarmVM.PropertyChanged += OnAlarmViewModelPropertyChanged;
 

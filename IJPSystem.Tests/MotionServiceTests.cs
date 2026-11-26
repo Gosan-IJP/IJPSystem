@@ -99,6 +99,7 @@ namespace IJPSystem.Tests
             public void Initialize() { }
             public void Terminate() { }
             public void SetSystemStatus(MachineState state) { }
+            public void SetBuzzer(bool on) { }
             public void OpenDoor() { }
             public void CloseDoor() { }
             public bool IsDoorLocked() => true;
