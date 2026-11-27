@@ -108,7 +108,7 @@ namespace IJPSystem.Platform.Domain.Models.Config
     ///   IO     : Virtual | Comizoa | EtherCat
     ///   Motion : Virtual | Comizoa | Acs
     ///   Vision : Virtual | Imaqdx | Ebus
-    ///   Head   : None | Meteor
+    ///   Head   : None | Meteor | Rjet | Virtual
     ///   Meniscus : Virtual | Dmd
     /// </summary>
     public class DriverModeSettings
@@ -124,8 +124,13 @@ namespace IJPSystem.Platform.Domain.Models.Config
         //   ※ 값이 비어 있으면 옛 AppConfig 의 MeniscusEnabled 를 따른다(하위호환).
         public string Meniscus { get; set; } = "";
 
-        // 프린트 헤드(Meteor PCC).
-        //   "Meteor"  = 실물 폴링
+        // 프린트 헤드.
+        //   "Meteor"  = 실물 폴링(PCC)
+        //   "Rjet"    = RJet UData. ★x64 전용 드라이버라 Meteor 와 한 프로세스에 같이
+        //               들어가지 못한다. x86 빌드에서 고르면 RjetSession 이 열기를 거부하고
+        //               그 사정을 화면에 적는다(lib\Rjet\x64\README.md).
+        //               상태 폴링은 아직 이 설정을 보지 않는다 — RJet 쪽 상태 DTO 가
+        //               PCC 모양과 달라 공용 인터페이스를 뒤로 미뤘다(RjetHeadStatus 주석).
         //   "Virtual" = 헤드 없이 PCC-E 화면을 확인하기 위한 가상 값(화면에 계속 '가상'으로 표시된다)
         //   그 외("None") = 폴링 자체를 하지 않음. 헤드가 없는 장비에서 불필요한
         //                   PiOpenPrinter 점유/지연을 막기 위함.

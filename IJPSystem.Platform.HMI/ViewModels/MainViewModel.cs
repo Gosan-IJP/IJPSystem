@@ -97,6 +97,17 @@ namespace IJPSystem.Platform.HMI.ViewModels
             string.Equals(HeadMode(), "Virtual", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
+        /// RJet(UData) 헤드 구성인가.
+        ///
+        /// <para>★<b>Meteor 와 같이 쓸 수 없다.</b> RJetDLL 은 x64 전용이고 이 앱은 Meteor
+        /// 때문에 x86 이다 — 그래서 이 모드를 고르면 <c>RjetSession</c> 이 열기를 거부하고
+        /// 그 사정을 화면에 적는다(x64 로 빌드해야 한다는 것까지). 사정은
+        /// <c>lib\Rjet\x64\README.md</c> 에 있다.</para>
+        /// </summary>
+        private static bool IsRjetHead() =>
+            string.Equals(HeadMode(), "Rjet", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
         /// 상태 표시줄에 쓸 운전 모드 — <b>무엇으로</b> Print Run 인지까지 말한다.
         ///
         /// <para>"Print Run 이냐" 만으로는 부족하다. 실기에서 Head 를 Virtual 로 잘못 둔 채
@@ -753,25 +764,35 @@ namespace IJPSystem.Platform.HMI.ViewModels
             // ★전송기와 명령 상대는 <b>한 번에</b> 고른다 — 같은 헤드를 두 군데서 따로 판정하면
             //   한쪽만 가상인 상태, 즉 가짜 버퍼 번호가 실제 엔진 명령에 실리는 상태가 생긴다.
             //
-            //   세 갈래다:
+            //   네 갈래다:
             //     Meteor  실물   엔진 버퍼에 올리고 엔진으로 명령을 낸다
+            //     Rjet    실물   PC 에서 변환해 들고 있다가 스와스 직전에 드라이버로 쓴다
             //     Virtual 가상   올린 척하고 명령을 로그로만 남긴다 — 순서를 하드웨어 없이 본다
             //     그 외   없음   버퍼 번호를 안 내주므로 Print Run 자체가 막힌다
             //
             // ※ 실물이 실패해도 가상으로 떨어지지 않는다. 안 올라간 데이터가 READY 로 보이는
             //   쪽이 훨씬 위험하다. 가상은 설정으로 <b>일부러 고른</b> 경우뿐이다.
             bool meteor  = IsMeteorHead();
+            bool rjet    = IsRjetHead();
             bool virtualHead = IsVirtualHead();
             void PrintLog(string m) => AddLog("[PRINT] " + m, LogLevel.Info);
 
+            // ★RJet 은 전송기와 명령 객체가 <b>같은 보관함</b>을 봐야 한다. 변환은 적재 때
+            //   하고 드라이버 쓰기는 스와스 직전에 하기 때문이다(드라이버 픽셀 메모리가
+            //   순차 하나라 번호로 가리킬 버퍼가 없다 — RjetImageStore 주석).
+            //   그래서 Lazy 밖에서 미리 만들어 둘이 같이 든다.
+            var rjetStore = rjet ? new Infrastructure.Print.Rjet.RjetImageStore() : null;
+
             _printJob = new Lazy<PrintJobController>(() => new PrintJobController(
                 meteor      ? new Infrastructure.Print.Meteor.MeteorImageBufferDownloader(PrintLog)
+                : rjet        ? new Infrastructure.Print.Rjet.RjetPrintDataDownloader(rjetStore!, PrintLog)
                 : virtualHead ? new Infrastructure.Print.VirtualPrintDataDownloader(PrintLog)
                               : (Infrastructure.Print.IPrintDataDownloader)
                                 new Infrastructure.Print.NullPrintDataDownloader()));
 
             PrintCommands =
                 meteor      ? new Infrastructure.Print.Meteor.MeteorPrintJob(PrintLog)
+                : rjet        ? new Infrastructure.Print.Rjet.RjetPrintJob(rjetStore!, PrintLog)
                 : virtualHead ? new Infrastructure.Print.VirtualPrintJob(PrintLog)
                               : (IJPSystem.Platform.Domain.Models.Printing.IPrintJobCommands?)null;
 
