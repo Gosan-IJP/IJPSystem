@@ -104,3 +104,19 @@ _hotfix/
 # 현장에서 받아온 벤더 파일 임시 보관소(수백 MB 급 — Meteor Rbf 등).
 # 여기서 필요한 것만 골라 Installer\meteor 나 Config 로 옮긴다.
 Temp/
+
+# ─── lib : 벤더 SDK 관리 래퍼(빌드 필수) ───────────────────────────────────
+# 위쪽 빌드산출물 패턴 x64/ · x86/ 는 경로 접두어가 없어서 "이름이 x86 인 폴더"를
+# 어디에 있든 전부 막는다 — lib\Meteor\x86 까지 걸려 저장소에 들어간 적이 없었다.
+# 그래서 clone 한 PC 는 MeteorCLS.dll 이 없어 Infrastructure 가 컴파일되지 않는다.
+# 폴더를 되살리고, 빌드에 필요한 관리 어셈블리와 문서만 추적한다.
+!lib/**/x86/
+!lib/**/x64/
+
+# 네이티브·실행파일은 제외한다. 빌드엔 쓰이지 않고(관리 래퍼만 참조),
+# 런타임에는 제어PC 의 Meteor 설치본을 쓰는 것이 원칙이다
+# (저장소 사본을 끌고 다니면 설치본과 버전이 어긋나 조용히 깨진다 — lib\Meteor\x86\README.md).
+lib/**/*.exe
+lib/**/*.lib
+lib/**/PrintEngine.dll
+lib/**/PrinterInterface.dll
