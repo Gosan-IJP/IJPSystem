@@ -1,0 +1,1041 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>PrinterInterfaceCLS</name>
+    </assembly>
+    <members>
+        <member name="T:Ttp.Meteor.PrinterInterfaceCLS">
+            <summary>
+            Interface to the Meteor Print Control Datapath
+            </summary>
+        </member>
+        <member name="P:Ttp.Meteor.PrinterInterfaceCLS.Logging">
+            <summary>Controls file logging of interface activity and errors</summary>
+            <seealso cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetLogMessage(System.String@)"/>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiOpenPrinter">
+            <summary>
+            Opens connection to the print engine
+            </summary>
+            <returns>Returns <c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiIsProcessConnected">
+            <summary>
+            Find out if the current process has got the PrinterInterface connection open
+            </summary>
+            <returns>true if there has been a successful call to PiOpenPrinter (but no call to PiClosePrinter) in the current process</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendCommand(System.Int32[])">
+            <summary>
+            Sends command to the print engine. See <see cref="T:Ttp.Meteor.CtrlCmdIds"/> for commands.
+            </summary>
+            <param name="Command">Buffer containing the command to be sent</param>
+            <returns>Returns <c>RVAL_OK</c> if command was sent successfully</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendCommandIntPtr(System.IntPtr)">
+            <summary>
+            Identical functionality to <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendCommand(System.Int32[])"/>, except taking an IntPtr parameter rather than an Int32[].
+            This allows a managed application to assemble and send a command using an unmanaged buffer.
+            </summary>
+            <param name="pCommand">Buffer containing the command to be sent</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendCommandEx(System.Int32[],Ttp.Meteor.CommandExParams)">
+            <summary>
+            Extended version of send command which allows commands to be targeted
+            at a head lane
+            </summary>
+            <returns>Returns <c>RVAL_OK</c> if command was sent successfully</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendTiffImageCommandHelper(System.Int32[],System.String,System.Nullable{Ttp.Meteor.CommandExParams})">
+            <summary>
+            <para>Helper function for sending <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_TIFFIMAGE"/> which hides the string marshalling.</para>
+            <para> The PCMD_TIFFIMAGE command buffers should all be filled in aside from indexes 5 and 6, which are set by this function.</para>
+            </summary>
+            <param name="cmd"><see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_TIFFIMAGE"/> command buffer; must be fully populated apart from the string pointer;
+                             the array size must be 7 (or above).</param>
+            <param name="filePath">Full path to the TIFF file</param>
+            <param name="cmdExParams">Should normally be null.  If set, PiSendCommandEx is used instead of PiSendCommand.</param>
+            <returns>Result from the underlying PiSendCommand(Ex) call, or RVAL_BADPARAM if the function parameters are incorrect</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendRipImageCommandHelper(System.Int32[],System.String,System.String,System.Nullable{Ttp.Meteor.CommandExParams})">
+            <summary>
+            <para>Helper function for sending <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_RIPIMAGE"/> which hides the string marshalling.</para>
+            <para>The PCMD_RIPIMAGE command buffer parameters should all be filled in aside from indexes 2-5, which are set by this function.</para>
+            </summary>
+            <param name="cmd"><see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_RIPIMAGE"/> command buffer; must be fully populated apart from the string pointers</param>
+            <param name="filePath">Full path to the file being RIPPed and printed</param>
+            <param name="ripConfigName">Name of the RIP config (in the RIP's SW\TestConfig directory); can be "" to use the default PrintEngine RIP mode</param>
+            <param name="cmdExParams">Should normally be null.  If set, PiSendComamndEx is used instead of PiSendCommand</param>
+            <returns>Result from the underlying PiSendCommand(Ex) call, or RVAL_BADPARAM if the function parameters are incorrect</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetCommandSpaceDwords(System.UInt32)">
+            <summary>
+            <para>Query the size of the largest command, or set of commands, which can be sent to PiSendCommand or PiSendCommandEx without receiving
+                  an RVAL_FULL.</para>
+            <para>Depending on how quickly the PrintEngine is processing commands, more buffer space may already be available after the
+                  commands have been sent.</para>
+            <para>This allows an application to check that there is space for a sequence of commands it is about to send, which means it
+                  can avoid the need to check for RVAL_FULL for every command in the sequence.</para>
+            </summary>
+            <param name="lane">Zero for a standard configuration.  
+                               Lane index (1 or 2) for a system with two independent print lanes (e.g. for dual lane ceramic tile printing).</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiIsCommandQueueEmpty(System.UInt32)">
+            <summary>
+            Commands sent to PiSendCommand or PiSendCommandEx are queued, to allow them to be processed efficiently.
+            PiIsCommandQueueEmpty can be used to find out if all the commands which have been sent have been processed by the PrintEngine.
+            </summary>
+            <param name="lane">Zero for a standard configuration.  
+                               Lane index (1 or 2) for a system with two independent print lanes (e.g. for dual lane ceramic tile printing).</param>
+            <returns>true if the queue is empty; false if commands are still being processed</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetSignal(System.Int32,System.Int32)">
+            <summary>
+            Sets the state of a defined signal (I/O, PSUs, clock enable etc.).
+            <br/><br/>
+            The signal ID parameter format is as follows:
+            <br/>
+            Byte 3 - XAddr (extended address for some signal types, otherwise zero)
+            <br/>
+            Byte 2 - Pcc Number (1 - n)
+            <br/>
+            Byte 1 - Hdc Number (1 - n), or 0 for signals which apply to an entire Pcc, such as the Pcc I/O signals
+            <br/>
+            Byte 0 - one of <c><see cref="T:Ttp.Meteor.SigTypes">SigTypes</see></c>
+            <br/>
+            See <see cref="T:Ttp.Meteor.SigTypes"/> documentation for details on the individual signals
+            </summary>
+            <seealso cref="T:Ttp.Meteor.SigTypes"/>
+            <param name="SignalId">The signal ID parameter format is as follows:
+            <br/>
+            Byte 3 - XAddr (extended address, used for some signal types, otherwise zero)
+            <br/>
+            Byte 2 - Pcc Number (1 - n)
+            <br/>
+            Byte 1 - Hdc Number (1 - n) for Head/Hdc signals, or 0 for PCC signals
+            <br/>
+            Byte 0 - one of <c><see cref="T:Ttp.Meteor.SigTypes">SigTypes</see></c></param>
+            <param name="State">Signal type specific, see <see cref="T:Ttp.Meteor.SigTypes"/>.  Often 1 = Enable, 0 = Disable.</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetAndValidateSignal(System.Int32,System.Int32)">
+            <summary>
+            As <c><see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetSignal(System.Int32,System.Int32)">PiSetSignal</see></c> but waits for the
+            signal to be set / returns whether there was an error
+            (e.g. if the parameter is out of range)
+            </summary>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetSignalEx(System.UInt32[],System.UInt32)">
+            <summary>
+            <para>Set a signal which requires more than a single DWORD of data</para>
+            <para>signalData[0] is the signal Id (see <see cref="T:Ttp.Meteor.SigExTypes"/>)</para>
+            <para>signalData[1] is the target address formatted in the same way as PiSetParamEx (see <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEAddress(System.Int32,System.Int32,System.Int32,System.Int32)"/>)</para>
+            <para>The remaining values in the signalData array are signal type specific data</para>
+            </summary>
+            <param name="signalData">Buffer containing the signal data</param>
+            <param name="dataDwords">Number of dwords to send; must be less than or equal to the size of the signalData array</param>
+            <returns>Returns <c>RVAL_OK</c> if command was sent successfully; the application should retry on RVAL_BUSY</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetParam(System.Int32,System.Int32)">
+            <summary>
+            Sets the state of one of the <see cref="T:Ttp.Meteor.eCFGPARAM"/> parameters.
+            eCFGPARAM is generally used for global parameters, and for head parameters for a few legacy head types.
+            Most head types use <see cref="T:Ttp.Meteor.eCFGPARAMEx"/> parameters, set using PiSetParamEx, for head parameters such as voltages, temperatures etc.f
+            <br/><br/>
+            The Parameter ID format is as follows. Byte 3 is the most significant byte:
+            <br/>
+            Byte 3 - Anum (parameter specific)
+            <br/>
+            Byte 2 - Pcc Number (1 - n, or 0 for global parameter / all pccs)
+            <br/>
+            Byte 1 - Head Number (1 - n, or 0 for the PCC I/O signals / all heads)
+            <br/>
+            Byte 0 - one of <c><see cref="T:Ttp.Meteor.eCFGPARAM">eCFGPARAM</see></c>
+            <br/>
+            <para>PiSetParam blocks and does not return until the parameter has been set in the PrintEngine.</para>
+            <para>[Prior to v4.3, PiSetParam was non-blocking for a single call, but a second call blocked until the first completed.]</para>
+            </summary>
+            <seealso cref="T:Ttp.Meteor.eCFGPARAM"/>
+            <param name="ParamId">The Parameter ID format is as follows. Byte 3 is the most significant byte:
+            <br/>
+            Byte 3 - Anum (parameter specific)
+            <br/>
+            Byte 2 - Pcc Number (1 - n, or 0 for global parameter / all pccs)
+            <br/>
+            Byte 1 - Head Number (1 - n, or 0 for the PCC I/O signals / all heads)
+            <br/>
+            Byte 0 - one of <c><see cref="T:Ttp.Meteor.eCFGPARAM">eCFGPARAM</see></c>
+            </param>
+            <param name="Value">Value</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetAndValidateParam(System.Int32,System.Int32)">
+            <summary>
+            Identical to <c><see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetParam(System.Int32,System.Int32)">PiSetParam</see></c>.
+            [Prior to v4.3, PiSetAndValidateParam was blocking and PiSetParam was non-blocking for a single call.]
+            </summary>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.Int64)">
+            <summary>
+            Extended API to set and store parameters.  Always blocking (i.e. equivalent to PiSetAndValidateParam).
+            
+            PrintEngineAddress is a packed 32-bit value, consist of 4 bytes in the following format (MSB first): aa:bb:cc:dd
+            <para>Where "aa" is a PCC             number (1-255); 0 has a special meaning: "ALL"</para>
+            <para>Where "bb" is a HDC             number (1-255); 0 has a special meaning: "ALL"</para>
+            <para>Where "cc" is a PrintHead       number (1-255); 0 has a special meaning: "ALL"</para>
+            <para>Where "dd" is a JettingAssembly number (1-255); 0 has a special meaning: "ALL"</para>
+            Value is parameter specific
+            For fixed point parameters, the lower 32 bits are the value and the upper 32 bits (if set) are
+            the divisor.  e.g. to pass 0.1, use 0x0000000a00000001
+            If the 32 bit value is negative, it must *not* be sign extended into the upper 32 bits
+            e.g. to pass -1, use 0x00000000FFFFFFFF
+            </summary>
+            <param name="PrintEngineAddress">packed form of the Print Engine object we are addressing</param>
+            <param name="ParamId">parameter ID.</param>
+            <param name="Value">Parameter value, can be a packed fixed-point format </param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.Decimal)">
+            <summary>
+            Set the parameter's value using the parameter's default scaling 
+            </summary>
+            <param name="PrintEngineAddress">Address (see <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEAddress(System.Int32,System.Int32,System.Int32,System.Int32)"/>)</param>
+            <param name="ParamId">ID of the parameter to set</param>
+            <param name="Value">Value to set.  Any precision finer than the parameter's default scaling value is lost.</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetParamExInJob(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.Decimal,System.Nullable{Ttp.Meteor.CommandExParams})">
+            <summary>
+            Add <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.Decimal)"/> to the print command queue so that it triggers during a job at the correct time.
+            This function is a helper for <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_SET_PARAM_EX"/>.
+            </summary>
+            <param name="PrintEngineAddress">Address (see <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEAddress(System.Int32,System.Int32,System.Int32,System.Int32)"/>)</param>
+            <param name="ParamId">ID of the parameter to set</param>
+            <param name="Value">Value to set.  Any precision finer than the parameter's default scaling value is lost.</param>
+            <param name="cmdExParams">Should normally be null.  If set, PiSendComamndEx is used instead of PiSendCommand</param>
+            <returns><c>RVAL_OK</c> if successfully sent. A bad input will be logged later when the command is executed.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.IntPtr)">
+            <summary>
+            Extended API to retrieve parameters. 
+            
+            PrintEngineAddress is a packed 32-bit value, consist of 4 bytes in the following format (MSB first): aa:bb:cc:dd
+            <para>Where "aa" is a PCC             number (1-255); 0 has a special meaning: "ALL"</para>
+            <para>Where "bb" is a HDC             number (1-255); 0 has a special meaning: "ALL"</para>
+            <para>Where "cc" is a PrintHead       number (1-255); 0 has a special meaning: "ALL"</para>
+            <para>Where "dd" is a JettingAssembly number (1-255); 0 has a special meaning: "ALL"</para>
+            Value is parameter specific
+            For fixed point parameters, the lower 32 bits are the value and the upper 32 bits (if set) are
+            the divisor.  e.g. to pass 0.1, use 0x0000000a00000001
+            If the 32 bit value is negative, it must *not* be sign extended into the upper 32 bits
+            e.g. to pass -1, use 0x00000000FFFFFFFF
+            </summary>
+            <param name="PrintEngineAddress">packed form of the Print Engine object we are addressing</param>
+            <param name="ParamId">parameter ID.</param>
+            <param name="Value">Parameter value, can be a packed fixed-point format </param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.UInt64@)">
+            <summary>
+            Get the parameter's value and scaling value. The scaling factor is in the top 32bits and
+            the lower 32-bits contain the unscaled value. Divide the unscaled value by the scaling factor to get the final value.
+            Note that the unscaled value can be negative.
+            </summary>
+            <param name="PrintEngineAddress">Address (see <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEAddress(System.Int32,System.Int32,System.Int32,System.Int32)"/>)</param>
+            <param name="ParamId">ID of the parameter to get</param>
+            <param name="Value">Set with the parameter value on success</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx)">
+            <summary>
+            Get the parameter's value scaled correctly, returning as a decimal. Returns 0 if there was a problem getting the parameter.
+            </summary>
+            <param name="PrintEngineAddress">Address (see <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEAddress(System.Int32,System.Int32,System.Int32,System.Int32)"/>)</param>
+            <param name="ParamId">ID of the parameter to get</param>
+            <returns><c>Decimal</c>value of parameter requested</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.FromPEParam(System.UInt64)">
+            <summary>
+            Converts a value with its scaling factor in the top 32bits and the unscaled value in the lower 32-bits.
+            </summary>
+            <param name="valIn">Raw parameter value returned by <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetParamEx(System.Int32,Ttp.Meteor.eCFGPARAMEx,System.UInt64@)"/> </param>
+            <returns>unscaled value / scaling</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEAddress(System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Format a print engine address for use with PiSetParamEx or PiGetParamEx or PiSetSignalEx
+            </summary>
+            <param name="pccNum">Pcc number, 0 for all (PiSetParamEx and PiSetSignalEx only)</param>
+            <param name="hdcNum">Hdc number, 0 for all (PiSetParamEx and PiSetSignalEx only)</param>
+            <param name="headNum">Head index within the Hdc, 1 for Hdcs which drive just one head, 0 for all (PiSetParamEx and PiSetSignalEx only)</param>
+            <param name="jaNum">Index of the addressed parameter within the head if applicable, or 1; 0 for all (PiSetParamEx and PiSetSignalEx only)</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEParam(System.Decimal,System.Int32)">
+            <summary>
+            Assemble a fixed point value for use with PiSetParamEx
+            The value is multiplied up by the scaling factor and rounded to an integer
+            The resulting integer is set as the lowest 32 bits of the returned value
+            The scaling value is set as the upper 32 bits of the returned value
+            </summary>
+            <param name="value">Value to set</param>
+            <param name="scale">Scaling factor</param>
+            <returns>Scaled integer parameter with the scaling divisor in the upper 32 bits</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.MakePEParam(System.Decimal,Ttp.Meteor.eCFGPARAMEx)">
+            <summary>
+            Assemble a fixed point value for PiSetParamEx using the parameter's default scaling
+            </summary>
+            <param name="value">Value to set</param>
+            <param name="Param">Parameter ID</param>
+            <returns>Scaled integer parameter with the scaling divisor in the upper 32 bits</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.LookupParameterScaling(Ttp.Meteor.eCFGPARAMEx)">
+            <summary>
+            Look up the scaling used for the parameter
+            The value is a divisor applied to the lower 32 bits of the parameter value
+            The upper 32 bits of the parameter value are set with the divisor
+            </summary>
+            <param name="Param">Parameter ID</param>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiReloadParamEx(Ttp.Meteor.eCFGPARAMEx,System.UInt32)">
+            <summary>
+            Reload the parameter from the Meteor configuration file.  Can be used if the application is writing
+            to the configuration file directly
+            </summary>
+            <param name="ParamId">ID of the parameter to set</param>
+            <param name="Flags">Load flags; should be set to zero</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetStringEx(System.UInt32,System.UInt32,System.String,System.UInt64)">
+            <summary>
+            Set a configuration string
+            </summary>
+            <param name="StrPoolId">String pool ID <see cref="T:Ttp.Meteor.eCfgStringPool"/></param>
+            <param name="StrIdx">String index within the string pool</param>
+            <param name="Str"></param>
+            <param name="Reserved">Reserved; should be zero</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetStringEx(System.UInt32,System.UInt32,System.String@)">
+            <summary>
+            Get a configuration string
+            </summary>
+            <param name="StrPoolId">String pool ID <see cref="T:Ttp.Meteor.eCfgStringPool"/></param>
+            <param name="StrIdx">String index within the string pool</param>
+            <param name="Str"></param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetStringEx(Ttp.Meteor.eCfgStringPool,System.UInt32,System.String@)">
+            <summary>
+            Get a configuration string
+            </summary>
+            <param name="StrPoolId">String pool ID <see cref="T:Ttp.Meteor.eCfgStringPool"/></param>
+            <param name="StrIdx">String index within the string pool</param>
+            <param name="Str"></param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetHeadPower(System.Int32)">
+            <summary>
+            <para>Turns the HDC and head power on or off</para>
+            <para>Returns RVAL_OK if successful</para>
+            <para>A return value of RVAL_BUSY when attempting to enable head power indicates that some or all of the PCCs
+                  listed in the Meteor configuration file are not connected or have not completed initialisation, or that
+                  the printer interface is busy, or that Meteor is still in the process of changing the head power state
+                  from a previous command</para>
+            <para>When <paramref name="State"/> is non-zero, HDC power is turned on for all HDCs which are currently marked as "used".  
+                  A HDC is "used" if any of its heads are listed in the [Planes] section of the Meteor configuration file.  
+                  The "used" state of a HDC can be changed at runtime using SIG_HDPOWER.</para>
+            <para>If another HDC power change is required within a few seconds of a call to PiSetHeadPower, the application should first check 
+                  that the HDC power state machines have completed.  A PCC's HDC power state machine is busy if the 
+                  <see cref="F:Ttp.Meteor.Bmps.BMPS2_HEAD_POWER_IN_PROGRESS"/> bit is set in <see cref="F:Ttp.Meteor.TAppPccStatus.bmStatusBits2"/>.</para>
+            </summary>
+            <param name="State">Zero = off, non-zero = on</param>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetHome">
+            <summary>
+            Used with scanning printers when the carriage is at a home sensor.
+            Zeros the Absolute X-counters on all Master PCCs
+            </summary>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiUpdateEncoderResolution">
+            <summary>
+            Used with scanning printers to re-initialises the head X counts 
+            on all PCCs to take account of a new printer resolution.
+            The printer carriage MUST be stationary while this method is 
+            being called.
+            </summary>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiUpdateXoffsets">
+            <summary>
+            <para>*** DEPRECATED AND WILL BE REMOVED IN A FUTURE RELEASE</para>
+            <para>** NEW APPLICAITONS SHOULD USE <see cref="F:Ttp.Meteor.eCFGPARAMEx.CPEX_OnTheFly_HdcXAdjust_cpix"/> and <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiUpdateHdcXoffsets(Ttp.Meteor.TUpdateHdcXoffsetsParams)"/></para>
+            <para>** OR <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiReloadConfigValues(System.UInt32)"/> and PCMD_UPDATE_TRANSLATOR_PARAMS</para>
+            Writes all head x-offset values to the PCCs, allowing on-the-fly adjustment.
+            Prior to calling this method, the desired head x-offset values should be set
+            via PiSetParam.  The new offsets will take effect on the next product detect.
+            </summary>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiUpdateHdcXoffsets(Ttp.Meteor.TUpdateHdcXoffsetsParams)">
+            <summary>
+            <para>On-the-fly adjustments to whole-HDC X positions can be applied during a print job without having to retranslate the print data.</para>
+            <para>This allows mid-job registration adjustments e.g. where the X position of an entire colour bar needs to be adjusted.</para>
+            <para>The application should (a) set the required offsets using the <see cref="F:Ttp.Meteor.eCFGPARAMEx.CPEX_OnTheFly_HdcXAdjust_cpix"/> parameter, then
+                  (b) call <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiUpdateHdcXoffsets(Ttp.Meteor.TUpdateHdcXoffsetsParams)"/> to write the adjusted X offsets to the hardware.</para>
+            <para>If the adjustments can't be applied for *any* HDC, they are not written and the function returns <see cref="F:Ttp.Meteor.eRET.RVAL_BADPARAM"/>.</para>
+            <para>Replaces the legacy / deprecated function <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiUpdateXoffsets"/>.</para>
+            </summary>
+            <param name="updateParams"></param>
+            <returns>RVAL_OK on success.  RVAL_BADPARAM if the configured CPEX_OnTheFly_HdcXAdjust_cpix values can't be applied.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiReSendPCCConfiguration">
+            <summary>
+            <para>*** Deprecated.  Do not use for new applications. ***</para>
+            <para>*** This API will be removed in a future release.  Please contact support@meteorinkjet.com if you are currently using this API. **</para>
+            Command to tell Meteor to Re-send PCC configuration to all the connected PCCs. Intended for use 
+            after a setting has been changed.
+            </summary>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiStepperMotor(System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Sends commands to the PDC-K stepper motor. This command may block for up to 15 seconds.
+            </summary>
+            <param name="pccnum"></param>
+            <param name="hnum"></param>
+            <param name="StepReg"></param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPrnStatus(Ttp.Meteor.TAppStatus@)">
+            <summary>
+            Updates <c><see cref="T:Ttp.Meteor.TAppStatus">TAppStatus</see></c> printer status structure
+            </summary>
+            <param name="status"><c><see cref="T:Ttp.Meteor.TAppStatus">TAppStatus</see></c> to be updated</param>
+            <returns><c>RVAL_OK</c> if the status structure was successfully updated</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetEepromData(System.UInt32,System.UInt32)">
+            <summary>
+            native signature for PiGetEepromData call
+            </summary>
+            <param name="pccnum"></param>
+            <param name="hnum"></param>
+            <returns>A pointer to an unmanaged char array</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetEepromData(System.UInt32,System.UInt32,System.String@)">
+            <summary>
+            <para>Retrieve the Eeprom data read back from the print head(s) driven by the HDC.  Data is returned in a JSON formatted string.</para>
+            <para>See technical notes for details of the Eeprom parameters available for a particular head type.  Most (although not all) head types 
+                  support some form of Eeprom data.</para>
+            <para>The returned JSON object can contain data for more than one Eeprom - e.g. for HDCs which drive more than one head, or heads
+                  which contain more than one Eeprom.</para>
+            <para>Eeprom data is read back from the print head after it has been powered up.  It can take several seconds from the 
+                  <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetHeadPower(System.Int32)"/> call until the Eeprom data it is ready.</para>
+                  <para>Check the #DataValid field(s) in the returned JSON object to see if the data is available, and if not, retry later.</para>
+            </summary>
+            <param name="pccnum">PCC index (1-<see cref="F:Ttp.Meteor.MeteorConsts.MAX_PCCS"/>)</param>
+            <param name="hdcnum">HDC index (1-<see cref="F:Ttp.Meteor.MeteorConsts.MAX_HDCS_PER_PCC"/>)</param>
+            <param name="JSONString">JSON object describing the Eeprom contents, or null on error.  N.B. Check the #DataValid field(s) to see if the Eeprom data is ready.</param>
+            <returns><c>RVAL_OK</c> if the JSON string is valid, or an error code.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPccStatus(System.Int32,Ttp.Meteor.TAppPccStatus@)">
+            <summary>
+            Update <c><see cref="T:Ttp.Meteor.TAppPccStatus">TAppPccStatus</see></c> structure for the specified PCC.
+            </summary>
+            <param name="pccnum">PCC Number (1 to 255 (<see cref="F:Ttp.Meteor.MeteorConsts.MAX_PCCS"/>))</param>
+            <param name="PccStatus"><c><see cref="T:Ttp.Meteor.TAppPccStatus">TAppPccStatus</see></c> to be updated</param>
+            <returns><c>RVAL_OK</c> if the status structure was successfully updated</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetHeadStatus(System.Int32,System.Int32,Ttp.Meteor.TAppHeadStatus@)">
+            <summary>
+            Updates <c><see cref="T:Ttp.Meteor.TAppHeadStatus">TAppHeadStatus</see></c> structure for the specified print head / head driver card
+            </summary>
+            <param name="pccnum">PCC Number (1 to 255 (<see cref="F:Ttp.Meteor.MeteorConsts.MAX_PCCS"/>))</param>
+            <param name="hnum">Head Driver Card Number (1 to 8 (<see cref="F:Ttp.Meteor.MeteorConsts.MAX_HDCS_PER_PCC"/>))</param>
+            <param name="HeadStatus"><c><see cref="T:Ttp.Meteor.TAppHeadStatus">TAppHeadStatus</see></c> to be updated</param>
+            <returns><c>RVAL_OK</c> if the status structure was successfully updated</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetCurrentCfgDesc(Ttp.Meteor.TCurrentCfgDesc@)">
+            <summary>
+            Returns <c><see cref="T:Ttp.Meteor.TCurrentCfgDesc">TCurrentCfgDesc</see></c> configuration description
+            </summary>
+            <param name="cfg"><c><see cref="T:Ttp.Meteor.TCurrentCfgDesc">TCurrentCfgDesc</see></c> to be updated</param>
+            <returns><c>RVAL_OK</c> if the status structure was successfully updated</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetCompactFlashStatus(Ttp.Meteor.TCompactFlashStatus@)">
+            <summary>
+            Updates the <c><see cref="T:Ttp.Meteor.TCompactFlashStatus">CompactFlashStatus</see></c> structure
+            </summary>
+            <param name="CompactFlashStatus"><c><see cref="T:Ttp.Meteor.TCompactFlashStatus">TCompactFlashStatus</see></c> to be updated</param>
+            <returns><c>RVAL_OK</c> if the status structure was successfully updated</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetContinuousPrintStatus(Ttp.Meteor.TContinuousPrintStatus@)">
+            <summary>
+            Updates the <c><see cref="T:Ttp.Meteor.TContinuousPrintStatus">TContinuousPrintStatus</see></c> structure
+            </summary>
+            <param name="ContinuousPrintStatus"><c><see cref="T:Ttp.Meteor.TContinuousPrintStatus">ContinuousPrintStatus</see></c> to be updated</param>
+            <returns><c>RVAL_OK</c> if the status structure was successfully updated</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetStatusEx``1(System.Int32,Ttp.Meteor.eSTATUSTYPE,``0@)">
+            <summary>
+            Extended API to get a status data structure.
+            </summary>
+            <typeparam name="T">The type of status struct to return, see <see cref="T:Ttp.Meteor.eSTATUSTYPE"/></typeparam>
+            <param name="peAddress">A packed form of the Print Engine object we are addressing. Use MakePEAddress() to create this</param>
+            <param name="statusReq">Request type</param>
+            <param name="status">The status struct to fill with data</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPccFpgaSetup(System.Int32,Ttp.Meteor.TPccFpgaSetup@)">
+            <summary>
+            Get the most recent values written to the PCC FPGA registers that control print resolution etc..
+            These registers are normally written when hardware first connects or during a start job sequence.
+            </summary>
+            <param name="pccNum">PCC index (1-N)</param>
+            <param name="currentFpgaSetup">Filled in with details of the current hardware setup for the PCC.</param>
+            <returns>RVAL_OK on success, an eRET error code on failure</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetLastStatusError">
+            <summary>
+            <para>Returns the last error code from a legacy unmanaged status request from the calling thread (PiGetPrnStatus, PiGetPccStatus, PiGetHeadStatus etc.).</para>
+            <para>This applies only to the unmanaged API functions which return a pointer to a status structure.</para>
+            <para>All of the managed API status requests, and the unmanaged PiGetStatusEx function, return an eRET.</para>
+            </summary>
+            <returns>
+             RVAL_OK if there was no error 
+             RVAL_BADSEQ if the PrinterInterface is not open 
+             RVAL_BUSY if the status request timed out - the application should retry later 
+             RVAL_NO_PRINTER if the PrintEngine is no longer available due to being cleanly closed 
+             RVAL_NOT_USED if there has never been a (legacy) status request on the calling thread 
+            </returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAbort">
+            <summary>
+            <para>Clears all print data buffers in the print engine (for both Preload and Fifo
+            data paths), effectively aborting the current job.</para>
+            <para>After a call to PiAbort the print engine becomes busy until the abort has fully completed.  
+            This can be tested using PiIsBusy.</para>
+            <para>After issuing an abort, an application should send no further print commands
+            until PiIsBusy returns false.</para>
+            </summary>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiHaltPrintLane(System.Int32)">
+            <summary>
+            Halt the print lane. This is similar to PiAbort but can be used in a multi-lane 
+            system to abort a job on one print lane without affecting in-progress jobs 
+            on the other lanes.  Lanes are indexed from 1.        
+            </summary>
+            <param name="lane">The lane, indexed from 1.</param>
+            <returns>eRET.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiClosePrinter">
+            <summary>
+            Disconnects from the print engine and deletes allocated memory.
+            <br/><br/>
+            Returns <c>RVAL_BUSY</c> if can't close because print data buffers
+            are still in use, or <c>RVAL_OK</c> if close succeeds.
+            The application should continually call this function until it
+            returns <c>RVAL_OK</c>, or should call <c>PiAbort</c> to clear the
+            buffers, followed by a call to <c>PiClosePrinter</c>
+            </summary>
+            <returns><c>RVAL_OK</c> if successful</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiClearPalette(System.UInt32,System.UInt32)">
+            <summary>
+            Clears current palette information for the given id.
+            </summary>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetLogMessage(System.String@)">
+            <summary>
+            Returns the next log message from the thread-safe message queue. The queue
+            contains useful debug information - the content will vary as the development
+            progresses.
+            This API is only for messages generated by the PrinterInterface.
+            Use PiGetPrintEngineLog for messages generated by the PrintEngine itself.
+            </summary>
+            <param name="logMessage"></param>
+            <returns><c>RVAL_OK</c> or <c>RVAL_EMPTY</c></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiCreateStatusReport(Ttp.Meteor.TStatusReportParams)">
+            <summary>
+            Create a PrintEngine status report.
+            This function blocks either until the report is fully created or until the report creation starts, depending
+            on the value of BIT! in <see cref="F:Ttp.Meteor.TStatusReportParams.CtrlFlags"/>.
+            </summary>
+            <param name="reportParameters">Report control flags and additional user message.</param>
+            <returns>RVAL_OK if the status report was successfully created / started, or an error code.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiCanClosePrinter">
+            <summary>
+            Test in advance whether a call to PiClosePrinter will succeed
+            This function does not yield so should be called no more frequently than 
+            once every 100ms
+            </summary>
+            <returns><c>true</c> if busy</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiIsBusy">
+            <summary>
+            <para>Tests whether print engine is still processing the last control command</para>
+            <para>The print engine becomes busy after calls to the following interface methods:</para>
+            <para>PiAbort, PiSetSignal, PiSetParam, PiSetHeadPower, PiSetHome, PiSendMonitorCommand, PiSetWaveform</para>
+            <para>Note that the print engine does **not** become busy after a call to PiSendCommand.</para>
+            <para>All application status requests (PiGetPrnStatus, PiGetPccStatus, PiGetHeadStatus etc.) will return NULL while the printer interface is busy</para>
+            </summary>
+            <returns><c>true</c> if busy</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetWaveform(System.Int32,System.Int32,System.Int32,System.String,System.Int32)">
+            <summary>
+            Instructs print engine to set a new waveform file for one or more print heads.  The head's 
+            waveform is updated the next time that head power is enabled (for the KJ4 and CF1 heads) or the next 
+            time a print job starts (for other head types).
+            The waveform file is set as the waveform for slot Index and the selected PCC(s) / HDC(s) is set to use this index.
+            If the WaveformFile is "" (empty string) the waveform file at slot index is cleared.
+            Any print heads which are using this waveform must have their waveform index changed to a valid waveform.
+            Setting WaveformFile to "" has no effect for the Kyocera heads.
+            </summary>
+            <param name="PccNum">PCC number or zero for all PCCs</param>
+            <param name="HeadNum">Head Driver Card number or zero for all HDCs</param>
+            <param name="Index">Requested waveform index (1 to 100)</param>
+            <param name="WaveformFile">Fully qualified path to waveform file</param>
+            <param name="Row">Row, Jetting Assembly or Colour index for HDCs which support more than one waveform.  0 selects waveform for all rows or jas.</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetWaveformSG600Helper(System.Int32,System.Int32,System.Int32,System.String,System.Int32)">
+            <summary>
+            <para>Helper function which can be used instead of <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetWaveform(System.Int32,System.Int32,System.Int32,System.String,System.Int32)"/> for the <see cref="F:Ttp.Meteor.eHEADTYPE.HT_SG600"/> head</para>
+            <para>The HDC-SG600 has 6 waveforms indexes, 3 for each half of the head, but the 3 indexes within each half must be identical</para>
+            <para>PiSetWaveformSG600Helper hides this by taking a "head half" index: 1 or 2 to select just one side of the head, or 0 for the entire head</para>
+            </summary>
+            <param name="PccNum">Pcc index (1-N)</param>
+            <param name="HeadNum">Hdc index (1-8)</param>
+            <param name="WfmIndex">Waveform file index which is used for the new file.  Set to -1 to let the PrintEngine choose an index itself.</param>
+            <param name="WaveformFile">Full path to the waveform file</param>
+            <param name="HeadHalfIndex">Which half of the head to use (1 or 2); zero for the entire head</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetWaveformFileIndexSG600Helper(System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            <para>Helper function which can be used to set the waveform index for the <see cref="F:Ttp.Meteor.eHEADTYPE.HT_SG600"/> head</para>
+            <para>The HDC-SG600 has 6 waveforms indexes, 3 for each half of the head, but the 3 indexes within each half must be identical</para>
+            <para>PiSetWaveformFileIndexSG600Helper hides this by taking a "head half" index: 1 or 2 to select just one side of the head, or 0 for the entire head</para>
+            </summary>
+            <param name="PccNum">Pcc index (1-N)</param>
+            <param name="HdcNum">Hdc index (1-8)</param>
+            <param name="HeadHalfIndex">Which half of the head to use (1 or 2); zero for the entire head</param>
+            <param name="WfmIndex">Waveform file index (1-100) of the waveform listed in the configuration file</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetUnitDelays(System.Int32,System.Int32,System.String,System.Int32)">
+            <summary>
+            Applicable only to the K1200 and K600 print heads. Instructs print engine to set a new Delay settings file for one or more print heads.  The head's 
+            delay file is updated the next time that head power is enabled.
+            </summary>
+            <param name="PccNum">PCC number (1 - n)</param>
+            <param name="HeadNum">Head number (1 - n)</param>
+            <param name="DelayFile">Fully qualified path to Delay settings file</param>
+            <param name="Unit">Print Head Unit the delay settings file will be loaded to. Must be 1 or 2.</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetUnitDelays(System.Int32,System.Int32,System.String,System.Int32)">
+            <summary>
+            Applicable only to the K1200 and K600 print heads. Instructs the print engine to read and save the print head delay settings to a file. The data is read 
+            from the print head and saved when head power switch on next occurs.
+            </summary>
+            <param name="PccNum">PCC number (1 - n)</param>
+            <param name="HeadNum">Head number (1 - n)</param>
+            <param name="DelayFilePath">Path to save Delay settings file</param>
+            <param name="Unit">Print Head Unit the delay settings file will be copied from. Must be 1 or 2.</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiDownloadWaveforms(System.Int32)">
+            <summary>
+            Forces a download of all waveforms to each head, currently only used for Vista heads.
+            </summary>
+            <param name="PccNum">PCC number</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPlaneConfig">
+            <summary>
+            Native call signature for PiGetPlaneConfig
+            </summary>
+            <returns>Pointer to unmanaged MeteorPlaneConfig structure</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPlaneConfig(Ttp.Meteor.MeteorPlaneConfig@)">
+            <summary>
+            Query print engine for plane configuration
+            </summary>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiWriteHeadMemory(System.Int32,System.Int32,System.Int32,System.Byte[])">
+            <summary>
+            Native call signature for PiWriteHeadMemory
+            </summary>
+            <returns>Pointer to unmanaged LexmarkStatus structure</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiWriteHeadMemory(System.Int32,System.Int32,System.Byte[])">
+            <summary>
+            Queries print engine for Lexmark head status
+            </summary>
+            <param name="PccNum">PCC number of Lexmark head</param>
+            <param name="HeadNum">Head number of Lexmark head</param>
+            <param name="memory">New memory content</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendMonitorCommand(Ttp.Meteor.eMONITORCMD)">
+            <summary>
+            Sends a <see cref="T:Ttp.Meteor.eMONITORCMD">command</see> to the print engine user interface
+            </summary>
+            <param name="cmd"><see cref="T:Ttp.Meteor.eMONITORCMD">Command op-code</see></param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiStartPrintEngine(System.String)">
+            <summary>
+            Starts Meteor print engine hosted in the print app process (instead of using Monitor.exe)<br/>
+            Subsequent calls re-initialise the PrintEngine library (until PiStopPrintEngine is called)<br/><br/>
+            </summary>
+            <param name="configFile">Path to Meteor config file, or null for the last-used config file</param>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiStopPrintEngine(System.Int32)">
+            <summary>
+            Stops Meteor print engine hosted in the print app process
+            </summary>
+            <param name="force">non zero to stop a busy print engine</param>
+            <returns><c>RVAL_NO_PRINTER</c> if PrintEngine is not running. 
+            <c>RVAL_BADSEQ</c> if PrintEngine can't stop because it is in a job (if <c>dwForce</c> is true, then 
+            this will succeed). 
+            <c>RVAL_BUSY</c> if the command could not be processed, try again.
+            <c>RVAL_OK</c>, if the command succeeded.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPrintEngineLog(System.String@)">
+            <summary>
+            Returns the next log message from the PrintEngine's thread-safe message queue.
+            The queue contains useful debug information - the content will vary as the development progresses.  
+            Requires [Test] LogToApp = 1 in the Meteor configuration file.
+            (1 is the default value if the 'LogToApp' parameter is not present)
+            </summary>
+            <param name="logMessage"></param>
+            <returns><c>RVAL_OK</c> or <c>RVAL_EMPTY</c></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPrintEngineError(System.String@)">
+            <summary>
+            Returns next queued error message from print engine
+            </summary>
+            <param name="errorMessage"></param>
+            <returns><c>RVAL_OK</c> or <c>RVAL_EMPTY</c></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetUartData(System.Int32,System.Int32,System.String@)">
+            <summary>
+            Deprecated, don't use it
+            </summary>
+            <param name="PccNum"></param>
+            <param name="HeadNum"></param>
+            <param name="uartData"></param>
+            <returns><c>RVAL_NOTUSED</c></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetVersion">
+             <summary>
+             Returns the version number of the (underlying unmanaged) printer interface library (not the PrintEngine istelf).
+             The version is returned as (MAJOR VERSION * 100) + MINOR_VERSION.
+            
+             The version number of the PrintEngine can be found in TAppStatus::PeVersion.
+             
+             </summary>
+             <returns>Version number</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetBuildNumber">
+            <summary>
+            Returns the build number of the (underlying unmanaged) printer interface library (not the PrintEngine istelf).
+            Every release of Meteor has a unique build number, which is a combination of the BUILD (least significant 16 bits) and the
+            REVISION (most significant 16 bits)
+            
+            The build number of the PrintEngine can be found in TAppStatus::PeBuildNumber.
+            
+             Version and build revision information makes full PrintEngine/PrinterInterface version: MAJOR_VER.MINOR_VER.BUILD.REVISION 
+             For example: 4.6.33003.12
+             In normal circumstances PrintEngine and PrinterInterface vesrions should be exactly the same, as soon as they are built and distributed together.
+             Version mismatch indicates a serious problem, for example, mixing Meteor binaries from different revisions, which is not acceptable.
+            </summary>
+            <returns>Build number</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetPrintEngineLogPath(System.String)">
+            <summary>
+            Set the full path (including filename and extension) for the print engine log file
+            The folder for the log file must already exist on disk
+            Send "" to disable disk logging
+            Internally to Meteor the path is converted to ASCII
+            Returns RVAL_NOFILE if the file cannot be accessed
+            Returns RVAL_NOFILE if the folder does not exist
+            Returns RVAL_BADPARAM if the path is too long
+            </summary>
+            <param name="LogFilePath">Full path and filename</param>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSetSimFileFolder(System.String)">
+            <summary>
+            Set the path to the folder where the PrintEngine will create SimPrint .sim files.
+            An attempt is made to create the folder (and any missing intermediate folders) if it does not already exist on disk.
+            Send "" to disable SimPrint file creation.
+            Internally to Meteor the path is converted to ASCII.
+            The <see cref="F:Ttp.Meteor.Bmcontrol.BM_SAVE_SIM_FILES"/> bit in <see cref="F:Ttp.Meteor.TAppStatus.Control"/> reports whether saving .sim files is enabled.
+            </summary>
+            <param name="SimFileFolder">Path to the simprint folder</param>
+            <returns>Returns RVAL_NOFILE if the folder cannot be accessed or created.
+                     Returns RVAL_BADPARAM if the path is too long.</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSendParametersFromConfig">
+            <summary>
+            If the config file contains a Parameters section, this function will 
+            send all of the parameters in the section and return RVAL_OK. If there
+            is no parameters section, or the section is empty, it will return RVAL_NOTUSED.
+            </summary>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiReloadConfigValues(System.UInt32)">
+            <summary>
+            Re-reads the config file from disk, and updates the parameters specified in <paramref name="Flags"/>, for example reloading the
+            Xoffsets and/or the Yoffsets from the [ControllerX] sections, or reloading the waveform filenames.
+            The new parameter values will take effect when the next print job is started.
+            Use PCMD_UPDATE_TRANSLATOR_PARAMS after calling this to use the values immediately during a job.
+            </summary>
+            <param name="Flags">One or more of the following bits:
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_XOFFSETS"/></para> 
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_YOFFSETS"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_WFMS"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_DISABLED_NOZZLES"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_IMAGE_STORE_PARAMS"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_ADJUST_COLOUR_BALANCE"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_SCREEN_MODES"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_NOZZLE_COMPENSATION"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_WATERMARK"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_TEMPERATURE_CONTRACTION"/></para>
+            <para><see cref="F:Ttp.Meteor.MeteorConsts.BM_CFG_RELOAD_PLANE_POSITIONS"/></para>
+            </param>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetHDCSerialNum(System.Int32,System.Int32)">
+            <summary>
+            Native call signature for PiGetHDCSerialNum
+            </summary>
+            <returns>Pointer to unmanaged PiGetHDCSerialNum structure</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetHDCSerialNum(System.Int32,System.Int32,Ttp.Meteor.SerialNumberStatus@)">
+            <summary>
+            Queries print engine for HDC serial number head status
+            </summary>
+            <param name="PccNum">PCC number of head</param>
+            <param name="HeadNum">Head number of head</param>
+            <param name="status">Status structure to be filled in</param>
+            <returns><c>RVAL_OK</c> or appropriate error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPDCSerialNum(System.Int32,Ttp.Meteor.SerialNumberStatus@)">
+            <summary>
+            <para>*** PiGetPDCSerialNum is deprecated and will be removed in a future release ***</para>
+            <para>*** The returned SerialNumberStatus is always zero-filled ***</para>
+            <para>*** A unique PCC / PDC board ID can be found in <see cref="F:Ttp.Meteor.TAppPccStatus.boardIdHigh"/> and <see cref="F:Ttp.Meteor.TAppPccStatus.boardIdLow"/></para>
+            Queries print engine for PDC serial number head status
+            </summary>
+            <param name="PccNum">PDC number</param>
+            <param name="status">Status structure to be filled in</param>
+            <returns><c>RVAL_NOT_AVAILABLE</c></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAllocateImageBuffer(System.UInt32)">
+            <summary>
+            Deprecated: use PiAllocateImageBufferEx
+            </summary>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAllocateImageBufferEx(Ttp.Meteor.ImageBufferAllocParams@)">
+            <summary>
+            Allocate an image buffer to allow large images to be sent directly to the PrintEngine in memory.
+            Only available if the application is also hosting the Meteor Print Engine.
+            The application is responsible for freeing the buffer when it is no longer used, by setting
+            the top bit of the first command DWORD in PCMD_IMAGE_BUFFER.
+            </summary>
+            <param name="allocParams"><see cref="T:Ttp.Meteor.ImageBufferAllocParams"/></param>
+            <returns>RVAL_OK on success.  Error codes include RVAL_NOMEM, RVAL_NOT_HOSTING, RVAL_STRUCT_SIZE_MISMATCH, RVAL_BADBITSPERPIXEL</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSynchronousImageBufferFree(System.UInt32)">
+            <summary>
+            <para>Free an image buffer synchronously.</para>
+            <para>This function must be used only when it is guaranteed that the image buffer is no longer in use.</para>
+            <para>Normally, an image buffer should be freed by queuing a <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_IMAGE_BUFFER"/> command using PiSendCommand.</para>
+            </summary>
+            <param name="imgBufId">ID of the PrintEngine image buffer</param>
+            <returns>RVAL_OK, or RVAL_NOTUSED if the buffer ID is invalid</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiFillImageBuffer(System.UInt32,System.UInt32,System.UInt32,System.UInt32[])">
+            <summary>
+            Fill the contents of an image buffer previously allocated using PiAllocateImageBufferEx.
+            Only available if the application is also hosting the Meteor Print Engine.
+            The image can then be printed using the PCMD_IMAGE_BUFFER command.
+            The PCMD_IMAGE_BUFFER command is also used to free the buffer when it is no longer required.
+            The application is responsible for freeing image buffers.
+            </summary>
+            <param name="bufferID">Buffer ID</param>
+            <param name="offsetDWORDs">Start offset within the buffer</param>
+            <param name="sizeDWORDs">Number of DWORDs to copy</param>
+            <param name="imageData">Image data to copy</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAllocateTiffImageBuffer(System.String,System.UInt32,Ttp.Meteor.TIFFImageDetails@,Ttp.Meteor.ImageLoadDetails@)">
+            <summary>
+            <para>Allocates a Print Engine image buffer and loads it with the TIFF file.  The buffer ID is returned in <see cref="F:Ttp.Meteor.TIFFImageDetails.ImageBufferID"/>.</para>
+            <para>A limited subset of TIFF file formats are supported by this mechanism.</para>
+            <para>If the load is successful the image can be printed using the <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_IMAGE_BUFFER"/> command.</para>
+            <para>PCMD_IMAGE_BUFFER is also used to free the image buffer when it is no longer required.</para>
+            <para>The application is responsible for freeing image buffers.</para>
+            <para>TIFF image buffers can be automatically freed during a call to <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiAbort"/> if the JobID set in <see cref="F:Ttp.Meteor.TIFFImageDetails.JobID"/> matches the JobID sent with the <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_STARTJOB"/> command.</para>
+            <para>If <see cref="F:Ttp.Meteor.eRET.RVAL_MEM_LIMIT"/> is returned, the PrintEngine memory limit for TIFF buffers has been reached; this limit can be changed using the [Test] MaxTiffBufferMb configuration file entry</para>
+            </summary>
+            <param name="tiffPath">Full path to the TIFF file</param>
+            <param name="flags">Flags controlling how the file is loaded <see cref="T:Ttp.Meteor.bmTIFFLoadFlags"/></param>
+            <param name="bufferDetails">Returns the TIFF details, including the width in pixels, height in pixels, allocated buffer index and bits per pixel</param>
+            <param name="imgLoadDetails">Details of how to load the file into the buffer - e.g. allows cropping to be specified</param>
+            <returns>RVAL_OK if successful, otherwise an error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAllocateMultichannelFileBuffers(System.String,Ttp.Meteor.MultichannelFileDetails@,System.UInt32,System.UInt32[],Ttp.Meteor.ImageLoadDetails@)">
+            <summary>
+            Allocate multiple images buffers and load them with print data from the file.
+            </summary>
+            <param name="FilePath">Absolute path to the file</param>
+            <param name="FileDetails">Describes how the print data is laid out in the file</param>
+            <param name="Planes">Bitmask selecting which planes to use.  BIT0 is plane 1 etc.</param>
+            <param name="BufferIndexes">Array filled in with the buffer indexes.  Must be 32 elements (MeteorConsts.MAX_MULTICHANNEL_FILE_BUFFERS).  Index 0 is the buffer for plane 1 etc.</param>
+            <param name="LoadDetails">Provides additional information about how to load the file (e.g. cropping co-ordinates)</param>
+            <returns>RVAL_OK if successful, otherwise an error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiRipFile(System.String,Ttp.Meteor.RipDetails@)">
+            <summary>
+            RIP a file into a set of internal PrintEngine image buffers using the embedded Harlequin Host Renderer, if installed.
+            N.B. This method requires the 64 bit version of the PrintEngine to be running.
+            </summary>
+            <param name="filePath">[IN] Full path to the file which needs to be RIPPed</param>
+            <param name="ripDetails">[IN/OUT] Parameters controlling the RIP</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiCopyImageBuffers(System.UInt32[],Ttp.Meteor.ImageLoadDetails@)">
+            <summary>
+            <para>Copy the contents of one set of image buffers to another, newly created, set of buffers, applying cropping / buffer extending as
+            defined by the <paramref name="loadDetails"/></para>
+            <para>Unused planes in the <paramref name="bufferIndexes"/> array should be set to <see cref="F:Ttp.Meteor.MeteorConsts.IMG_BUF_UNSET"/></para>
+            </summary>
+            <param name="bufferIndexes">[IN] Source image buffer IDs [OUT] Cropped/Extended image buffer IDs.  Array must be 32 elements (<see cref="F:Ttp.Meteor.MeteorConsts.MAX_PLANES"/>)</param>
+            <param name="loadDetails">Describes the area of the original image buffers which will be cropped and copied into new buffers</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiRipPreview(System.String,Ttp.Meteor.RipPreviewDetails@)">
+            <summary>
+            <para>Creates a preview .jpg file from a PDF or RGB TIFF using the embedded Harlequin Host Renderer (if installed)</para>
+            <para>N.B. this method is only available when the 64 bit PrintEngine is being used</para>
+            <para>Normally this is a .JPG file at 96DPI; this can be overridden by using an explicit RIP config file if required,
+                  either via <see cref="F:Ttp.Meteor.RipPreviewDetails.PreviewConfig"/> or [HHR] PreviewConfig in the configuration file.</para>
+            </summary>
+            <param name="filePath">[IN] Full path to the file which needs a preview thumbnail generated</param>
+            <param name="previewDetails">[IN] Parameters controlling RIP generation [OUT] Full path to the preview file</param>
+            <returns>RVAL_OK on success, or other error code if generating the RIP preview failed</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiInstallPrintFlatCalibration(System.String,System.UInt32)">
+            <summary>
+            Install a Print Flat calibration file (*.pfc) for a screen mode listed in the Meteor configuration file
+            </summary>
+            <param name="filePath">Full path to the calibration file</param>
+            <param name="screenModeIndex">Index of the [ScreenModeN] configuration file section defining the screen mode (1-N)</param>
+            <returns></returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiCreatePrintFlatSubscription(System.String)">
+            <summary>
+            Create a Print Flat Subscription (.sub) file, requires the correct ScreenPro and PrintFlat LDK licence to be installed
+            </summary>
+            <param name="filePath">File where the subscription is written on success</param>
+            <returns>RVAL_OK or an error code</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiCreateQrCode(System.String,Ttp.Meteor.QrCodeDetails@)">
+            <summary>
+            Generate a QR code in an image buffer using the provided text
+            </summary>
+            <param name="text">The text for the QR code</param>
+            <param name="qrDetails">Details of how to format the QR code.  On success, gives the buffer Id containing the QR image.</param>
+            <returns>RVAL_OK on success</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGenerateWatermark(Ttp.Meteor.WatermarkDetails@)">
+            <summary>
+            Get a watermark for the given job using a third party watermarking program.
+            </summary>
+            <param name="watermarkDetails">Details of how to format the watermark.</param>
+            <returns>RVAL_OK on success, RVAL_EOF on success of final PositionId in the image</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetImageFileDetails(System.String,Ttp.Meteor.GenericImageFileDetails@)">
+            <summary>
+            Fill in the details (width, height etc.) of the image file, if it is a 
+            type which is recognised by the PrintEngine (.tif or .bmp currently).
+            This method should be used only when the calling application is also hosting the PrintEngine;
+            it is valid to call PiGetImageFileDetails before the call to PiStartPrintEngine
+            </summary>
+            <param name="filePath">Full path to the image file</param>
+            <param name="bufferDetails">Details of the file (image dimensions, DPI, pixel bit depth etc.)</param>
+            <returns>RVAL_OK on success, RVAL_NOFILE if the file can't be found or accessed, RVAL_BAD_TYPE if the file is invalid</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiCalculateImageBufferPixelCounts(System.UInt32,Ttp.Meteor.ImagePixelDetails@)">
+            <summary>
+            Calculate the pixel counts for each grey level for the image in the image buffer,
+            previously loaded by PiAllocateTiffImageBuffer or PiAllocateMultichannelFileBuffers
+            </summary>
+            <param name="bufferId">Image buffer Id</param>
+            <param name="details">Filled in with the pixel counts</param>
+            <returns>RVAL_OK on success</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAttachSpitBar(System.UInt32,Ttp.Meteor.AttachSpitBarDetails)">
+            <summary>
+            Pass through cmd to attach spit-bars to the end of an image, and provide an alternative, spit-bar-free, end.
+            </summary>
+            <param name="bufferId"></param>
+            <param name="details"></param>
+            <returns>RVAL_OK on success</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiEepromControl(System.Int32,Ttp.Meteor.TEepromCtrl@)">
+            <summary>
+            EEPROM control API. Currently supports SG600 only.
+            </summary>
+            <param name="PrintEngineAddress">Address (see MakePEAddress)</param>
+            <param name="CtlStruct">EEPROM control structure</param>
+            <returns>RVAL_OK on success</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiSystemControl(System.String,System.String@,System.UInt32)">
+            <summary>
+            <para>SystemControl API.</para>
+            <para>Allows passing JSON requests to PrintEngine and getting JSON response back (if request succeeds).</para>
+            <para>JSON interpretation is very head type / request type specific.</para>
+            <para>See TechnicalNotes\PrintEngine\SystemControl_API.txt for more details.</para>
+            </summary>
+            <param name="request">JSON request</param>
+            <param name="response">JSON response</param>
+            <param name="timeoutMs">Request timeout, ms. Some requests (like writing data to EEPROM may take some time)</param>
+            <returns>RVAL_OK on success</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiDiskLogPurge">
+            <summary>
+            Delete all logs and dump files
+            </summary>
+            <returns>RVAL_OK on success</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.PiAdjustColourBalanceCommand(System.Int32,System.Collections.Generic.List{System.Tuple{System.Int32,System.Int32,System.Int32,System.Int32}},System.Collections.Generic.Dictionary{System.Tuple{System.Byte,System.Byte},System.String},System.Nullable{Ttp.Meteor.CommandExParams})">
+            <summary>
+            Helper function for sending <see cref="F:Ttp.Meteor.CtrlCmdIds.PCMD_ADJUST_COLOUR_BALANCE"/>.
+            </summary>
+            <param name="plane">1-indexed colour plane to send values to.</param>
+            <param name="regions">A list of (x, y, width, height) regions.</param>
+            <param name="colourBalances">A map of (region, grey level) to colour balance strings. Region 0 is the global colour balance, 1+ are the given regions. Grey level 0 => send to all grey levels.</param>
+            <param name="cmdExParams">Should normally be null.  If set, PiSendComamndEx is used instead of PiSendCommand</param>
+            <returns>RVAL_OK on success, or RVAL_BADPARAM</returns>
+        </member>
+        <member name="M:Ttp.Meteor.PrinterInterfaceCLS.GetPCCsPresent(Ttp.Meteor.TAppStatus,System.Int32)">
+            <summary>
+            Get whether a specific PCC is present from <see cref="F:Ttp.Meteor.TAppStatus.PCCsPresent"/>.
+            </summary>
+            <param name="appStatus">Get from <see cref="M:Ttp.Meteor.PrinterInterfaceCLS.PiGetPrnStatus(Ttp.Meteor.TAppStatus@)"/></param>
+            <param name="pccNum">Pcc index (1-N)</param>
+            <returns></returns>
+        </member>
+    </members>
+</doc>
